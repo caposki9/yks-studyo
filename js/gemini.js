@@ -1,5 +1,5 @@
 // =========================================================
-// MODUL: gemini.js — Gemini AI (Canlı Akış + Hızlı Model/Düşünme Seçici)
+// MODUL: gemini.js — Gemini AI (Canlı Akış + Soru Fotoğrafı + Oto Kategorileme)
 // Unity karşılığı: AIService
 // =========================================================
 
@@ -228,7 +228,7 @@ function updateGeminiStatusUI() {
   }
   if (moodSub) {
     moodSub.textContent = active
-      ? '✨ Gemini AI Bağlı • Canlı Akış'
+      ? '✨ Gemini AI Bağlı • Sohbet, Soru & Program'
       : 'Çalışma Arkadaşın & Çevrimdışı Bot';
   }
 }
@@ -260,7 +260,7 @@ function initGeminiUI() {
   }
 }
 
-function buildSystemPrompt() {
+function buildSystemPrompt(hasImage = false) {
   const name = state.companion.name || 'Hana';
   const personaMap = {
     cheerful: 'Neşeli, samimi ve destekleyici bir arkadaş gibi konuş.',
@@ -283,6 +283,14 @@ function buildSystemPrompt() {
     .filter(l => l.dateStr === todayStr)
     .reduce((sum, l) => sum + (Number(l.minutes) || 0), 0);
 
+  const imageExtra = hasImage
+    ? `\nFOTOĞRAF / SORU ANALİZİ:
+- Kullanıcı bir soru fotoğrafı gönderdi. Soruyu dikkatle oku, adım adım ve sade Türkçe ile çöz.
+- Sondaki [[CMD:...]] içine mutlaka "question_meta" alanını ekle:
+  "question_meta":{"exam":"TYT|AYT","subject":"Matematik|Geometri|Fizik|Kimya|Biyoloji|Türkçe|Diğer","topic":"Kısa Konu Adı","difficulty":"Kolay|Orta|Zor","summary":"1 cümlelik kritik çözüm püf noktası"}
+- Kullanıcı ayrıca "hata defterine kaydet / ekle" dediyse actions içine {"type":"save_mistake"} ekle.`
+    : '';
+
   return `Sen YKS öğrencisinin uygulamasındaki "${name}" adlı anime asistanısın.
 Ton: ${personaDesc}
 Kurallar:
@@ -291,7 +299,7 @@ Kurallar:
 - Yalnızca cevabın EN SONUNA tek satır olarak gizli durum/komut etiketi ekle:
   [[CMD:{"mood":"happy","actions":[]}]]
 - Geçerli mood: "normal","happy","excited","focus","shy","sleepy".
-- Kullanıcı program/sayaç/tema değişikliği istemediyse actions boş [] kalsın.
+- Kullanıcı program/sayaç/tema değişikliği istemediyse actions boş [] kalsın.${imageExtra}
 
 Güncel Bağlam:
 Bugün: ${DAYS[todayIdx]} (day=${todayIdx}), Bugünkü çalışma: ${todayStudy} dk
@@ -306,10 +314,11 @@ Kullanabileceğin action türleri (day: 0=Pzt..6=Paz; category: Rutin|Matematik|
 - {"type":"start_timer","minutes":40,"title":"Paragraf","category":"Rutin"}
 - {"type":"start_stopwatch","title":"Çalışma"}
 - {"type":"stop_timer"}
-- {"type":"set_theme","theme":"sakura|kyoto|matcha|lavanta|okyanus|lofi|siber|minimal"}`;
+- {"type":"set_theme","theme":"sakura|kyoto|matcha|lavanta|okyanus|lofi|siber|minimal"}
+- {"type":"save_mistake"}`;
 }
 
-function buildGeminiContents(currentUserText) {
+function buildGeminiContents(currentUserText, imagePayload = null) {
   const prior = state.chatHistory.slice(-9, -1);
   const contents = [];
 
@@ -325,10 +334,24 @@ function buildGeminiContents(currentUserText) {
     }
   }
 
+  const currentParts = [];
+  if (imagePayload && imagePayload.fullDataUrl) {
+    const base64Data = imagePayload.fullDataUrl.split(',')[1] || '';
+    if (base64Data) {
+      currentParts.push({
+        inline_data: {
+          mime_type: imagePayload.mimeType || 'image/jpeg',
+          data: base64Data
+        }
+      });
+    }
+  }
+  currentParts.push({ text: currentUserText });
+
   if (contents.length > 0 && contents[contents.length - 1].role === 'user') {
-    contents[contents.length - 1].parts[0].text += '\n' + currentUserText;
+    contents[contents.length - 1].parts.push(...currentParts);
   } else {
-    contents.push({ role: 'user', parts: [{ text: currentUserText }] });
+    contents.push({ role: 'user', parts: currentParts });
   }
   return contents;
 }
@@ -377,9 +400,10 @@ function splitVisibleAndCmd(fullText) {
   return { visible, cmd: null };
 }
 
-function executeGeminiActions(actions) {
-  if (!Array.isArray(actions) || actions.length === 0) return;
+async function executeGeminiActions(actions, context = {}) {
+  if (!Array.isArray(actions) || actions.length === 0) return { autoSaved: false };
   let scheduleChanged = false;
+  let autoSaved = false;
 
   for (const act of actions) {
     if (!act || !act.type) continue;
@@ -446,6 +470,20 @@ function executeGeminiActions(actions) {
     } else if (act.type === 'set_theme') {
       const th = THEMES.find(t => t.id === act.theme);
       if (th) applyTheme(th.id);
+    } else if (act.type === 'save_mistake') {
+      if (typeof saveMistakeEntry === 'function') {
+        const qm = context.questionMeta || act;
+        const ok = await saveMistakeEntry({
+          exam: qm.exam || 'TYT',
+          subject: qm.subject || 'Matematik',
+          topic: qm.topic || 'Genel',
+          difficulty: qm.difficulty || 'Orta',
+          summary: qm.summary || '',
+          solution: context.replyText || '',
+          imageDataUrl: context.imageDataUrl || ''
+        });
+        if (ok) autoSaved = true;
+      }
     }
   }
 
@@ -453,6 +491,7 @@ function executeGeminiActions(actions) {
     saveState();
     renderProgram();
   }
+  return { autoSaved };
 }
 
 function setChatLoadingUI(loading) {
@@ -496,11 +535,11 @@ function updateLiveStreamBubble(visibleText) {
   box.scrollTop = box.scrollHeight;
 }
 
-async function openGeminiStream(apiKey, modelId, userText, thinkingLevel, useThinking) {
+async function openGeminiStream(apiKey, modelId, userText, thinkingLevel, useThinking, imagePayload = null) {
   const cleanModel = String(modelId || '').replace(/^models\//, '').trim();
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cleanModel)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
 
-  const generationConfig = { temperature: 0.7 };
+  const generationConfig = { temperature: imagePayload ? 0.4 : 0.7 };
   if (useThinking) {
     const tc = buildThinkingConfig(cleanModel, thinkingLevel);
     if (tc) generationConfig.thinkingConfig = tc;
@@ -510,8 +549,8 @@ async function openGeminiStream(apiKey, modelId, userText, thinkingLevel, useThi
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      system_instruction: { parts: [{ text: buildSystemPrompt() }] },
-      contents: buildGeminiContents(userText),
+      system_instruction: { parts: [{ text: buildSystemPrompt(!!imagePayload) }] },
+      contents: buildGeminiContents(userText, imagePayload),
       generationConfig
     })
   });
@@ -551,7 +590,7 @@ async function readGeminiSSE(res) {
   return fullText;
 }
 
-async function askGeminiAssistant(userText) {
+async function askGeminiAssistant(userText, imagePayload = null) {
   let cfg = loadGeminiConfig();
   if (!cfg.enabled || !cfg.apiKey) return null;
 
@@ -575,12 +614,12 @@ async function askGeminiAssistant(userText) {
       }
     }
 
-    let res = await openGeminiStream(cfg.apiKey, cfg.model, userText, cfg.thinking, true);
+    let res = await openGeminiStream(cfg.apiKey, cfg.model, userText, cfg.thinking, true, imagePayload);
 
     if (res.status === 400) {
       const errCopy = await res.clone().text().catch(() => '');
       if (/thinking|budget|level/i.test(errCopy)) {
-        res = await openGeminiStream(cfg.apiKey, cfg.model, userText, cfg.thinking, false);
+        res = await openGeminiStream(cfg.apiKey, cfg.model, userText, cfg.thinking, false, imagePayload);
       }
     }
 
@@ -592,7 +631,7 @@ async function askGeminiAssistant(userText) {
         cfg = { ...cfg, model: chosen, cachedModels: listRes.models };
         writeGeminiConfig(cfg);
         updateGeminiStatusUI();
-        res = await openGeminiStream(cfg.apiKey, cfg.model, userText, cfg.thinking, true);
+        res = await openGeminiStream(cfg.apiKey, cfg.model, userText, cfg.thinking, true, imagePayload);
       }
     }
 
@@ -614,16 +653,27 @@ async function askGeminiAssistant(userText) {
 
     const rawFull = await readGeminiSSE(res);
     const { visible, cmd } = splitVisibleAndCmd(rawFull);
+    const replyText = visible.trim() || 'İşlemi tamamladım! ✨';
 
+    const questionMeta = (cmd && cmd.question_meta)
+      ? cmd.question_meta
+      : (imagePayload ? { exam: 'TYT', subject: 'Genel', topic: 'Soru', difficulty: 'Orta', summary: '' } : null);
+
+    let autoSaved = false;
     if (cmd && Array.isArray(cmd.actions)) {
-      executeGeminiActions(cmd.actions);
+      const actRes = await executeGeminiActions(cmd.actions, {
+        questionMeta,
+        replyText,
+        imageDataUrl: imagePayload ? imagePayload.fullDataUrl : ''
+      });
+      autoSaved = !!actRes.autoSaved;
     }
 
     const validMoods = ['normal', 'happy', 'excited', 'focus', 'shy', 'sleepy'];
     const nextMood = cmd && validMoods.includes(cmd.mood) ? cmd.mood : 'happy';
     setCompanionMood(nextMood, 4500);
 
-    return visible.trim() || 'İşlemi tamamladım! ✨';
+    return { text: replyText, questionMeta, autoSaved };
   } catch (err) {
     showToast('Bağlantı kurulamadı — çevrimdışı komut modu devrede.');
     setCompanionMood('normal', 2000);
@@ -670,7 +720,7 @@ async function testGeminiConnection() {
       writeGeminiConfig({ ...prev, apiKey, model: chosenModel, enabled: true, cachedModels: listRes.models });
       updateGeminiStatusUI();
       showToast(`Bağlandı! En iyi ${listRes.models.length} model sohbete eklendi (${chosenModel}) 🎉`);
-      reactCompanion('excited', 'Bağlandım! Artık sohbetin altından model ve düşünme hızını tek tıkla değiştirebilirsin ✨');
+      reactCompanion('excited', 'Bağlandım! Artık sohbetin altından model ve düşünme hızını değiştirebilir, soru fotoğrafı atabilirsin ✨');
     } else {
       const err = await res.json().catch(() => ({}));
       writeGeminiConfig({ ...prev, apiKey, model: chosenModel, enabled: false, cachedModels: listRes.models });

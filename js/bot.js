@@ -333,6 +333,232 @@ function toggleChat(forceOpen = null) {
   }
 }
 
+// === [BASLA: SOHBET_FOTOGRAF_VE_MESAJLAR] ===
+let pendingChatImage = null;
+const sessionImageCache = new Map();
+
+function compressImageFile(file, maxSide = 960, quality = 0.72) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Dosya okunamadı'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Görsel biçimi desteklenmiyor'));
+      img.onload = () => {
+        const makeCanvasUrl = (limit, q) => {
+          let w = img.width;
+          let h = img.height;
+          if (w > limit || h > limit) {
+            if (w >= h) { h = Math.round(h * (limit / w)); w = limit; }
+            else { w = Math.round(w * (limit / h)); h = limit; }
+          }
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, w);
+          c.height = Math.max(1, h);
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, c.width, c.height);
+          ctx.drawImage(img, 0, 0, c.width, c.height);
+          return c.toDataURL('image/jpeg', q);
+        };
+        resolve({
+          fullDataUrl: makeCanvasUrl(maxSide, quality),
+          thumbDataUrl: makeCanvasUrl(240, 0.55),
+          mimeType: 'image/jpeg'
+        });
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function attachImageFileToChat(file) {
+  if (!file || !file.type || !file.type.startsWith('image/')) {
+    showToast('Lütfen geçerli bir fotoğraf dosyası seç.');
+    return;
+  }
+  try {
+    pendingChatImage = await compressImageFile(file, 960, 0.72);
+    const prev = document.getElementById('chatImgPreview');
+    const thumb = document.getElementById('chatImgPreviewThumb');
+    if (thumb) thumb.src = pendingChatImage.thumbDataUrl;
+    if (prev) prev.classList.add('show');
+    showToast('Soru fotoğrafı eklendi! Gönderebilirsin 📷');
+  } catch (e) {
+    showToast('Fotoğraf işlenemedi, başka bir görsel dene.');
+  }
+}
+
+function handleChatImageFile(event) {
+  const file = event.target.files && event.target.files[0];
+  event.target.value = '';
+  if (file) attachImageFileToChat(file);
+}
+
+function clearPendingChatImage() {
+  pendingChatImage = null;
+  const prev = document.getElementById('chatImgPreview');
+  const thumb = document.getElementById('chatImgPreviewThumb');
+  if (prev) prev.classList.remove('show');
+  if (thumb) thumb.removeAttribute('src');
+}
+
+document.addEventListener('paste', e => {
+  const drawer = document.getElementById('chatDrawer');
+  if (!drawer || !drawer.classList.contains('open')) return;
+  const items = e.clipboardData && e.clipboardData.items;
+  if (!items) return;
+  for (const item of items) {
+    if (item.type && item.type.startsWith('image/')) {
+      const file = item.getAsFile();
+      if (file) {
+        e.preventDefault();
+        attachImageFileToChat(file);
+      }
+      break;
+    }
+  }
+});
+
+function trimChatThumbnails() {
+  let imgCount = 0;
+  for (let i = state.chatHistory.length - 1; i >= 0; i--) {
+    if (state.chatHistory[i].imgThumb) {
+      imgCount++;
+      if (imgCount > 8) delete state.chatHistory[i].imgThumb;
+    }
+  }
+}
+
+function renderChatMessages() {
+  const box = document.getElementById('chatMessages');
+  if (state.chatHistory.length === 0) {
+    state.chatHistory.push({
+      id: uid(),
+      sender: 'bot',
+      text: `Merhaba! Ben ${state.companion.name} 🌸\nSeninle sohbet edebilir, fotoğrafını attığın YKS sorularını çözebilir ve programını tek cümleyle düzenleyebilirim!`
+    });
+    saveState();
+  }
+  box.innerHTML = state.chatHistory.map((m, idx) => {
+    const imgHtml = m.imgThumb ? `<img src="${m.imgThumb}" class="msg-img" alt="Soru fotoğrafı">` : '';
+    let metaHtml = '';
+    if (m.sender === 'bot' && m.questionMeta) {
+      const qm = m.questionMeta;
+      const savedLabel = m.savedToMistakes ? '✅ Hata Defterinde' : '📌 Hata Defterine Kaydet';
+      const btnClass = m.savedToMistakes ? 'btn btn-sm msg-save-mistake-btn' : 'btn btn-sm btn-soft msg-save-mistake-btn';
+      metaHtml = `
+        <div class="msg-meta-box">
+          <div class="msg-meta-tags">
+            <span class="badge" style="color:var(--accent)">${esc(qm.exam || 'TYT')}</span>
+            <span class="badge">${esc(qm.subject || 'Genel')}</span>
+            ${qm.topic ? `<span class="badge">${esc(qm.topic)}</span>` : ''}
+            <span class="badge">${esc(qm.difficulty || 'Orta')}</span>
+          </div>
+          <button type="button" class="${btnClass}" onclick="saveChatMessageToMistakes(${idx})" ${m.savedToMistakes ? 'disabled' : ''}>${savedLabel}</button>
+        </div>
+      `;
+    }
+    return `<div class="msg ${m.sender === 'user' ? 'msg-user' : 'msg-bot'}">${imgHtml}${esc(m.text)}${metaHtml}</div>`;
+  }).join('');
+  box.scrollTop = box.scrollHeight;
+}
+
+async function saveChatMessageToMistakes(botMsgIdx) {
+  const botMsg = state.chatHistory[botMsgIdx];
+  if (!botMsg || !botMsg.questionMeta) return;
+  if (typeof saveMistakeEntry !== 'function') {
+    showToast('Hata Defteri sekmesi bir sonraki aşamada (4B) aktif olacak! 📕');
+    return;
+  }
+  const qm = botMsg.questionMeta;
+  const fullImg = sessionImageCache.get(botMsg.sourceImgId) || botMsg.sourceImgThumb || '';
+  const ok = await saveMistakeEntry({
+    exam: qm.exam || 'TYT',
+    subject: qm.subject || 'Matematik',
+    topic: qm.topic || 'Genel',
+    difficulty: qm.difficulty || 'Orta',
+    summary: qm.summary || '',
+    solution: botMsg.text || '',
+    imageDataUrl: fullImg
+  });
+  if (ok) {
+    botMsg.savedToMistakes = true;
+    saveState();
+    renderChatMessages();
+    showToast('Hata Defterine kategorilenerek kaydedildi! 📕✨');
+    reactCompanion('happy', `${qm.exam} ${qm.subject} (${qm.topic}) Hata Defterine eklendi!`);
+  }
+}
+
+function handleChatSubmit(e) {
+  e.preventDefault();
+  const inp = document.getElementById('chatInput');
+  const text = inp.value.trim();
+  if (!text && !pendingChatImage) return;
+  inp.value = '';
+  const imgPayload = pendingChatImage;
+  clearPendingChatImage();
+  sendQuickChat(text || 'Bu soruyu adım adım açıklar mısın?', imgPayload);
+}
+
+async function sendQuickChat(text, imagePayload = null) {
+  const userMsgId = uid();
+  const userEntry = { id: userMsgId, sender: 'user', text };
+  if (imagePayload) {
+    userEntry.imgThumb = imagePayload.thumbDataUrl;
+    sessionImageCache.set(userMsgId, imagePayload.fullDataUrl);
+  }
+
+  state.chatHistory.push(userEntry);
+  if (state.chatHistory.length > 60) state.chatHistory = state.chatHistory.slice(-60);
+  trimChatThumbnails();
+  saveState();
+  renderChatMessages();
+
+  // === [BASLA: GEMINI_BAGLANTI_NOKTASI] ===
+  if (typeof isGeminiReady === 'function' && isGeminiReady()) {
+    const aiResult = await askGeminiAssistant(text, imagePayload, userMsgId);
+    if (aiResult) {
+      const botText = typeof aiResult === 'string' ? aiResult : aiResult.text;
+      const botEntry = { id: uid(), sender: 'bot', text: botText };
+      if (typeof aiResult === 'object' && aiResult.questionMeta) {
+        botEntry.questionMeta = aiResult.questionMeta;
+        botEntry.sourceImgId = userMsgId;
+        botEntry.sourceImgThumb = imagePayload ? imagePayload.thumbDataUrl : '';
+        botEntry.savedToMistakes = !!aiResult.autoSaved;
+      }
+      state.chatHistory.push(botEntry);
+      if (state.chatHistory.length > 60) state.chatHistory = state.chatHistory.slice(-60);
+      trimChatThumbnails();
+      saveState();
+      renderChatMessages();
+      return;
+    }
+  }
+  // === [BITIS: GEMINI_BAGLANTI_NOKTASI] ===
+
+  if (imagePayload) {
+    state.chatHistory.push({
+      id: uid(),
+      sender: 'bot',
+      text: '📷 Soru fotoğrafını görmek ve çözmek için Temalar & Ayarlar sekmesinden Gemini AI bağlantısını aktif etmen gerekiyor!'
+    });
+    saveState();
+    renderChatMessages();
+    return;
+  }
+
+  const reply = processBotMessage(text);
+  state.chatHistory.push({ id: uid(), sender: 'bot', text: reply });
+  if (state.chatHistory.length > 60) state.chatHistory = state.chatHistory.slice(-60);
+  saveState();
+  renderChatMessages();
+}
+// === [BITIS: SOHBET_FOTOGRAF_VE_MESAJLAR] ===
+
+
 function renderChatMessages() {
   const box = document.getElementById('chatMessages');
   if (state.chatHistory.length === 0) {

@@ -448,10 +448,22 @@
     </select>
   </div>
 
+    <div class="chat-img-preview" id="chatImgPreview">
+    <img id="chatImgPreviewThumb" alt="Seçilen soru fotoğrafı">
+    <div class="chat-img-preview-info">
+      <strong style="color:var(--text-main); display:block;">📷 Soru fotoğrafı hazır</strong>
+      <span>Gönder veya üzerine soru yaz (PC'de Ctrl+V çalışır)</span>
+    </div>
+    <button type="button" class="btn btn-icon btn-danger" onclick="clearPendingChatImage()" title="Fotoğrafı kaldır">✕</button>
+  </div>
+
   <form class="chat-input-bar" onsubmit="handleChatSubmit(event)">
-    <input type="text" id="chatInput" class="input" placeholder="Mesaj yaz veya 'pazartesiye X ekle' de..." autocomplete="off">
-    <button type="submit" class="btn btn-primary" style="padding:0 16px;">Gönder</button>
+    <input type="file" id="chatImageInput" accept="image/*" style="display:none;" onchange="handleChatImageFile(event)">
+    <button type="button" class="btn btn-soft chat-photo-btn" onclick="document.getElementById('chatImageInput').click()" title="Soru fotoğrafı yükle veya Ctrl+V yapıştır">📷</button>
+    <input type="text" id="chatInput" class="input" placeholder="Mesaj yaz, soru yapıştır (Ctrl+V) veya komut ver..." autocomplete="off">
+    <button type="submit" class="btn btn-primary" style="padding:0 14px;">Gönder</button>
   </form>
+
 </div>
 
 <!-- MODAL: ADD / EDIT TASK -->
