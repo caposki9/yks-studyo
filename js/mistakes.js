@@ -117,6 +117,8 @@ async function saveMistakeEntry(entry) {
         difficulty: normalizeDifficulty(entry.difficulty),
         summary: String(entry.summary || '').trim(),
         solution: String(entry.solution || '').trim(),
+        correctAnswer: /^[A-E]$/.test(String(entry.correctAnswer || '').toUpperCase().trim()) ? String(entry.correctAnswer).toUpperCase().trim() : (existing ? (existing.correctAnswer || '') : ''),
+
         note: existing ? (entry.note !== undefined ? String(entry.note) : existing.note) : String(entry.note || ''),
         imageDataUrl: entry.imageDataUrl !== undefined ? String(entry.imageDataUrl || '') : (existing ? existing.imageDataUrl : ''),
         mastered: existing ? !!existing.mastered : !!entry.mastered,
@@ -380,6 +382,8 @@ function openMistakeFormModal(editId = null) {
     document.getElementById('mFormSubject').value = existing ? existing.subject : 'Matematik';
     document.getElementById('mFormTopic').value = existing ? existing.topic : '';
     document.getElementById('mFormDiff').value = existing ? existing.difficulty : 'Orta';
+    if (document.getElementById('mFormAnswer')) document.getElementById('mFormAnswer').value = existing ? (existing.correctAnswer || '') : '';
+
     document.getElementById('mFormSummary').value = existing ? existing.summary : '';
     document.getElementById('mFormSolution').value = existing ? existing.solution : '';
 
@@ -458,6 +462,8 @@ async function saveMistakeForm(e) {
         subject: document.getElementById('mFormSubject').value,
         topic: document.getElementById('mFormTopic').value.trim(),
         difficulty: document.getElementById('mFormDiff').value,
+        correctAnswer: document.getElementById('mFormAnswer')?.value || '',
+
         summary: document.getElementById('mFormSummary').value.trim(),
         solution: document.getElementById('mFormSolution').value.trim(),
         imageDataUrl: formMistakeImageData

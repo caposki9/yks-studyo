@@ -287,7 +287,7 @@ function buildSystemPrompt(hasImage = false) {
     ? `\nFOTOĞRAF ANALİZİ:
 - Kullanıcı sana bir fotoğraf gönderdi. Önce fotoğrafın ne olduğunu anla:
   1) Eğer bu bir YKS/ders sorusu, test veya çözüm gerektiren bir ders görseliyse: soruyu dikkatle oku, adım adım ve sade Türkçe ile çöz; sondaki [[CMD:...]] içine "question_meta" ekle:
-     "question_meta":{"exam":"TYT|AYT","subject":"Matematik|Geometri|Fizik|Kimya|Biyoloji|Türkçe|Diğer","topic":"Kısa Konu Adı","difficulty":"Kolay|Orta|Zor","summary":"1 cümlelik kritik çözüm püf noktası"}
+     "question_meta":{"exam":"TYT|AYT","subject":"Matematik|Geometri|Fizik|Kimya|Biyoloji|Türkçe|Diğer","topic":"Kısa Konu Adı","difficulty":"Kolay|Orta|Zor","correct_answer":"A|B|C|D|E|","summary":"1 cümlelik kritik çözüm püf noktası"}
      Kullanıcı "hata defterine kaydet / ekle" dediyse actions içine {"type":"save_mistake"} ekle.
   2) Eğer bu bir ders sorusu DEĞİLSE (kendi karakter resmin, çalışma masası, sohbet görseli, ekran görüntüsü, gündelik bir fotoğraf vb.): görsel hakkında tamamen doğal, samimi sohbet et ve "question_meta" EKLEME.`
     : '';
@@ -482,6 +482,7 @@ async function executeGeminiActions(actions, context = {}) {
           difficulty: qm.difficulty || 'Orta',
           summary: qm.summary || '',
           solution: context.replyText || '',
+          correctAnswer: qm.correct_answer || qm.correctAnswer || '',
           imageDataUrl: context.imageDataUrl || ''
         });
         if (ok) autoSaved = true;

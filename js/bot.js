@@ -475,6 +475,7 @@ async function saveChatMessageToMistakes(botMsgIdx) {
     difficulty: qm.difficulty || 'Orta',
     summary: qm.summary || '',
     solution: botMsg.text || '',
+    correctAnswer: qm.correct_answer || qm.correctAnswer || '',
     imageDataUrl: fullImg
   });
   if (ok) {

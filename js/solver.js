@@ -1,19 +1,24 @@
 // =========================================================
-// MODUL: solver.js — Uygulama İçi Çizimli Deneme Çözüm Ekranı
+// MODUL: solver.js — Uygulama İçi Çizimli Deneme Çözüm Ekranı (v2)
+// Bağımsız Araç Kalınlıkları + Otomatik Cevap Anahtarı & Net Hesabı
 // Unity karşılığı: ExamSolverController / InkCanvas
 // =========================================================
 
 // === [BASLA: COZUM_EKRANI_MODULU] ===
+const SOLVER_SIZES_KEY = 'yks_studyo_solver_sizes_v1';
+
 let solverExam = null;
 let solverIndex = 0;
 let solverTool = 'pen'; // 'pen' | 'highlighter' | 'eraser' | 'pan'
 let solverColor = '#1e293b';
-let solverSize = 3.5;
 let solverPalmReject = false;
+
+let solverToolSizes = loadSolverToolSizes();
 
 let solverDrawings = [];
 let solverChoices = [];
-let solverResults = [];
+let solverAnswerKeys = [];
+let solverResults = []; // 'correct' | 'wrong' | 'blank' | 'pending'
 let solverExtraHeights = [];
 
 let solverIsDrawing = false;
@@ -26,6 +31,53 @@ let solverTimerRunning = false;
 let solverTimerInterval = null;
 let solverCanvasEventsBound = false;
 
+function loadSolverToolSizes() {
+  const defaults = { pen: '3.5', highlighter: '6', eraser: '12' };
+  try {
+    const raw = localStorage.getItem(SOLVER_SIZES_KEY);
+    if (!raw) return defaults;
+    const p = JSON.parse(raw);
+    return {
+      pen: String(p.pen || defaults.pen),
+      highlighter: String(p.highlighter || defaults.highlighter),
+      eraser: String(p.eraser || defaults.eraser)
+    };
+  } catch (e) {
+    return defaults;
+  }
+}
+
+function saveSolverToolSizes() {
+  try {
+    localStorage.setItem(SOLVER_SIZES_KEY, JSON.stringify(solverToolSizes));
+  } catch (e) {}
+}
+
+function extractAnswerKeyFromText(solText) {
+  if (!solText) return '';
+  const s = String(solText);
+  const patterns = [
+    /(?:doğru\s*(?:cevap|yanıt|seçenek|şık)|cevap|yanıt)\s*[:=\-–]?\s*\**\s*\(?([A-E])\)?\b/gi,
+    /\b([A-E])\s*(?:şıkkı|seçeneği|seçeneğidir|şıkkıdır)\b/gi,
+    /(?:sonuç|cevap)\s+olarak\s+\**([A-E])\**/gi
+  ];
+  for (const pat of patterns) {
+    let lastMatch = null;
+    let m;
+    while ((m = pat.exec(s)) !== null) {
+      lastMatch = m[1].toUpperCase();
+    }
+    if (lastMatch) return lastMatch;
+  }
+  return '';
+}
+
+function resolveQuestionAnswerKey(q) {
+  const direct = String(q?.correctAnswer || '').toUpperCase().trim();
+  if (/^[A-E]$/.test(direct)) return direct;
+  return extractAnswerKeyFromText(q?.solution || q?.summary || '');
+}
+
 function openExamSolver(examObj) {
   if (!examObj || !Array.isArray(examObj.questions) || examObj.questions.length === 0) {
     showToast('Çözülecek soru bulunamadı.');
@@ -37,8 +89,12 @@ function openExamSolver(examObj) {
   const n = examObj.questions.length;
   solverDrawings = Array.from({ length: n }, () => []);
   solverChoices = Array.from({ length: n }, () => '');
+  solverAnswerKeys = examObj.questions.map(q => resolveQuestionAnswerKey(q));
   solverResults = Array.from({ length: n }, () => 'blank');
   solverExtraHeights = Array.from({ length: n }, () => 240);
+
+  const legacyEval = document.querySelector('.solver-eval-group');
+  if (legacyEval) legacyEval.style.display = 'none';
 
   document.getElementById('solverExamTitle').textContent = examObj.title || 'Deneme';
   document.getElementById('examSolverOverlay').classList.add('open');
@@ -49,7 +105,7 @@ function openExamSolver(examObj) {
   setSolverTool('pen');
   startSolverTimerFresh();
   renderSolverQuestion();
-  reactCompanion('focus', 'Deneme başladı! Kalem sende, bol şans 🔥');
+  reactCompanion('focus', 'Deneme başladı! Sadece şıklarını işaretle, bitirince ben otomatik hesaplayacağım 🔥');
 }
 
 function startSolverTimerFresh() {
@@ -103,15 +159,13 @@ function renderSolverNavStrip() {
   const strip = document.getElementById('solverNavStrip');
   if (!strip || !solverExam) return;
   strip.innerHTML = solverExam.questions.map((q, i) => {
-    const res = solverResults[i];
     const ch = solverChoices[i];
     const cls = [
       'solver-q-pill',
       i === solverIndex ? 'active' : '',
-      res === 'correct' ? 'res-correct' : (res === 'wrong' ? 'res-wrong' : ''),
       ch ? 'has-choice' : ''
     ].filter(Boolean).join(' ');
-    const badge = res === 'correct' ? '✓' : (res === 'wrong' ? '✕' : (ch ? `·${ch}` : ''));
+    const badge = ch ? `·${ch}` : '';
     return `<button type="button" class="${cls}" onclick="goSolverQuestion(${i})">${i + 1}${badge}</button>`;
   }).join('');
 }
@@ -155,8 +209,9 @@ function renderSolverQuestion() {
   document.getElementById('solverSolToggleBtn').textContent = '👁️ Çözüm';
 
   const sumEl = document.getElementById('solverSolSummary');
-  if (q.summary) {
-    sumEl.textContent = '💡 Püf Noktası: ' + q.summary;
+  const keyTxt = solverAnswerKeys[solverIndex] ? ` (Doğru Şık: ${solverAnswerKeys[solverIndex]})` : '';
+  if (q.summary || keyTxt) {
+    sumEl.textContent = (q.summary ? '💡 Püf Noktası: ' + q.summary : '🔑 Cevap Anahtarı') + keyTxt;
     sumEl.style.display = 'block';
   } else {
     sumEl.style.display = 'none';
@@ -167,7 +222,6 @@ function renderSolverQuestion() {
   document.querySelectorAll('#solverChoices .choice-btn').forEach(b => {
     b.classList.toggle('active', b.dataset.choice === curChoice);
   });
-  updateSolverEvalButtons();
 
   document.getElementById('solverPrevBtn').disabled = solverIndex === 0;
   document.getElementById('solverNextBtn').textContent = solverIndex === total - 1 ? '🏁 Bitir' : 'Sonraki →';
@@ -201,22 +255,6 @@ function setSolverChoice(letter) {
   renderSolverNavStrip();
 }
 
-function setSolverResult(res) {
-  solverResults[solverIndex] = solverResults[solverIndex] === res ? 'blank' : res;
-  updateSolverEvalButtons();
-  renderSolverNavStrip();
-}
-
-function updateSolverEvalButtons() {
-  const res = solverResults[solverIndex];
-  const cBtn = document.getElementById('evalCorrectBtn');
-  const wBtn = document.getElementById('evalWrongBtn');
-  const bBtn = document.getElementById('evalBlankBtn');
-  cBtn.className = 'eval-btn' + (res === 'correct' ? ' active-correct' : '');
-  wBtn.className = 'eval-btn' + (res === 'wrong' ? ' active-wrong' : '');
-  bBtn.className = 'eval-btn' + (res === 'blank' ? ' active-blank' : '');
-}
-
 function toggleSolverSolution(forceState = null) {
   const card = document.getElementById('solverSolutionCard');
   const btn = document.getElementById('solverSolToggleBtn');
@@ -239,7 +277,7 @@ function openSolverFullPage() {
 }
 
 // =========================================================
-// VEKTÖR TABANLI ÇİZİM TUVALİ (BLUR-FREE, RESIZE-SAFE, S-PEN READY)
+// VEKTÖR TABANLI ÇİZİM TUVALİ (BAĞIMSIZ ARAÇ KALINLIKLARI)
 // =========================================================
 function setSolverTool(tool) {
   solverTool = tool;
@@ -249,6 +287,15 @@ function setSolverTool(tool) {
   const canvasEl = document.getElementById('solverDrawCanvas');
   if (canvasEl) {
     canvasEl.classList.toggle('pan-mode', tool === 'pan');
+  }
+  const sizeSel = document.getElementById('solverSizeSelect');
+  if (sizeSel) {
+    if (tool === 'pan') {
+      sizeSel.disabled = true;
+    } else {
+      sizeSel.disabled = false;
+      sizeSel.value = String(solverToolSizes[tool] || '3.5');
+    }
   }
 }
 
@@ -263,7 +310,10 @@ function setSolverColor(hex) {
 }
 
 function setSolverSize(val) {
-  solverSize = Math.max(1, Number(val) || 3.5);
+  if (solverTool === 'pan') return;
+  const safeVal = String(val || '3.5');
+  solverToolSizes[solverTool] = safeVal;
+  saveSolverToolSizes();
 }
 
 function toggleSolverPalmReject() {
@@ -310,12 +360,12 @@ function drawSingleStroke(ctx, stroke, cssW) {
   if (stroke.tool === 'eraser') {
     ctx.globalCompositeOperation = 'destination-out';
     ctx.strokeStyle = 'rgba(0,0,0,1)';
-    ctx.lineWidth = baseWidth * 4.5;
+    ctx.lineWidth = baseWidth * 3.2;
   } else if (stroke.tool === 'highlighter') {
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 0.32;
     ctx.strokeStyle = stroke.color;
-    ctx.lineWidth = baseWidth * 4.2;
+    ctx.lineWidth = baseWidth * 3.4;
   } else {
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
@@ -390,10 +440,11 @@ function bindSolverCanvasEvents() {
     solverActivePointerId = e.pointerId;
 
     const pt = getNormalizedPoint(canvasEl, e);
+    const activeSize = Number(solverToolSizes[solverTool]) || 3.5;
     solverCurrentStroke = {
       tool: solverTool,
       color: solverColor,
-      size: solverSize,
+      size: activeSize,
       points: [pt]
     };
     redrawSolverCanvas();
@@ -458,8 +509,116 @@ function clearSolverCanvas() {
 }
 
 // =========================================================
-// ASİSTANA SOR, PDF & DENEME BİTİRME
+// OTOMATİK DEĞERLENDİRME & DENEME SONUÇ ÖZETİ
 // =========================================================
+function computeAutoGrades() {
+  if (!solverExam) return;
+  for (let i = 0; i < solverExam.questions.length; i++) {
+    const ch = solverChoices[i];
+    const key = solverAnswerKeys[i];
+    if (!ch) {
+      solverResults[i] = 'blank';
+    } else if (key) {
+      solverResults[i] = ch === key ? 'correct' : 'wrong';
+    } else {
+      solverResults[i] = 'pending';
+    }
+  }
+}
+
+async function setFinishAnswerKey(qIdx, letter) {
+  if (!solverExam || qIdx < 0 || qIdx >= solverExam.questions.length) return;
+  solverAnswerKeys[qIdx] = letter;
+  const q = solverExam.questions[qIdx];
+  q.correctAnswer = letter;
+
+  if (typeof ensureMistakesLoaded === 'function' && typeof dbPutMistake === 'function') {
+    await ensureMistakesLoaded();
+    const dbRec = mistakesCache.find(x => x.id === q.id);
+    if (dbRec) {
+      dbRec.correctAnswer = letter;
+      await dbPutMistake(dbRec);
+    }
+  }
+  renderSolverFinishSummary();
+}
+
+function renderSolverFinishSummary() {
+  if (!solverExam) return;
+  computeAutoGrades();
+
+  const elapsed = solverTimerRunning ? (Date.now() - solverTimerStart) : solverElapsedMs;
+  const correct = solverResults.filter(r => r === 'correct').length;
+  const wrong = solverResults.filter(r => r === 'wrong').length;
+  const pending = solverResults.filter(r => r === 'pending').length;
+  const blank = solverResults.filter(r => r === 'blank').length;
+  const net = correct - wrong * 0.25;
+
+  document.getElementById('solverFinishMeta').textContent =
+    `${solverExam.title} • Toplam ${solverExam.questions.length} soru • Geçen süre: ${formatSolverClock(elapsed)}` +
+    (pending > 0 ? ` • ⚠️ ${pending} sorunun doğru şıkkını aşağıdan 1 tıkla seç` : '');
+  document.getElementById('sfCorrect').textContent = String(correct);
+  document.getElementById('sfWrong').textContent = String(wrong);
+  document.getElementById('sfBlank').textContent = String(blank);
+  document.getElementById('sfNet').textContent = net.toFixed(2);
+
+  const subjMap = {};
+  solverExam.questions.forEach((q, i) => {
+    if (!subjMap[q.subject]) subjMap[q.subject] = { c: 0, w: 0, b: 0 };
+    if (solverResults[i] === 'correct') subjMap[q.subject].c++;
+    else if (solverResults[i] === 'wrong') subjMap[q.subject].w++;
+    else subjMap[q.subject].b++;
+  });
+  document.getElementById('solverFinishSubjBreakdown').innerHTML = Object.entries(subjMap)
+    .map(([s, v]) => `• <strong>${esc(s)}:</strong> ${v.c}D / ${v.w}Y / ${v.b}B`)
+    .join('<br>');
+
+  const revList = document.getElementById('solverFinishReviewList');
+  if (revList) {
+    revList.innerHTML = solverExam.questions.map((q, i) => {
+      const ch = solverChoices[i];
+      const key = solverAnswerKeys[i];
+      const res = solverResults[i];
+      const statusBadge = res === 'correct'
+        ? '<span class="badge" style="color:var(--success)">✅ Doğru</span>'
+        : res === 'wrong'
+        ? '<span class="badge" style="color:var(--danger)">❌ Yanlış</span>'
+        : res === 'pending'
+        ? '<span class="badge" style="color:var(--warning)">❓ Anahtar Seç</span>'
+        : '<span class="badge">⬜ Boş</span>';
+
+      const keyPicker = !key
+        ? `<div style="display:flex; align-items:center; gap:4px; margin-top:6px; flex-wrap:wrap;">
+             <span style="font-size:11px; color:var(--text-muted); font-weight:700;">Doğru şık:</span>
+             ${['A', 'B', 'C', 'D', 'E'].map(L => `<button type="button" class="choice-btn" style="width:26px;height:26px;font-size:11px;" onclick="setFinishAnswerKey(${i},'${L}')">${L}</button>`).join('')}
+           </div>`
+        : '';
+
+      return `
+        <div class="exam-preview-item" style="flex-direction:column; align-items:stretch; gap:4px;">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span class="exam-q-num">${i + 1}</span>
+            <div style="flex:1; min-width:0;">
+              <strong>${esc(q.topic)}</strong>
+              <span style="font-size:11.5px; color:var(--text-muted); margin-left:6px;">
+                Senin: <b>${ch || 'Boş'}</b>${key ? ` • Cevap: <b>${key}</b>` : ''}
+              </span>
+            </div>
+            ${statusBadge}
+          </div>
+          ${keyPicker}
+        </div>
+      `;
+    }).join('');
+  }
+}
+
+function openSolverFinishModal() {
+  if (!solverExam) return;
+  renderSolverFinishSummary();
+  openModal('solverFinishModal');
+}
+
 function askAssistantFromSolver() {
   if (!solverExam) return;
   const q = solverExam.questions[solverIndex];
@@ -478,37 +637,9 @@ function exportSolverExamPDF() {
   }
 }
 
-function openSolverFinishModal() {
-  if (!solverExam) return;
-  const elapsed = solverTimerRunning ? (Date.now() - solverTimerStart) : solverElapsedMs;
-  const correct = solverResults.filter(r => r === 'correct').length;
-  const wrong = solverResults.filter(r => r === 'wrong').length;
-  const blank = solverResults.length - correct - wrong;
-  const net = correct - wrong * 0.25;
-
-  document.getElementById('solverFinishMeta').textContent =
-    `${solverExam.title} • Toplam ${solverExam.questions.length} soru • Geçen süre: ${formatSolverClock(elapsed)}`;
-  document.getElementById('sfCorrect').textContent = String(correct);
-  document.getElementById('sfWrong').textContent = String(wrong);
-  document.getElementById('sfBlank').textContent = String(blank);
-  document.getElementById('sfNet').textContent = net.toFixed(2);
-
-  const subjMap = {};
-  solverExam.questions.forEach((q, i) => {
-    if (!subjMap[q.subject]) subjMap[q.subject] = { c: 0, w: 0, b: 0 };
-    if (solverResults[i] === 'correct') subjMap[q.subject].c++;
-    else if (solverResults[i] === 'wrong') subjMap[q.subject].w++;
-    else subjMap[q.subject].b++;
-  });
-  document.getElementById('solverFinishSubjBreakdown').innerHTML = Object.entries(subjMap)
-    .map(([s, v]) => `• <strong>${esc(s)}:</strong> ${v.c}D / ${v.w}Y / ${v.b}B`)
-    .join('<br>');
-
-  openModal('solverFinishModal');
-}
-
 async function finalizeAndCloseSolver() {
   if (!solverExam) return;
+  computeAutoGrades();
   stopSolverTimer();
 
   const syncRev = !!document.getElementById('sfSyncReviews')?.checked;
@@ -532,6 +663,9 @@ async function finalizeAndCloseSolver() {
       }
       if (markMastered && solverResults[i] === 'correct') {
         dbRec.mastered = true;
+      }
+      if (solverAnswerKeys[i] && !dbRec.correctAnswer) {
+        dbRec.correctAnswer = solverAnswerKeys[i];
       }
       await dbPutMistake(dbRec);
     }
