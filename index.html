@@ -299,9 +299,43 @@
       </div>
 
       <div class="settings-grid">
-        <!-- === [BASLA: GEMINI_AYAR_KARTI] === -->
-        <!-- Asama 3'te Gemini API ayar kutusu tam buraya gelecek -->
+                <!-- === [BASLA: GEMINI_AYAR_KARTI] === -->
+        <div class="card" style="grid-column: 1 / -1;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <h3 style="margin:0; font-size:16px;">🤖 Gemini AI Asistan Bağlantısı</h3>
+            <span id="geminiStatusBadge" class="badge">⚪ Kapalı (Çevrimdışı Mod)</span>
+          </div>
+          <p style="font-size:13px; color:var(--text-muted); margin:0 0 14px; line-height:1.5;">
+            Google AI Studio'dan aldığın ücretsiz API anahtarını girersen asistanın seninle doğal sohbet eder, YKS sorularını anlatır ve tek cümleyle programını yönetir. Anahtarın sadece bu cihazda saklanır, JSON yedeğe dahil edilmez.
+          </p>
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-bottom:12px;">
+            <div class="field-group" style="margin-bottom:0;">
+              <label class="field-label">Gemini API Anahtarı</label>
+              <input type="password" id="geminiApiKeyInput" class="input" placeholder="AIzaSy..." autocomplete="off">
+            </div>
+            <div class="field-group" style="margin-bottom:0;">
+              <label class="field-label">Model Seçimi</label>
+              <select id="geminiModelSelect" class="select" onchange="saveGeminiConfig()">
+                <option value="gemini-2.5-flash">Gemini 2.5 Flash (Önerilen • Hızlı)</option>
+                <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite (En Yüksek Kota)</option>
+                <option value="gemini-2.5-pro">Gemini 2.5 Pro (Derin Matematik/Fen)</option>
+              </select>
+            </div>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+            <label style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; cursor:pointer;">
+              <input type="checkbox" id="geminiEnabledToggle" onchange="saveGeminiConfig()" style="width:17px; height:17px; accent-color:var(--accent);">
+              Gemini AI Aktif
+            </label>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary btn-sm" onclick="saveGeminiConfig(true)">💾 Kaydet</button>
+              <button type="button" class="btn btn-soft btn-sm" onclick="testGeminiConnection()">🔌 Bağlantıyı Test Et</button>
+              <button type="button" class="btn btn-danger btn-sm" onclick="clearGeminiKey()">🗑️ Anahtarı Sil</button>
+            </div>
+          </div>
+        </div>
         <!-- === [BITIS: GEMINI_AYAR_KARTI] === -->
+
         <div class="card">
           <h3 style="margin:0 0 10px; font-size:16px;">🌸 Anime Arkadaşın</h3>
           <p style="font-size:13px; color:var(--text-muted); margin:0 0 14px; line-height:1.5;">
