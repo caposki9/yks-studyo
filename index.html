@@ -438,6 +438,15 @@
     <button class="chat-chip" onclick="sendQuickChat('Tema kyoto yap')">🌙 Kyoto teması</button>
     <button class="chat-chip" onclick="sendQuickChat('Biraz yoruldum, motivasyon ver')">💖 Motivasyon</button>
   </div>
+  <div class="chat-ai-bar" id="chatAiBar">
+    <select id="chatModelSelect" class="chat-ai-select" onchange="onChatModelChange(this.value)" title="Gemini Modelini Değiştir"></select>
+    <select id="chatThinkingSelect" class="chat-ai-select think-sel" onchange="onThinkingChange(this.value)" title="Düşünme Derinliği">
+      <option value="off">⚡ Hızlı</option>
+      <option value="low">💡 Düşük</option>
+      <option value="medium">🧠 Orta</option>
+      <option value="high">🔬 Derin</option>
+    </select>
+  </div>
 
   <form class="chat-input-bar" onsubmit="handleChatSubmit(event)">
     <input type="text" id="chatInput" class="input" placeholder="Mesaj yaz veya 'pazartesiye X ekle' de..." autocomplete="off">

@@ -1,5 +1,5 @@
 // =========================================================
-// MODUL: gemini.js — Gemini AI Bağlantısı (Canlı Model Listesi + Sohbet + YKS + Program)
+// MODUL: gemini.js — Gemini AI (Canlı Akış + Hızlı Model/Düşünme Seçici)
 // Unity karşılığı: AIService
 // =========================================================
 
@@ -10,16 +10,17 @@ let geminiBusy = false;
 function loadGeminiConfig() {
   try {
     const raw = localStorage.getItem(GEMINI_STORAGE_KEY);
-    if (!raw) return { apiKey: '', model: '', enabled: false, cachedModels: [] };
+    if (!raw) return { apiKey: '', model: '', thinking: 'off', enabled: false, cachedModels: [] };
     const p = JSON.parse(raw);
     return {
       apiKey: String(p.apiKey || '').trim(),
       model: String(p.model || '').replace(/^models\//, '').trim(),
+      thinking: ['off', 'low', 'medium', 'high'].includes(p.thinking) ? p.thinking : 'off',
       enabled: !!p.enabled,
       cachedModels: Array.isArray(p.cachedModels) ? p.cachedModels : []
     };
   } catch (e) {
-    return { apiKey: '', model: '', enabled: false, cachedModels: [] };
+    return { apiKey: '', model: '', thinking: 'off', enabled: false, cachedModels: [] };
   }
 }
 
@@ -27,41 +28,77 @@ function writeGeminiConfig(cfg) {
   localStorage.setItem(GEMINI_STORAGE_KEY, JSON.stringify({
     apiKey: String(cfg.apiKey || '').trim(),
     model: String(cfg.model || '').replace(/^models\//, '').trim(),
+    thinking: ['off', 'low', 'medium', 'high'].includes(cfg.thinking) ? cfg.thinking : 'off',
     enabled: !!cfg.enabled,
     cachedModels: Array.isArray(cfg.cachedModels) ? cfg.cachedModels : []
   }));
 }
 
-function scoreGeminiModel(id) {
-  const s = id.toLowerCase();
-  let score = 0;
-  const ver = s.match(/gemini-(\d+(?:\.\d+)?)/);
-  if (ver) score += parseFloat(ver[1]) * 100;
-  if (s.includes('flash') && !s.includes('lite')) score += 40;
-  else if (s.includes('flash-lite') || s.includes('lite')) score += 32;
-  else if (s.includes('pro')) score += 20;
-  if (s.includes('latest')) score += 8;
-  if (s.includes('exp') || s.includes('001') || s.includes('002')) score -= 12;
-  if (s.includes('preview')) score -= 4;
-  return score;
+function getModelVersionNum(id) {
+  const m = String(id || '').match(/gemini-(\d+(?:\.\d+)?)/i);
+  return m ? parseFloat(m[1]) : 0;
 }
 
-function populateModelSelect(models, preferredModel = '') {
-  const sel = document.getElementById('geminiModelSelect');
-  if (!sel || !Array.isArray(models) || models.length === 0) return '';
+function curateGeminiModels(rawList) {
+  if (!Array.isArray(rawList) || rawList.length === 0) return [];
+  let clean = rawList.filter(m => !/(customtools|latest|-00\d|-exp)/i.test(m.id));
+  if (clean.length === 0) clean = [...rawList];
 
-  sel.innerHTML = '';
-  for (const m of models) {
-    const opt = document.createElement('option');
-    opt.value = m.id;
-    opt.textContent = m.label || m.id;
-    sel.appendChild(opt);
-  }
+  const stableIds = new Set(clean.filter(m => !/-preview$/i.test(m.id)).map(m => m.id));
+  clean = clean.filter(m => !(/-preview$/i.test(m.id) && stableIds.has(m.id.replace(/-preview$/i, ''))));
+
+  const byVerDesc = (a, b) => getModelVersionNum(b.id) - getModelVersionNum(a.id) || b.id.localeCompare(a.id);
+
+  const flashes = clean.filter(m => /flash/i.test(m.id) && !/lite/i.test(m.id)).sort(byVerDesc);
+  const lites   = clean.filter(m => /lite/i.test(m.id)).sort(byVerDesc);
+  const pros    = clean.filter(m => /\bpro\b|-pro/i.test(m.id)).sort(byVerDesc);
+  const special = clean.filter(m => !flashes.includes(m) && !lites.includes(m) && !pros.includes(m)).sort(byVerDesc);
+
+  const picked = [];
+  const seen = new Set();
+  const take = (arr, maxCount) => {
+    let n = 0;
+    for (const item of arr) {
+      if (!seen.has(item.id) && n < maxCount) {
+        picked.push(item);
+        seen.add(item.id);
+        n++;
+      }
+    }
+  };
+
+  take(flashes, 1);
+  take(lites, 1);
+  take(pros, 1);
+  take(special, 2);
+  take(flashes, 2);
+
+  return picked.slice(0, 6);
+}
+
+function populateModelSelects(models, preferredModel = '') {
+  const curated = curateGeminiModels(models);
+  const list = curated.length > 0 ? curated : models;
+  if (!Array.isArray(list) || list.length === 0) return '';
 
   const cleanPref = String(preferredModel || '').replace(/^models\//, '').trim();
-  const hasPref = models.some(m => m.id === cleanPref);
-  const chosen = hasPref ? cleanPref : models[0].id;
-  sel.value = chosen;
+  const chosen = list.some(m => m.id === cleanPref) ? cleanPref : list[0].id;
+
+  const settingsSel = document.getElementById('geminiModelSelect');
+  const chatSel = document.getElementById('chatModelSelect');
+
+  [settingsSel, chatSel].forEach(sel => {
+    if (!sel) return;
+    sel.innerHTML = '';
+    for (const m of list) {
+      const opt = document.createElement('option');
+      opt.value = m.id;
+      opt.textContent = m.shortLabel || m.label || m.id;
+      sel.appendChild(opt);
+    }
+    sel.value = chosen;
+  });
+
   return chosen;
 }
 
@@ -73,11 +110,7 @@ async function fetchAvailableGeminiModels(apiKey) {
   const res = await fetch(url);
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    return {
-      ok: false,
-      status: res.status,
-      error: err?.error?.message || `HTTP ${res.status}`
-    };
+    return { ok: false, status: res.status, error: err?.error?.message || `HTTP ${res.status}` };
   }
 
   const data = await res.json();
@@ -87,22 +120,36 @@ async function fetchAvailableGeminiModels(apiKey) {
     .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
     .map(m => {
       const id = String(m.name || '').replace(/^models\//, '').trim();
-      const disp = String(m.displayName || id).trim();
-      return { id, label: disp === id ? id : `${disp} (${id})` };
+      const disp = String(m.displayName || id).replace(/\s+Preview$/i, ' (Preview)').trim();
+      return { id, shortLabel: disp, label: disp };
     })
     .filter(m => m.id);
 
   const excludeRe = /(embedding|tts|imagen|veo|lyria|aqa|robotics|computer-use|native-audio|live|transcribe|deep-research|image-generation|-image$|-image-)/i;
   let chatModels = canGenerate.filter(m => /gemini/i.test(m.id) && !excludeRe.test(m.id));
-  if (chatModels.length === 0) {
-    chatModels = canGenerate.filter(m => /gemini/i.test(m.id));
-  }
-  if (chatModels.length === 0) {
-    chatModels = canGenerate;
-  }
+  if (chatModels.length === 0) chatModels = canGenerate.filter(m => /gemini/i.test(m.id));
+  if (chatModels.length === 0) chatModels = canGenerate;
 
-  chatModels.sort((a, b) => scoreGeminiModel(b.id) - scoreGeminiModel(a.id));
-  return { ok: true, models: chatModels };
+  return { ok: true, models: curateGeminiModels(chatModels) };
+}
+
+function onChatModelChange(modelId) {
+  const cfg = loadGeminiConfig();
+  const clean = String(modelId || '').replace(/^models\//, '').trim();
+  if (!clean) return;
+  writeGeminiConfig({ ...cfg, model: clean });
+  const settingsSel = document.getElementById('geminiModelSelect');
+  if (settingsSel) settingsSel.value = clean;
+  updateGeminiStatusUI();
+  showToast(`Model değişti: ${clean} ✨`);
+}
+
+function onThinkingChange(level) {
+  const cfg = loadGeminiConfig();
+  const safe = ['off', 'low', 'medium', 'high'].includes(level) ? level : 'off';
+  writeGeminiConfig({ ...cfg, thinking: safe });
+  const names = { off: '⚡ Hızlı (Düşünmesiz)', low: '💡 Düşük Düşünme', medium: '🧠 Orta Düşünme', high: '🔬 Derin Düşünme' };
+  showToast(`Mod: ${names[safe]}`);
 }
 
 async function saveGeminiConfig(showFeedback = false) {
@@ -127,15 +174,17 @@ async function saveGeminiConfig(showFeedback = false) {
       const listRes = await fetchAvailableGeminiModels(apiKey);
       if (listRes.ok && listRes.models.length > 0) {
         cachedModels = listRes.models;
-        model = populateModelSelect(cachedModels, model);
+        model = populateModelSelects(cachedModels, model);
       }
     } catch (e) {}
+  } else if (cachedModels.length > 0) {
+    model = populateModelSelects(cachedModels, model);
   }
 
-  writeGeminiConfig({ apiKey, model, enabled, cachedModels });
+  writeGeminiConfig({ ...prev, apiKey, model, enabled, cachedModels });
   updateGeminiStatusUI();
   if (showFeedback) {
-    showToast(apiKey ? `Gemini ayarları kaydedildi (${model || 'hazır'}) ✨` : 'API anahtarı boş bırakıldı.');
+    showToast(apiKey ? `Gemini kaydedildi (${model || 'hazır'}) ✨` : 'API anahtarı boş bırakıldı.');
   }
 }
 
@@ -158,7 +207,12 @@ function updateGeminiStatusUI() {
   const cfg = loadGeminiConfig();
   const badge = document.getElementById('geminiStatusBadge');
   const moodSub = document.getElementById('chatHeaderMood');
+  const aiBar = document.getElementById('chatAiBar');
+  const thinkSel = document.getElementById('chatThinkingSelect');
   const active = cfg.enabled && !!cfg.apiKey;
+
+  if (aiBar) aiBar.classList.toggle('visible', active);
+  if (thinkSel) thinkSel.value = cfg.thinking || 'off';
 
   if (badge) {
     if (active) {
@@ -174,7 +228,7 @@ function updateGeminiStatusUI() {
   }
   if (moodSub) {
     moodSub.textContent = active
-      ? '✨ Gemini AI Bağlı • Sohbet, YKS & Program'
+      ? '✨ Gemini AI Bağlı • Canlı Akış'
       : 'Çalışma Arkadaşın & Çevrimdışı Bot';
   }
 }
@@ -182,23 +236,24 @@ function updateGeminiStatusUI() {
 function initGeminiUI() {
   const cfg = loadGeminiConfig();
   const keyEl = document.getElementById('geminiApiKeyInput');
-  const modelEl = document.getElementById('geminiModelSelect');
   const enEl = document.getElementById('geminiEnabledToggle');
 
   if (keyEl) keyEl.value = cfg.apiKey;
-  if (cfg.cachedModels.length > 0) {
-    populateModelSelect(cfg.cachedModels, cfg.model);
-  } else if (modelEl && cfg.model) {
-    modelEl.value = cfg.model;
-  }
   if (enEl) enEl.checked = cfg.enabled;
+
+  if (cfg.cachedModels.length > 0) {
+    const chosen = populateModelSelects(cfg.cachedModels, cfg.model);
+    if (chosen && chosen !== cfg.model) {
+      writeGeminiConfig({ ...cfg, model: chosen });
+    }
+  }
   updateGeminiStatusUI();
 
-  if (cfg.apiKey && cfg.cachedModels.length === 0 && navigator.onLine) {
+  if (cfg.apiKey && (cfg.cachedModels.length === 0 || cfg.cachedModels.length > 6) && navigator.onLine) {
     fetchAvailableGeminiModels(cfg.apiKey).then(listRes => {
       if (listRes.ok && listRes.models.length > 0) {
-        const chosen = populateModelSelect(listRes.models, cfg.model);
-        writeGeminiConfig({ ...cfg, model: chosen, cachedModels: listRes.models });
+        const chosen = populateModelSelects(listRes.models, cfg.model);
+        writeGeminiConfig({ ...loadGeminiConfig(), model: chosen, cachedModels: listRes.models });
         updateGeminiStatusUI();
       }
     }).catch(() => {});
@@ -208,16 +263,16 @@ function initGeminiUI() {
 function buildSystemPrompt() {
   const name = state.companion.name || 'Hana';
   const personaMap = {
-    cheerful: 'Neşeli, samimi, destekleyici ve enerjik bir arkadaş gibi konuş.',
-    tsundere: 'Hafif tsundere bir anime asistanı gibi konuş (dışarıdan hafif sitemkâr ama içten içe çok destekleyici; ders anlatırken net ve anlaşılır ol).',
-    sensei: 'Sakin, bilge, motive edici bir öğretmen (sensei) gibi dengeli ve net konuş.'
+    cheerful: 'Neşeli, samimi ve destekleyici bir arkadaş gibi konuş.',
+    tsundere: 'Hafif tsundere bir anime asistanı gibi konuş (hafif sitemkâr ama içten içe destekleyici; ders anlatırken net ol).',
+    sensei: 'Sakin, bilge ve net bir sensei gibi konuş.'
   };
   const personaDesc = personaMap[state.companion.personality] || personaMap.cheerful;
 
   const scheduleSummary = DAYS.map((dayName, idx) => {
     const list = state.schedule[idx];
     const items = list.length
-      ? list.map(t => `${t.done ? '[BİTTİ] ' : ''}${t.title} (${t.duration}dk, ${t.category})`).join('; ')
+      ? list.map(t => `${t.done ? '[OK]' : ''}${t.title}(${t.duration}dk)`).join(', ')
       : 'Boş';
     return `${idx}=${dayName}: ${items}`;
   }).join('\n');
@@ -228,41 +283,34 @@ function buildSystemPrompt() {
     .filter(l => l.dateStr === todayStr)
     .reduce((sum, l) => sum + (Number(l.minutes) || 0), 0);
 
-  return `Sen YKS'ye hazırlanan bir öğrencinin kişisel çalışma uygulamasındaki "${name}" adlı anime asistanısın.
-Kişilik tonu: ${personaDesc}
+  return `Sen YKS öğrencisinin uygulamasındaki "${name}" adlı anime asistanısın.
+Ton: ${personaDesc}
+Kurallar:
+- Doğal Türkçe yaz. YKS sorularını/konularını net, sade ve doğrudan anlat; retorik soru sorma.
+- Cevabını normal metin olarak yaz (JSON içine sarma).
+- Yalnızca cevabın EN SONUNA tek satır olarak gizli durum/komut etiketi ekle:
+  [[CMD:{"mood":"happy","actions":[]}]]
+- Geçerli mood: "normal","happy","excited","focus","shy","sleepy".
+- Kullanıcı program/sayaç/tema değişikliği istemediyse actions boş [] kalsın.
 
-GÖREVLERİN:
-1) Öğrenciyle doğal, samimi Türkçe sohbet et.
-2) YKS (TYT/AYT Matematik, Geometri, Fizik, Kimya, Biyoloji, Türkçe) sorularını ve konu mantıklarını sade, doğrudan ve anlaşılır anlat. Gereksiz uzatma yapma, retorik soru sorma.
-3) Kullanıcı programda değişiklik, sayaç kontrolü veya tema değişikliği isterse JSON içindeki "actions" dizisine uygun aksiyonları ekle. İstemiyorsa "actions": [] bırak.
-
-GÜNCEL BAĞLAM:
-- Bugün: ${DAYS[todayIdx]} (day=${todayIdx})
-- Bugünkü kayıtlı çalışma süresi: ${todayStudy} dk
-- Haftalık Program:
+Güncel Bağlam:
+Bugün: ${DAYS[todayIdx]} (day=${todayIdx}), Bugünkü çalışma: ${todayStudy} dk
+Program:
 ${scheduleSummary}
 
-SADECE GEÇERLİ BİR JSON NESNESİ DÖNDÜR (başka metin veya markdown kod bloğu ekleme):
-{
-  "reply": "Kullanıcıya vereceğin Türkçe cevap (satır sonu için \\n kullanabilirsin)",
-  "mood": "normal | happy | excited | focus | shy | sleepy",
-  "actions": []
-}
-
-KULLANABİLECEĞİN ACTION TİPLERİ:
-- Görev ekle: {"type":"add_task","day":0,"title":"TYT Fizik","duration":45,"category":"Fen","note":""}
-  (day: 0=Pazartesi ... 6=Pazar; category: "Rutin"|"Matematik"|"Fen"|"Deneme"|"Diğer")
-- Görev sil: {"type":"delete_task","day":0,"title":"Fizik"}
-- Görev taşı: {"type":"move_task","from_day":0,"to_day":2,"title":"Fizik"}
-- Görev tamamla: {"type":"complete_task","day":0,"title":"Paragraf"}
-- Zamanlayıcı başlat: {"type":"start_timer","minutes":40,"title":"Paragraf","category":"Rutin"}
-- Kronometre başlat: {"type":"start_stopwatch","title":"Genel Çalışma"}
-- Sayacı durdur: {"type":"stop_timer"}
-- Tema değiştir: {"type":"set_theme","theme":"sakura|kyoto|matcha|lavanta|okyanus|lofi|siber|minimal"}`;
+Kullanabileceğin action türleri (day: 0=Pzt..6=Paz; category: Rutin|Matematik|Fen|Deneme|Diğer):
+- {"type":"add_task","day":0,"title":"Fizik","duration":45,"category":"Fen","note":""}
+- {"type":"delete_task","day":0,"title":"Fizik"}
+- {"type":"move_task","from_day":0,"to_day":2,"title":"Fizik"}
+- {"type":"complete_task","day":0,"title":"Paragraf"}
+- {"type":"start_timer","minutes":40,"title":"Paragraf","category":"Rutin"}
+- {"type":"start_stopwatch","title":"Çalışma"}
+- {"type":"stop_timer"}
+- {"type":"set_theme","theme":"sakura|kyoto|matcha|lavanta|okyanus|lofi|siber|minimal"}`;
 }
 
 function buildGeminiContents(currentUserText) {
-  const prior = state.chatHistory.slice(-13, -1);
+  const prior = state.chatHistory.slice(-9, -1);
   const contents = [];
 
   for (const m of prior) {
@@ -285,21 +333,48 @@ function buildGeminiContents(currentUserText) {
   return contents;
 }
 
-function extractGeminiJson(rawText) {
-  let cleaned = String(rawText || '').trim();
-  cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
-  try {
-    return JSON.parse(cleaned);
-  } catch (e) {
-    const firstBrace = cleaned.indexOf('{');
-    const lastBrace = cleaned.lastIndexOf('}');
-    if (firstBrace !== -1 && lastBrace > firstBrace) {
-      try {
-        return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
-      } catch (e2) {}
-    }
-    return { reply: cleaned, mood: 'normal', actions: [] };
+function buildThinkingConfig(modelId, level) {
+  const id = String(modelId || '').toLowerCase();
+  const ver = getModelVersionNum(id);
+  const isPro = id.includes('pro');
+
+  if (ver >= 3) {
+    if (level === 'off') return { thinkingLevel: isPro ? 'low' : 'minimal' };
+    if (level === 'low') return { thinkingLevel: 'low' };
+    if (level === 'medium') return { thinkingLevel: isPro ? 'high' : 'medium' };
+    return { thinkingLevel: 'high' };
   }
+  if (ver >= 2.5) {
+    if (level === 'off') return { thinkingBudget: isPro ? 128 : 0 };
+    if (level === 'low') return { thinkingBudget: 1024 };
+    if (level === 'medium') return { thinkingBudget: 4096 };
+    return { thinkingBudget: 10240 };
+  }
+  return null;
+}
+
+function splitVisibleAndCmd(fullText) {
+  const text = String(fullText || '');
+  const idx = text.indexOf('[[CMD:');
+  if (idx !== -1) {
+    const visible = text.slice(0, idx).trimEnd();
+    const rest = text.slice(idx + 6);
+    const endIdx = rest.lastIndexOf(']]');
+    const cmdRaw = (endIdx !== -1 ? rest.slice(0, endIdx) : rest).trim();
+    let cmd = null;
+    try {
+      cmd = JSON.parse(cmdRaw);
+    } catch (e) {
+      const fb = cmdRaw.indexOf('{');
+      const lb = cmdRaw.lastIndexOf('}');
+      if (fb !== -1 && lb > fb) {
+        try { cmd = JSON.parse(cmdRaw.slice(fb, lb + 1)); } catch (e2) {}
+      }
+    }
+    return { visible, cmd };
+  }
+  const visible = text.replace(/\[(?:\[(?:C(?:M(?:D(?::[\s\S]*)?)?)?)?)?$/, '');
+  return { visible, cmd: null };
 }
 
 function executeGeminiActions(actions) {
@@ -399,34 +474,88 @@ function setChatLoadingUI(loading) {
   } else {
     if (inp) { inp.disabled = false; inp.focus(); }
     if (existing) existing.remove();
+    const streamEl = document.getElementById('aiStreamBubble');
+    if (streamEl) streamEl.remove();
   }
 }
 
-async function sendGeminiRequest(apiKey, modelId, userText) {
+function updateLiveStreamBubble(visibleText) {
+  const box = document.getElementById('chatMessages');
+  if (!box || !visibleText.trim()) return;
+  const typing = document.getElementById('aiTypingBubble');
+  if (typing) typing.remove();
+
+  let bubble = document.getElementById('aiStreamBubble');
+  if (!bubble) {
+    bubble = document.createElement('div');
+    bubble.id = 'aiStreamBubble';
+    bubble.className = 'msg msg-bot';
+    box.appendChild(bubble);
+  }
+  bubble.textContent = visibleText;
+  box.scrollTop = box.scrollHeight;
+}
+
+async function openGeminiStream(apiKey, modelId, userText, thinkingLevel, useThinking) {
   const cleanModel = String(modelId || '').replace(/^models\//, '').trim();
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cleanModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const body = {
-    system_instruction: { parts: [{ text: buildSystemPrompt() }] },
-    contents: buildGeminiContents(userText),
-    generationConfig: {
-      temperature: 0.7,
-      responseMimeType: 'application/json'
-    }
-  };
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cleanModel)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
+
+  const generationConfig = { temperature: 0.7 };
+  if (useThinking) {
+    const tc = buildThinkingConfig(cleanModel, thinkingLevel);
+    if (tc) generationConfig.thinkingConfig = tc;
+  }
+
   return fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
+    body: JSON.stringify({
+      system_instruction: { parts: [{ text: buildSystemPrompt() }] },
+      contents: buildGeminiContents(userText),
+      generationConfig
+    })
   });
+}
+
+async function readGeminiSSE(res) {
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder('utf-8');
+  let buffer = '';
+  let fullText = '';
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    const lines = buffer.split(/\r?\n/);
+    buffer = lines.pop() || '';
+
+    for (const line of lines) {
+      if (!line.startsWith('data:')) continue;
+      const jsonStr = line.slice(5).trim();
+      if (!jsonStr || jsonStr === '[DONE]') continue;
+      try {
+        const chunk = JSON.parse(jsonStr);
+        const parts = chunk?.candidates?.[0]?.content?.parts || [];
+        for (const p of parts) {
+          if (!p.thought && typeof p.text === 'string' && p.text) {
+            fullText += p.text;
+            const { visible } = splitVisibleAndCmd(fullText);
+            updateLiveStreamBubble(visible);
+          }
+        }
+      } catch (e) {}
+    }
+  }
+  return fullText;
 }
 
 async function askGeminiAssistant(userText) {
   let cfg = loadGeminiConfig();
   if (!cfg.enabled || !cfg.apiKey) return null;
 
-  if (geminiBusy) {
-    return 'Bir saniye, önceki mesajına cevap yazıyorum... 💭';
-  }
+  if (geminiBusy) return 'Bir saniye, önceki mesajına cevap yazıyorum... 💭';
   if (!navigator.onLine) {
     showToast('İnternet yok — çevrimdışı komut modu kullanıldı.');
     return null;
@@ -439,61 +568,62 @@ async function askGeminiAssistant(userText) {
     if (!cfg.model) {
       const listRes = await fetchAvailableGeminiModels(cfg.apiKey);
       if (listRes.ok && listRes.models.length > 0) {
-        const chosen = populateModelSelect(listRes.models, '');
+        const chosen = populateModelSelects(listRes.models, '');
         cfg = { ...cfg, model: chosen, cachedModels: listRes.models };
         writeGeminiConfig(cfg);
         updateGeminiStatusUI();
       }
     }
 
-    let res = await sendGeminiRequest(cfg.apiKey, cfg.model, userText);
+    let res = await openGeminiStream(cfg.apiKey, cfg.model, userText, cfg.thinking, true);
+
+    if (res.status === 400) {
+      const errCopy = await res.clone().text().catch(() => '');
+      if (/thinking|budget|level/i.test(errCopy)) {
+        res = await openGeminiStream(cfg.apiKey, cfg.model, userText, cfg.thinking, false);
+      }
+    }
 
     if (res.status === 404) {
       const listRes = await fetchAvailableGeminiModels(cfg.apiKey);
       if (listRes.ok && listRes.models.length > 0) {
         const fallbackModel = listRes.models.find(m => m.id !== cfg.model)?.id || listRes.models[0].id;
-        const chosen = populateModelSelect(listRes.models, fallbackModel);
+        const chosen = populateModelSelects(listRes.models, fallbackModel);
         cfg = { ...cfg, model: chosen, cachedModels: listRes.models };
         writeGeminiConfig(cfg);
         updateGeminiStatusUI();
-        res = await sendGeminiRequest(cfg.apiKey, cfg.model, userText);
+        res = await openGeminiStream(cfg.apiKey, cfg.model, userText, cfg.thinking, true);
       }
     }
 
     if (!res.ok) {
       let errMsg = '';
-      try {
-        const errJson = await res.json();
-        errMsg = errJson?.error?.message || '';
-      } catch (e) {}
+      try { errMsg = (await res.json())?.error?.message || ''; } catch (e) {}
 
       if (res.status === 400 || res.status === 403) {
-        return `⚠️ API anahtarında veya istekte sorun var (${res.status}). Ayarlardan anahtarını kontrol eder misin?${errMsg ? '\nDetay: ' + errMsg : ''}`;
+        return `⚠️ İstek veya API anahtarı hatası (${res.status}).${errMsg ? '\nDetay: ' + errMsg : ''}`;
       }
       if (res.status === 404) {
-        return `⚠️ Seçili model (${cfg.model}) bulunamadı.${errMsg ? '\nDetay: ' + errMsg : ''}\nAyarlardan "Bağlantıyı Test Et" butonuna basıp güncel model listesini çekebilirsin.`;
+        return `⚠️ Model (${cfg.model}) bulunamadı. Sohbet altındaki kutudan başka bir model seçebilirsin.`;
       }
       if (res.status === 429) {
-        return '⏳ Ücretsiz kullanım hız sınırına ulaştık. 20–30 saniye bekleyip tekrar yazabilir veya Ayarlardan Flash-Lite modelini seçebilirsin.';
+        return '⏳ Ücretsiz kullanım hız sınırına ulaştık. 20 saniye bekleyebilir veya sohbet altından Flash-Lite modeline geçebilirsin.';
       }
       return `⚠️ Gemini yanıt veremedi (Hata ${res.status}).${errMsg ? '\nDetay: ' + errMsg : ''}`;
     }
 
-    const data = await res.json();
-    const parts = data?.candidates?.[0]?.content?.parts || [];
-    const textPart = parts.find(p => !p.thought && typeof p.text === 'string') || parts.find(p => typeof p.text === 'string');
-    if (!textPart || !textPart.text) {
-      return 'Yanıt boş döndü, tekrar deneyebilir misin? 😅';
+    const rawFull = await readGeminiSSE(res);
+    const { visible, cmd } = splitVisibleAndCmd(rawFull);
+
+    if (cmd && Array.isArray(cmd.actions)) {
+      executeGeminiActions(cmd.actions);
     }
 
-    const parsed = extractGeminiJson(textPart.text);
-    executeGeminiActions(parsed.actions);
-
     const validMoods = ['normal', 'happy', 'excited', 'focus', 'shy', 'sleepy'];
-    const nextMood = validMoods.includes(parsed.mood) ? parsed.mood : 'happy';
+    const nextMood = cmd && validMoods.includes(cmd.mood) ? cmd.mood : 'happy';
     setCompanionMood(nextMood, 4500);
 
-    return String(parsed.reply || 'İşlemi yaptım! ✨').trim();
+    return visible.trim() || 'İşlemi tamamladım! ✨';
   } catch (err) {
     showToast('Bağlantı kurulamadı — çevrimdışı komut modu devrede.');
     setCompanionMood('normal', 2000);
@@ -512,7 +642,7 @@ async function testGeminiConnection() {
     return;
   }
 
-  showToast('Anahtarın için aktif modeller çekiliyor...');
+  showToast('En iyi aktif modeller seçiliyor...');
   try {
     const listRes = await fetchAvailableGeminiModels(apiKey);
     if (!listRes.ok) {
@@ -526,28 +656,26 @@ async function testGeminiConnection() {
 
     const prev = loadGeminiConfig();
     const currentVal = document.getElementById('geminiModelSelect')?.value || prev.model;
-    const chosenModel = populateModelSelect(listRes.models, currentVal);
+    const chosenModel = populateModelSelects(listRes.models, currentVal);
 
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(chosenModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: 'Sadece "OK" yaz.' }] }]
-      })
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Sadece OK yaz.' }] }] })
     });
 
     if (res.ok) {
       document.getElementById('geminiEnabledToggle').checked = true;
-      writeGeminiConfig({ apiKey, model: chosenModel, enabled: true, cachedModels: listRes.models });
+      writeGeminiConfig({ ...prev, apiKey, model: chosenModel, enabled: true, cachedModels: listRes.models });
       updateGeminiStatusUI();
-      showToast(`Bağlantı başarılı! ${listRes.models.length} aktif model yüklendi (${chosenModel}) 🎉`);
-      reactCompanion('excited', `Yaşasın! ${chosenModel} ile bağlandım, artık her şeyi konuşabiliriz ✨`);
+      showToast(`Bağlandı! En iyi ${listRes.models.length} model sohbete eklendi (${chosenModel}) 🎉`);
+      reactCompanion('excited', 'Bağlandım! Artık sohbetin altından model ve düşünme hızını tek tıkla değiştirebilirsin ✨');
     } else {
       const err = await res.json().catch(() => ({}));
-      writeGeminiConfig({ apiKey, model: chosenModel, enabled: false, cachedModels: listRes.models });
+      writeGeminiConfig({ ...prev, apiKey, model: chosenModel, enabled: false, cachedModels: listRes.models });
       updateGeminiStatusUI();
-      showToast(`Hata ${res.status} (${chosenModel}): ${err?.error?.message || 'Başka bir model seçip tekrar test et.'}`);
+      showToast(`Hata ${res.status} (${chosenModel}): ${err?.error?.message || 'Diğer modeli seçip dene.'}`);
     }
   } catch (e) {
     showToast('Ağ hatası: İnternet bağlantını kontrol et.');
