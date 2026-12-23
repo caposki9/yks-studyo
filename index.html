@@ -41,6 +41,10 @@
     <button class="nav-btn" data-tab="history" onclick="switchTab('history')">
       <span class="nav-ico">📊</span> Geçmiş & Analiz
     </button>
+        <button class="nav-btn" data-tab="mistakes" onclick="switchTab('mistakes')">
+      <span class="nav-ico">📕</span> Hata Defteri
+    </button>
+
     <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')">
       <span class="nav-ico">🎨</span> Temalar & Ayarlar
     </button>
@@ -274,6 +278,78 @@
         <div class="log-list" id="historyLogList"></div>
       </div>
     </section>
+    <!-- ================= TAB 3.5: HATA DEFTERI ================= -->
+    <section id="tab-mistakes" class="tab-panel">
+      <div class="top-bar">
+        <div>
+          <h1 class="page-title">Hata Defteri</h1>
+          <div class="page-subtitle">Yanlış veya zorlandığın soruları TYT/AYT, ders, konu ve zorluğa göre tekrar et.</div>
+        </div>
+        <div class="top-actions">
+          <button class="btn btn-sm" onclick="exportMistakesBackup()" title="Soruları fotoğraflarıyla dışa aktar">⬇️ Yedekle</button>
+          <button class="btn btn-sm" onclick="document.getElementById('importMistakesFile').click()" title="Hata Defteri yedeği yükle">⬆️ Yükle</button>
+          <input type="file" id="importMistakesFile" accept=".json" style="display:none;" onchange="importMistakesBackup(event)">
+          <button class="btn btn-primary" onclick="openMistakeFormModal()">+ Soru Ekle</button>
+        </div>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat-card">
+          <div class="stat-label">Toplam Soru</div>
+          <div class="stat-val" id="mStatTotal">0</div>
+          <div class="stat-sub">Kayıtlı yanlış/favori</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Tekrar Bekleyen</div>
+          <div class="stat-val" id="mStatTodo">0</div>
+          <div class="stat-sub">Henüz öğrenilmedi</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Öğrenilen</div>
+          <div class="stat-val" id="mStatDone">0</div>
+          <div class="stat-sub">Halledilen sorular</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">En Çok Hata</div>
+          <div class="stat-val" id="mStatTopSubj" style="font-size:20px;">—</div>
+          <div class="stat-sub">Öncelikli tekrar dersi</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:18px; padding:16px;">
+        <div class="mistake-filters" style="margin-bottom:0;">
+          <input type="text" id="mFilterSearch" class="input" placeholder="🔍 Konu, ders veya püf noktası ara..." oninput="renderMistakes()">
+          <select id="mFilterExam" class="select" onchange="renderMistakes()">
+            <option value="ALL">Tüm Sınavlar</option>
+            <option value="TYT">TYT</option>
+            <option value="AYT">AYT</option>
+          </select>
+          <select id="mFilterSubject" class="select" onchange="renderMistakes()">
+            <option value="ALL">Tüm Dersler</option>
+            <option value="Matematik">Matematik</option>
+            <option value="Geometri">Geometri</option>
+            <option value="Fizik">Fizik</option>
+            <option value="Kimya">Kimya</option>
+            <option value="Biyoloji">Biyoloji</option>
+            <option value="Türkçe">Türkçe</option>
+            <option value="Diğer">Diğer</option>
+          </select>
+          <select id="mFilterDiff" class="select" onchange="renderMistakes()">
+            <option value="ALL">Tüm Zorluklar</option>
+            <option value="Kolay">Kolay</option>
+            <option value="Orta">Orta</option>
+            <option value="Zor">Zor</option>
+          </select>
+          <select id="mFilterStatus" class="select" onchange="renderMistakes()">
+            <option value="ALL">Tüm Durumlar</option>
+            <option value="TODO">Tekrar Bekleyen</option>
+            <option value="DONE">Öğrenilen</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="mistake-grid" id="mistakeGrid"></div>
+    </section>
 
     <!-- ================= TAB 4: TEMALAR & AYARLAR ================= -->
     <section id="tab-settings" class="tab-panel">
@@ -395,6 +471,10 @@
   <button data-tab="history" onclick="switchTab('history')">
     <span class="m-ico">📊</span>Geçmiş
   </button>
+    <button data-tab="mistakes" onclick="switchTab('mistakes')">
+    <span class="m-ico">📕</span>Defter
+  </button>
+
   <button data-tab="settings" onclick="switchTab('settings')">
     <span class="m-ico">🎨</span>Temalar
   </button>
@@ -448,22 +528,10 @@
     </select>
   </div>
 
-    <div class="chat-img-preview" id="chatImgPreview">
-    <img id="chatImgPreviewThumb" alt="Seçilen soru fotoğrafı">
-    <div class="chat-img-preview-info">
-      <strong style="color:var(--text-main); display:block;">📷 Soru fotoğrafı hazır</strong>
-      <span>Gönder veya üzerine soru yaz (PC'de Ctrl+V çalışır)</span>
-    </div>
-    <button type="button" class="btn btn-icon btn-danger" onclick="clearPendingChatImage()" title="Fotoğrafı kaldır">✕</button>
-  </div>
-
   <form class="chat-input-bar" onsubmit="handleChatSubmit(event)">
-    <input type="file" id="chatImageInput" accept="image/*" style="display:none;" onchange="handleChatImageFile(event)">
-    <button type="button" class="btn btn-soft chat-photo-btn" onclick="document.getElementById('chatImageInput').click()" title="Soru fotoğrafı yükle veya Ctrl+V yapıştır">📷</button>
-    <input type="text" id="chatInput" class="input" placeholder="Mesaj yaz, soru yapıştır (Ctrl+V) veya komut ver..." autocomplete="off">
-    <button type="submit" class="btn btn-primary" style="padding:0 14px;">Gönder</button>
+    <input type="text" id="chatInput" class="input" placeholder="Mesaj yaz veya 'pazartesiye X ekle' de..." autocomplete="off">
+    <button type="submit" class="btn btn-primary" style="padding:0 16px;">Gönder</button>
   </form>
-
 </div>
 
 <!-- MODAL: ADD / EDIT TASK -->
@@ -653,6 +721,119 @@
 </div>
 
 <!-- [EKLEME ALANI: GEMINI_AYAR_KARTI — Asama 3'te kullanilacak] -->
+<!-- MODAL: MISTAKE DETAIL & REVIEW -->
+<div class="modal-backdrop" id="mistakeDetailModal">
+  <div class="modal-box wide">
+    <div class="modal-head">
+      <div>
+        <h3 class="modal-title" id="mDetTitle">Soru Detayı</h3>
+        <div class="mistake-badges" id="mDetBadges" style="margin-top:6px;"></div>
+      </div>
+      <button class="btn btn-icon" onclick="closeModal('mistakeDetailModal')">✕</button>
+    </div>
+
+    <div class="mistake-detail-img-box" id="mDetImgBox" onclick="this.classList.toggle('zoomed')" title="Büyütmek/küçültmek için tıkla" style="display:none;">
+      <img id="mDetImg" alt="Soru fotoğrafı">
+    </div>
+
+    <div id="mDetSummaryBox" style="background:var(--accent-soft); color:var(--text-main); padding:11px 14px; border-radius:12px; font-size:13.5px; margin-bottom:14px; display:none;">
+      <strong>💡 Püf Noktası:</strong> <span id="mDetSummaryText"></span>
+    </div>
+
+    <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+      <button type="button" class="btn btn-soft btn-sm" id="mDetToggleSolBtn" onclick="toggleMistakeSolution()">👁️ Çözümü Göster</button>
+      <button type="button" class="btn btn-sm" onclick="incrementMistakeReview()">🔁 Tekrar Ettim (<span id="mDetReviewCount">0</span>)</button>
+      <button type="button" class="btn btn-sm" id="mDetMasterBtn" onclick="toggleMistakeMastered()">✅ Öğrenildi İşaretle</button>
+      <button type="button" class="btn btn-sm" onclick="askAssistantAboutMistake()">💬 Asistana Sor</button>
+      <button type="button" class="btn btn-sm" onclick="editCurrentMistake()">✎ Düzenle</button>
+      <button type="button" class="btn btn-danger btn-sm" onclick="deleteCurrentMistake()">🗑️ Sil</button>
+    </div>
+
+    <div class="mistake-solution-box" id="mDetSolutionBox" style="display:none;"></div>
+
+    <div class="field-group" style="margin-top:14px; margin-bottom:0;">
+      <label class="field-label">Kişisel Notun (Kendine hatırlatma)</label>
+      <div style="display:flex; gap:8px;">
+        <input type="text" id="mDetNoteInput" class="input" placeholder="Örn: İşaret hatası yaptım, mutlak değerin içine dikkat et">
+        <button type="button" class="btn btn-primary btn-sm" onclick="saveMistakePersonalNote()">Kaydet</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: ADD / EDIT MISTAKE -->
+<div class="modal-backdrop" id="mistakeFormModal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 class="modal-title" id="mFormTitle">Hata Defterine Soru Ekle</h3>
+      <button class="btn btn-icon" onclick="closeModal('mistakeFormModal')">✕</button>
+    </div>
+    <form onsubmit="saveMistakeForm(event)">
+      <input type="hidden" id="mFormId">
+      <div class="field-group">
+        <label class="field-label">Soru Fotoğrafı (İsteğe Bağlı • Ctrl+V destekli)</label>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <input type="file" id="mFormImgInput" accept="image/*" style="display:none;" onchange="handleMistakeFormImage(event)">
+          <button type="button" class="btn btn-soft btn-sm" onclick="document.getElementById('mFormImgInput').click()">📷 Fotoğraf Seç</button>
+          <button type="button" class="btn btn-danger btn-sm" id="mFormClearImgBtn" style="display:none;" onclick="clearMistakeFormImage()">Kaldır</button>
+          <img id="mFormImgPreview" alt="Önizleme" style="display:none; width:54px; height:54px; object-fit:cover; border-radius:10px; border:1px solid var(--border);">
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <div class="field-group">
+          <label class="field-label">Sınav</label>
+          <select id="mFormExam" class="select">
+            <option value="TYT">TYT</option>
+            <option value="AYT">AYT</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label class="field-label">Ders</label>
+          <select id="mFormSubject" class="select">
+            <option value="Matematik">Matematik</option>
+            <option value="Geometri">Geometri</option>
+            <option value="Fizik">Fizik</option>
+            <option value="Kimya">Kimya</option>
+            <option value="Biyoloji">Biyoloji</option>
+            <option value="Türkçe">Türkçe</option>
+            <option value="Diğer">Diğer</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1.4fr 1fr; gap:10px;">
+        <div class="field-group">
+          <label class="field-label">Konu</label>
+          <input type="text" id="mFormTopic" class="input" placeholder="Örn: Köklü Sayılar, Üçgende Alan" required>
+        </div>
+        <div class="field-group">
+          <label class="field-label">Zorluk</label>
+          <select id="mFormDiff" class="select">
+            <option value="Kolay">Kolay</option>
+            <option value="Orta" selected>Orta</option>
+            <option value="Zor">Zor</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label">Püf Noktası / Hata Nedeni (1 Cümle)</label>
+        <input type="text" id="mFormSummary" class="input" placeholder="Örn: Eşlenikle çarparken paydadaki eksi işareti unutuldu">
+      </div>
+
+      <div class="field-group">
+        <label class="field-label">Çözüm / Açıklama</label>
+        <textarea id="mFormSolution" class="textarea" rows="4" placeholder="Sorunun çözüm adımlarını yazabilirsin..."></textarea>
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" class="btn" onclick="closeModal('mistakeFormModal')">İptal</button>
+        <button type="submit" class="btn btn-primary">Kaydet</button>
+      </div>
+    </form>
+  </div>
+</div>
 
 <!-- TOAST -->
 <div class="toast" id="toast"></div>
@@ -666,6 +847,7 @@
 <script src="js/history.js"></script>
 <script src="js/gemini.js"></script>
 <script src="js/bot.js"></script>
+<script src="js/mistakes.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

@@ -14,6 +14,8 @@ function switchTab(tabId) {
 
   if (tabId === 'history') renderHistory();
   if (tabId === 'program') renderProgram();
+  if (tabId === 'mistakes' && typeof renderMistakes === 'function') renderMistakes();
+
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 

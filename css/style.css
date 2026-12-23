@@ -1172,3 +1172,176 @@ button { cursor: pointer; }
   padding: 5px 10px;
   min-height: 28px;
 }
+/* =========================================================
+   13. HATA DEFTERI MODULU (ASAMA 4B)
+   ========================================================= */
+.mistake-filters {
+  display: grid;
+  grid-template-columns: 1.5fr repeat(4, minmax(110px, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.mistake-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(275px, 1fr));
+  gap: 16px;
+}
+
+.mistake-card {
+  background: var(--bg-surface-solid);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+  transition: var(--transition);
+  box-shadow: var(--shadow-sm);
+}
+.mistake-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--accent);
+  box-shadow: var(--shadow-md);
+}
+.mistake-card.mastered {
+  opacity: 0.78;
+}
+
+.mistake-thumb-wrap {
+  position: relative;
+  height: 155px;
+  background: var(--bg-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+}
+.mistake-thumb-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mistake-thumb-placeholder {
+  font-size: 36px;
+  opacity: 0.45;
+}
+.mistake-status-pill {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 800;
+  background: var(--bg-surface-solid);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+}
+.mistake-status-pill.ok {
+  color: var(--success);
+  border-color: var(--success);
+}
+.mistake-status-pill.todo {
+  color: var(--warning);
+  border-color: var(--warning);
+}
+
+.mistake-card-body {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+.mistake-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.diff-kolay { color: var(--success) !important; }
+.diff-orta  { color: var(--warning) !important; }
+.diff-zor   { color: var(--danger) !important; }
+
+.mistake-topic-title {
+  font-size: 15.5px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+.mistake-summary-text {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.mistake-card-foot {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.mistake-detail-img-box {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+  text-align: center;
+  margin-bottom: 14px;
+  cursor: zoom-in;
+}
+.mistake-detail-img-box img {
+  max-width: 100%;
+  max-height: 360px;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto;
+  transition: max-height 0.25s ease;
+}
+.mistake-detail-img-box.zoomed {
+  cursor: zoom-out;
+}
+.mistake-detail-img-box.zoomed img {
+  max-height: none;
+  width: 100%;
+}
+
+.mistake-solution-box {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  white-space: pre-line;
+  margin-top: 10px;
+}
+
+@media (max-width: 960px) {
+  .mistake-filters {
+    grid-template-columns: 1fr 1fr;
+  }
+  .mistake-filters input {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 720px) {
+  .mobile-nav button {
+    font-size: 10px;
+    padding: 5px 2px;
+  }
+  .mobile-nav button .m-ico {
+    font-size: 18px;
+  }
+}
