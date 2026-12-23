@@ -1,853 +1,1103 @@
 <!DOCTYPE html>
 <html lang="tr">
+
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#f9a8d4" id="metaThemeColor">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="YKS Stüdyo">
-  <title>YKS Odak Stüdyo — Kişisel Çalışma Asistanı</title>
-  <link rel="manifest" href="manifest.json">
-  <link rel="icon" href="icon.png">
-  <link rel="apple-touch-icon" href="icon.png">
+    <meta charset="UTF-8">
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#f9a8d4" id="metaThemeColor">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="YKS Stüdyo">
+    <title>YKS Odak Stüdyo — Kişisel Çalışma Asistanı</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icon.png">
+    <link rel="apple-touch-icon" href="icon.png">
 
 
-  <!-- CSS Modülleri (Göreceli yollar — başında / yok) -->
-  <link rel="stylesheet" href="css/themes.css">
-  <link rel="stylesheet" href="css/style.css">
+    <!-- CSS Modülleri (Göreceli yollar — başında / yok) -->
+    <link rel="stylesheet" href="css/themes.css">
+    <link rel="stylesheet" href="css/style.css">
 </head>
+
 <body data-theme="sakura">
 
-<canvas id="ambientCanvas"></canvas>
+    <canvas id="ambientCanvas"></canvas>
 
-<div class="app-shell">
-  <!-- DESKTOP / TABLET SIDEBAR -->
-  <aside class="sidebar">
-    <div class="brand">
-      <div class="brand-icon">🌸</div>
+    <div class="app-shell">
+        <!-- DESKTOP / TABLET SIDEBAR -->
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="brand-icon">🌸</div>
+                <div>
+                    <div class="brand-title">YKS Stüdyo</div>
+                    <div class="brand-sub">Kişisel Çalışma Alanın</div>
+                </div>
+            </div>
+
+            <button class="nav-btn active" data-tab="program" onclick="switchTab('program')">
+                <span class="nav-ico">📅</span> Programım
+            </button>
+            <button class="nav-btn" data-tab="focus" onclick="switchTab('focus')">
+                <span class="nav-ico">⏱️</span> Odak & Sayaç
+            </button>
+            <button class="nav-btn" data-tab="history" onclick="switchTab('history')">
+                <span class="nav-ico">📊</span> Geçmiş & Analiz
+            </button>
+            <button class="nav-btn" data-tab="mistakes" onclick="switchTab('mistakes')">
+                <span class="nav-ico">📕</span> Hata Defteri
+            </button>
+
+            <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')">
+                <span class="nav-ico">🎨</span> Temalar & Ayarlar
+            </button>
+
+            <div class="sidebar-footer">
+                <button class="btn btn-soft" style="width:100%;" onclick="openStudio()">
+                    ✨ Karakter Atölyesi
+                </button>
+                <div class="yks-countdown-card" onclick="editTargetDate()" title="Tarihi değiştirmek için tıkla">
+                    <div class="yks-cd-label">YKS 2027'ye Kalan</div>
+                    <div class="yks-cd-days" id="sidebarCountdown">-- gün</div>
+                    <div class="yks-cd-sub" id="sidebarDateText">Hedef tarihi düzenle</div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- MAIN WORKSPACE -->
+        <main class="main-area">
+
+            <!-- ================= TAB 1: PROGRAM ================= -->
+            <section id="tab-program" class="tab-panel active">
+                <div class="top-bar">
+                    <div>
+                        <h1 class="page-title">Haftalık Çalışma Programı</h1>
+                        <div class="page-subtitle" id="programSubtitle">Dengeli, sürdürülebilir ve tamamen sana göre.
+                        </div>
+                        <div class="mobile-cd-pill" onclick="editTargetDate()" style="display:none; margin-top:8px;">
+                            🎯 YKS'ye <strong id="mobileCountdown">-- gün</strong>
+                        </div>
+                    </div>
+                    <div class="top-actions">
+                        <div class="view-switcher">
+                            <button id="viewDailyBtn" class="active" onclick="setProgramView('daily')">Günlük</button>
+                            <button id="viewWeeklyBtn" onclick="setProgramView('weekly')">Haftalık</button>
+                        </div>
+                        <button class="btn btn-primary" onclick="openTaskModal()">+ Görev Ekle</button>
+                    </div>
+                </div>
+
+                <!-- Weekly Progress Banner -->
+                <div class="card progress-banner">
+                    <div class="progress-bar-wrap">
+                        <div class="progress-meta">
+                            <span>Haftalık Tamamlanma</span>
+                            <span id="weekProgressText">0 / 0 görev (%0)</span>
+                        </div>
+                        <div class="progress-track">
+                            <div class="progress-fill" id="weekProgressFill" style="width:0%"></div>
+                        </div>
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button class="btn btn-sm" onclick="resetWeekChecks()"
+                            title="Yeni haftaya geçerken sadece tikleri temizler">🔄 Tikleri Sıfırla</button>
+                        <button class="btn btn-sm btn-soft" onclick="toggleChat(true)">💬 Bota Yaz</button>
+                    </div>
+                </div>
+
+                <!-- DAILY VIEW -->
+                <div id="dailyProgramView">
+                    <div class="day-pills" id="dayPills"></div>
+
+                    <div class="card">
+                        <div class="day-header-row">
+                            <div>
+                                <h2 id="selectedDayTitle" style="margin:0; font-size:20px;">Pazartesi</h2>
+                                <div id="selectedDayMeta"
+                                    style="font-size:13px; color:var(--text-muted); margin-top:3px;"></div>
+                            </div>
+                            <button class="btn btn-sm btn-primary" onclick="openTaskModal(selectedDayIndex)">+ Bu Güne
+                                Ekle</button>
+                        </div>
+                        <div class="task-list" id="dayTaskList"></div>
+                    </div>
+                </div>
+
+                <!-- WEEKLY OVERVIEW -->
+                <div id="weeklyProgramView" style="display:none;">
+                    <div class="week-grid" id="weekGrid"></div>
+                </div>
+            </section>
+
+            <!-- ================= TAB 2: ODAK & SAYAÇ ================= -->
+            <section id="tab-focus" class="tab-panel">
+                <div class="top-bar">
+                    <div>
+                        <h1 class="page-title">Odak & Sayaç Stüdyosu</h1>
+                        <div class="page-subtitle">Kronometre veya zamanlayıcı aç, çalışmalarını otomatik kaydet.</div>
+                    </div>
+                </div>
+
+                <div class="focus-layout">
+                    <!-- Left: Clock Studio -->
+                    <div class="card timer-studio">
+                        <div class="mode-tabs">
+                            <button id="modeCountdownBtn" class="active" onclick="setClockMode('countdown')">⏳
+                                Zamanlayıcı</button>
+                            <button id="modeStopwatchBtn" onclick="setClockMode('stopwatch')">⏱️ Kronometre</button>
+                        </div>
+
+                        <div class="clock-ring-wrap">
+                            <svg class="clock-svg" width="250" height="250" viewBox="0 0 250 250">
+                                <circle class="clock-track" cx="125" cy="125" r="112"></circle>
+                                <circle class="clock-progress" id="clockRing" cx="125" cy="125" r="112"
+                                    stroke-dasharray="703.7" stroke-dashoffset="0"></circle>
+                            </svg>
+                            <div class="clock-center">
+                                <div class="clock-digits" id="clockDisplay">40:00</div>
+                                <div class="clock-status" id="clockStatus">Hazır</div>
+                            </div>
+                        </div>
+
+                        <!-- Presets (visible in Countdown mode) -->
+                        <div id="countdownPresets" class="preset-row">
+                            <button class="preset-chip" onclick="setCountdownPreset(25)">25 dk Pomodoro</button>
+                            <button class="preset-chip active" onclick="setCountdownPreset(40)">40 dk
+                                Paragraf/Geo</button>
+                            <button class="preset-chip" onclick="setCountdownPreset(45)">45 dk Dil Bilgisi</button>
+                            <button class="preset-chip" onclick="setCountdownPreset(60)">60 dk Problem</button>
+                            <button class="preset-chip" onclick="setCountdownPreset(90)">90 dk Blok</button>
+                        </div>
+
+                        <div id="customMinWrap" style="display:flex; gap:8px; align-items:center; margin-bottom:18px;">
+                            <input type="number" id="customMinInput" class="input" min="1" max="300" value="40"
+                                style="width:92px; text-align:center;">
+                            <button class="btn btn-sm" onclick="applyCustomMinutes()">Süreyi Ayarla (dk)</button>
+                        </div>
+
+                        <div class="timer-controls">
+                            <button class="btn btn-primary" id="clockStartBtn" onclick="toggleClockRun()">▶
+                                Başlat</button>
+                            <button class="btn" onclick="resetClock()">↺ Sıfırla</button>
+                            <button class="btn btn-soft" onclick="saveCurrentSession()">💾 Kaydet</button>
+                        </div>
+                    </div>
+
+                    <!-- Right: Session Details + Ambient Sounds -->
+                    <div style="display:flex; flex-direction:column; gap:16px;">
+                        <div class="card">
+                            <h3 style="margin:0 0 14px; font-size:16px;">📝 Çalışma Detayı</h3>
+                            <div class="field-group">
+                                <label class="field-label">Ders / Konu Başlığı</label>
+                                <input type="text" id="sessionTitleInput" class="input"
+                                    placeholder="Örn: Köklü Sayılar 1. Kaynak" value="Paragraf">
+                            </div>
+                            <div class="field-group">
+                                <label class="field-label">Kategori</label>
+                                <select id="sessionCatInput" class="select">
+                                    <option value="Rutin">Rutin (Paragraf / Problem / Geo / Dil B.)</option>
+                                    <option value="Matematik">Matematik (TYT / AYT)</option>
+                                    <option value="Fen">Fen (Fizik / Kimya / Biyoloji)</option>
+                                    <option value="Deneme">Deneme & Analiz</option>
+                                    <option value="Diğer">Diğer</option>
+                                </select>
+                            </div>
+                            <div class="field-group" style="margin-bottom:0;">
+                                <label class="field-label">Kısa Not (İsteğe Bağlı)</label>
+                                <input type="text" id="sessionNoteInput" class="input"
+                                    placeholder="Örn: 20 soru, 2 yanlış analiz edildi">
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div style="display:flex; justify-content:space-between; align-items:center;">
+                                <h3 style="margin:0; font-size:16px;">🎧 Odak Ortam Sesi</h3>
+                                <span id="ambientStatus"
+                                    style="font-size:12px; color:var(--text-muted); font-weight:700;">Kapalı</span>
+                            </div>
+                            <div class="ambient-grid">
+                                <button class="ambient-btn" data-sound="rain"
+                                    onclick="toggleAmbient('rain')">🌧️<span>Yağmur</span></button>
+                                <button class="ambient-btn" data-sound="brown"
+                                    onclick="toggleAmbient('brown')">☕<span>Lo-Fi Kafe</span></button>
+                                <button class="ambient-btn" data-sound="wind"
+                                    onclick="toggleAmbient('wind')">🍃<span>Gece Rüzgarı</span></button>
+                            </div>
+                            <div style="margin-top:12px; display:flex; align-items:center; gap:10px;">
+                                <span style="font-size:12px; color:var(--text-muted);">Ses</span>
+                                <input type="range" id="ambientVol" min="0" max="100" value="35"
+                                    oninput="updateAmbientVol(this.value)" style="flex:1; accent-color:var(--accent);">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= TAB 3: GEÇMİŞ & ANALİZ ================= -->
+            <section id="tab-history" class="tab-panel">
+                <div class="top-bar">
+                    <div>
+                        <h1 class="page-title">Geçmiş & Çalışma Analizi</h1>
+                        <div class="page-subtitle">Kaydettiğin tüm kronometre ve zamanlayıcı oturumların burada birikir.
+                        </div>
+                    </div>
+                    <div class="top-actions">
+                        <button class="btn btn-sm btn-primary" onclick="openManualLogModal()">+ Manuel Kayıt
+                            Ekle</button>
+                    </div>
+                </div>
+
+                <div class="stat-grid">
+                    <div class="stat-card">
+                        <div class="stat-label">Bugün</div>
+                        <div class="stat-val" id="statToday">0 dk</div>
+                        <div class="stat-sub">Günlük odak süresi</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Son 7 Gün</div>
+                        <div class="stat-val" id="statWeek">0 sa</div>
+                        <div class="stat-sub">Haftalık toplam</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Toplam Oturum</div>
+                        <div class="stat-val" id="statCount">0</div>
+                        <div class="stat-sub">Kaydedilen blok</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Çalışma Serisi</div>
+                        <div class="stat-val" id="statStreak">0 gün</div>
+                        <div class="stat-sub">Üst üste aktif gün</div>
+                    </div>
+                </div>
+
+                <div class="charts-grid">
+                    <div class="card">
+                        <h3 style="margin:0; font-size:16px;">📅 Son 7 Gün Performansı</h3>
+                        <div class="bar-chart" id="sevenDayChart"></div>
+                    </div>
+                    <div class="card">
+                        <h3 style="margin:0; font-size:16px;">📚 Kategori Dağılımı</h3>
+                        <div class="subject-bars" id="subjectBars"></div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div
+                        style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                        <h3 style="margin:0; font-size:16px;">🕒 Kayıtlı Oturumlar</h3>
+                        <div style="display:flex; gap:8px; align-items:center;">
+                            <select id="logFilterCat" class="select"
+                                style="width:auto; padding:7px 12px; font-size:13px;" onchange="renderHistory()">
+                                <option value="ALL">Tüm Kategoriler</option>
+                                <option value="Rutin">Rutin</option>
+                                <option value="Matematik">Matematik</option>
+                                <option value="Fen">Fen</option>
+                                <option value="Deneme">Deneme</option>
+                                <option value="Diğer">Diğer</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="log-list" id="historyLogList"></div>
+                </div>
+            </section>
+            <!-- ================= TAB 3.5: HATA DEFTERI ================= -->
+            <section id="tab-mistakes" class="tab-panel">
+                <div class="top-bar">
+                    <div>
+                        <h1 class="page-title">Hata Defteri</h1>
+                        <div class="page-subtitle">Yanlış veya zorlandığın soruları TYT/AYT, ders, konu ve zorluğa göre
+                            tekrar et.</div>
+                    </div>
+                    <div class="top-actions">
+                        <button class="btn btn-sm" onclick="exportMistakesBackup()"
+                            title="Soruları fotoğraflarıyla dışa aktar">⬇️ Yedekle</button>
+                        <button class="btn btn-sm" onclick="document.getElementById('importMistakesFile').click()"
+                            title="Hata Defteri yedeği yükle">⬆️ Yükle</button>
+                        <input type="file" id="importMistakesFile" accept=".json" style="display:none;"
+                            onchange="importMistakesBackup(event)">
+                        <button class="btn btn-soft" onclick="openExamBuilder()">📝 Deneme Oluştur</button>
+                        <button class="btn btn-primary" onclick="openMistakeFormModal()">+ Soru Ekle</button>
+                    </div>
+                </div>
+
+                <div class="stat-grid">
+                    <div class="stat-card">
+                        <div class="stat-label">Toplam Soru</div>
+                        <div class="stat-val" id="mStatTotal">0</div>
+                        <div class="stat-sub">Kayıtlı yanlış/favori</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Tekrar Bekleyen</div>
+                        <div class="stat-val" id="mStatTodo">0</div>
+                        <div class="stat-sub">Henüz öğrenilmedi</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Öğrenilen</div>
+                        <div class="stat-val" id="mStatDone">0</div>
+                        <div class="stat-sub">Halledilen sorular</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">En Çok Hata</div>
+                        <div class="stat-val" id="mStatTopSubj" style="font-size:20px;">—</div>
+                        <div class="stat-sub">Öncelikli tekrar dersi</div>
+                    </div>
+                </div>
+
+                <div class="card" style="margin-bottom:18px; padding:16px;">
+                    <div class="mistake-filters" style="margin-bottom:0;">
+                        <input type="text" id="mFilterSearch" class="input"
+                            placeholder="🔍 Konu, ders veya püf noktası ara..." oninput="renderMistakes()">
+                        <select id="mFilterExam" class="select" onchange="renderMistakes()">
+                            <option value="ALL">Tüm Sınavlar</option>
+                            <option value="TYT">TYT</option>
+                            <option value="AYT">AYT</option>
+                        </select>
+                        <select id="mFilterSubject" class="select" onchange="renderMistakes()">
+                            <option value="ALL">Tüm Dersler</option>
+                            <option value="Matematik">Matematik</option>
+                            <option value="Geometri">Geometri</option>
+                            <option value="Fizik">Fizik</option>
+                            <option value="Kimya">Kimya</option>
+                            <option value="Biyoloji">Biyoloji</option>
+                            <option value="Türkçe">Türkçe</option>
+                            <option value="Diğer">Diğer</option>
+                        </select>
+                        <select id="mFilterTopic" class="select" onchange="renderMistakes()">
+                            <option value="ALL">Tüm Konular</option>
+                        </select>
+                        <select id="mFilterTopic" class="select" onchange="renderMistakes()">
+                            <option value="ALL">Tüm Konular</option>
+                        </select>
+
+                        <select id="mFilterDiff" class="select" onchange="renderMistakes()">
+                            <option value="ALL">Tüm Zorluklar</option>
+                            <option value="Kolay">Kolay</option>
+                            <option value="Orta">Orta</option>
+                            <option value="Zor">Zor</option>
+                        </select>
+                        <select id="mFilterStatus" class="select" onchange="renderMistakes()">
+                            <option value="ALL">Tüm Durumlar</option>
+                            <option value="TODO">Tekrar Bekleyen</option>
+                            <option value="DONE">Öğrenilen</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="mistake-grid" id="mistakeGrid"></div>
+            </section>
+
+            <!-- ================= TAB 4: TEMALAR & AYARLAR ================= -->
+            <section id="tab-settings" class="tab-panel">
+                <div class="top-bar">
+                    <div>
+                        <h1 class="page-title">Temalar & Kişiselleştirme</h1>
+                        <div class="page-subtitle">Sıkıldıkça atmosferi değiştir, verilerini cihazlar arasında taşı.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div
+                        style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                        <div>
+                            <h3 style="margin:0; font-size:17px;">🎨 Tema Koleksiyonu</h3>
+                            <div style="font-size:12.5px; color:var(--text-muted); margin-top:3px;">Her temanın kendine
+                                özel renk paleti ve arka plan animasyonu var.</div>
+                        </div>
+                        <label
+                            style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; cursor:pointer;">
+                            <input type="checkbox" id="particlesToggle" checked onchange="toggleParticles(this.checked)"
+                                style="width:17px; height:17px; accent-color:var(--accent);">
+                            Arka Plan Efektleri (Yaprak/Yıldız)
+                        </label>
+                    </div>
+                    <div class="theme-grid" id="themeGrid"></div>
+                </div>
+
+                <div class="settings-grid">
+                    <!-- === [BASLA: GEMINI_AYAR_KARTI] === -->
+                    <div class="card" style="grid-column: 1 / -1;">
+                        <div
+                            style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                            <h3 style="margin:0; font-size:16px;">🤖 Gemini AI Asistan Bağlantısı</h3>
+                            <span id="geminiStatusBadge" class="badge">⚪ Kapalı (Çevrimdışı Mod)</span>
+                        </div>
+                        <p style="font-size:13px; color:var(--text-muted); margin:0 0 14px; line-height:1.5;">
+                            Google AI Studio'dan aldığın ücretsiz API anahtarını girersen asistanın seninle doğal sohbet
+                            eder, YKS sorularını anlatır ve tek cümleyle programını yönetir. Anahtarın sadece bu cihazda
+                            saklanır, JSON yedeğe dahil edilmez.
+                        </p>
+                        <div
+                            style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-bottom:12px;">
+                            <div class="field-group" style="margin-bottom:0;">
+                                <label class="field-label">Gemini API Anahtarı</label>
+                                <input type="password" id="geminiApiKeyInput" class="input" placeholder="AIzaSy..."
+                                    autocomplete="off">
+                            </div>
+                            <div class="field-group" style="margin-bottom:0;">
+                                <label class="field-label">Model Seçimi</label>
+                                <select id="geminiModelSelect" class="select" onchange="saveGeminiConfig()">
+                                    <option value="gemini-2.5-flash">Gemini 2.5 Flash (Önerilen • Hızlı)</option>
+                                    <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite (En Yüksek Kota)
+                                    </option>
+                                    <option value="gemini-2.5-pro">Gemini 2.5 Pro (Derin Matematik/Fen)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div
+                            style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+                            <label
+                                style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; cursor:pointer;">
+                                <input type="checkbox" id="geminiEnabledToggle" onchange="saveGeminiConfig()"
+                                    style="width:17px; height:17px; accent-color:var(--accent);">
+                                Gemini AI Aktif
+                            </label>
+                            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                                <button type="button" class="btn btn-primary btn-sm" onclick="saveGeminiConfig(true)">💾
+                                    Kaydet</button>
+                                <button type="button" class="btn btn-soft btn-sm" onclick="testGeminiConnection()">🔌
+                                    Bağlantıyı Test Et</button>
+                                <button type="button" class="btn btn-danger btn-sm" onclick="clearGeminiKey()">🗑️
+                                    Anahtarı Sil</button>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- === [BITIS: GEMINI_AYAR_KARTI] === -->
+
+                    <div class="card">
+                        <h3 style="margin:0 0 10px; font-size:16px;">🌸 Anime Arkadaşın</h3>
+                        <p style="font-size:13px; color:var(--text-muted); margin:0 0 14px; line-height:1.5;">
+                            Görünüşünü, saç stilini, kıyafetini, aksesuarlarını ve konuşma tarzını (Neşeli / Tsundere /
+                            Sensei) istediğin gibi özelleştir.
+                        </p>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                            <button class="btn btn-primary" onclick="openStudio()">✨ Karakter Atölyesini Aç</button>
+                            <button class="btn" onclick="toggleCompanionVisibility()" id="toggleCompBtn">🙈 Gizle /
+                                Göster</button>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h3 style="margin:0 0 10px; font-size:16px;">📱 Telefon, Tablet & PC Senkronizasyon</h3>
+                        <p style="font-size:13px; color:var(--text-muted); margin:0 0 14px; line-height:1.5;">
+                            Bu dosya tamamen çevrimdışı çalışır. İndirip telefon, tablet ve PC'de tarayıcıyla açabilir;
+                            aşağıdaki butonlarla verilerini saniyeler içinde cihazlar arasında aktarabilirsin.
+                        </p>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                            <button class="btn btn-soft" onclick="exportBackup()">⬇️ Yedek İndir (JSON)</button>
+                            <button class="btn" onclick="document.getElementById('importFile').click()">⬆️ Yedek
+                                Yükle</button>
+                            <input type="file" id="importFile" accept=".json" style="display:none;"
+                                onchange="importBackup(event)">
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h3 style="margin:0 0 10px; font-size:16px;">📲 Cihazlara Uygulama Gibi Kurulum</h3>
+                        <ul
+                            style="margin:0; padding-left:18px; font-size:13px; color:var(--text-muted); line-height:1.65;">
+                            <li><b>PC (Windows/Mac):</b> Dosyayı Chrome, Firefox veya Edge ile açıp yer imlerine ekle;
+                                istersen masaüstüne kısayol bırak.</li>
+                            <li><b>Android Telefon / Tablet:</b> Dosyayı indir → Dosyalarım uygulamasından
+                                Chrome/Samsung Internet ile aç → menüden <b>"Ana Ekrana Ekle"</b> veya sık
+                                kullanılanlara sabitle.</li>
+                            <li><b>iPhone / iPad:</b> Dosyalar uygulamasında aç ya da Safari'de paylaşıp yer imine ekle.
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div class="card">
+                        <h3 style="margin:0 0 10px; font-size:16px;">🛠️ Program Yönetimi</h3>
+                        <p style="font-size:13px; color:var(--text-muted); margin:0 0 14px; line-height:1.5;">
+                            Varsayılan YKS programına dönmek veya hedef sınav tarihini güncellemek için kullanabilirsin.
+                        </p>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                            <button class="btn" onclick="editTargetDate()">🎯 YKS Tarihini Değiştir</button>
+                            <button class="btn btn-danger" onclick="restoreDefaultProgram()">♻️ Varsayılan Programı
+                                Yükle</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- MOBILE BOTTOM NAVIGATION -->
+    <nav class="mobile-nav">
+        <button class="active" data-tab="program" onclick="switchTab('program')">
+            <span class="m-ico">📅</span>Program
+        </button>
+        <button data-tab="focus" onclick="switchTab('focus')">
+            <span class="m-ico">⏱️</span>Sayaç
+        </button>
+        <button data-tab="history" onclick="switchTab('history')">
+            <span class="m-ico">📊</span>Geçmiş
+        </button>
+        <button data-tab="mistakes" onclick="switchTab('mistakes')">
+            <span class="m-ico">📕</span>Defter
+        </button>
+
+        <button data-tab="settings" onclick="switchTab('settings')">
+            <span class="m-ico">🎨</span>Temalar
+        </button>
+    </nav>
+
+    <!-- FLOATING ANIME COMPANION (ALWAYS PRESENT) -->
+    <div class="companion-dock" id="companionDock">
+        <div class="companion-bubble" id="companionBubble" onclick="toggleChat(true)"></div>
+        <div class="companion-stage" id="companionStage" onclick="onCompanionClick()"
+            title="Sohbet etmek veya komut vermek için tıkla">
+            <div id="companionSvgMount"></div>
+        </div>
+        <div class="companion-controls-mini">
+            <button class="comp-mini-btn" onclick="toggleChat()">💬 Sohbet</button>
+            <button class="comp-mini-btn" onclick="petCompanion()" title="Başını okşa">💖</button>
+            <button class="comp-mini-btn" onclick="toggleMinimizeCompanion()" id="minCompBtn"
+                title="Küçült/Büyüt">_</button>
+        </div>
+    </div>
+
+    <!-- CHAT & BOT DRAWER -->
+    <div class="chat-drawer" id="chatDrawer">
+        <div class="chat-header">
+            <div class="chat-head-left">
+                <div class="chat-avatar-sm" id="chatHeaderAvatar"></div>
+                <div>
+                    <div style="font-weight:800; font-size:14.5px;" id="chatHeaderName">Hana</div>
+                    <div style="font-size:11.5px; color:var(--text-muted);" id="chatHeaderMood">Çalışma Arkadaşın &
+                        Akıllı Bot</div>
+                </div>
+            </div>
+            <div style="display:flex; gap:6px;">
+                <button class="btn btn-icon btn-soft" onclick="openStudio()" title="Görünüşü Özelleştir">✨</button>
+                <button class="btn btn-icon" onclick="toggleChat(false)" title="Kapat">✕</button>
+            </div>
+        </div>
+
+        <div class="chat-messages" id="chatMessages"></div>
+
+        <div class="chat-chips">
+            <button class="chat-chip" onclick="sendQuickChat('Pazartesi programına 45 dk TYT Biyoloji ekle')">+ Pzt
+                Biyoloji ekle</button>
+            <button class="chat-chip" onclick="sendQuickChat('Bugün programda ne var?')">📅 Bugün ne var?</button>
+            <button class="chat-chip" onclick="sendQuickChat('40 dk zamanlayıcı başlat')">⏳ 40 dk başlat</button>
+            <button class="chat-chip" onclick="sendQuickChat('Tema kyoto yap')">🌙 Kyoto teması</button>
+            <button class="chat-chip" onclick="sendQuickChat('Biraz yoruldum, motivasyon ver')">💖 Motivasyon</button>
+        </div>
+        <div class="chat-ai-bar" id="chatAiBar">
+            <select id="chatModelSelect" class="chat-ai-select" onchange="onChatModelChange(this.value)"
+                title="Gemini Modelini Değiştir"></select>
+            <select id="chatThinkingSelect" class="chat-ai-select think-sel" onchange="onThinkingChange(this.value)"
+                title="Düşünme Derinliği">
+                <option value="off">⚡ Hızlı</option>
+                <option value="low">💡 Düşük</option>
+                <option value="medium">🧠 Orta</option>
+                <option value="high">🔬 Derin</option>
+            </select>
+        </div>
+
+        <form class="chat-input-bar" onsubmit="handleChatSubmit(event)">
+            <input type="text" id="chatInput" class="input" placeholder="Mesaj yaz veya 'pazartesiye X ekle' de..."
+                autocomplete="off">
+            <button type="submit" class="btn btn-primary" style="padding:0 16px;">Gönder</button>
+        </form>
+    </div>
+
+    <!-- MODAL: ADD / EDIT TASK -->
+    <div class="modal-backdrop" id="taskModal">
+        <div class="modal-box">
+            <div class="modal-head">
+                <h3 class="modal-title" id="taskModalTitle">Yeni Görev Ekle</h3>
+                <button class="btn btn-icon" onclick="closeModal('taskModal')">✕</button>
+            </div>
+            <form id="taskForm" onsubmit="saveTaskForm(event)">
+                <input type="hidden" id="editTaskId">
+                <div class="field-group">
+                    <label class="field-label">Gün</label>
+                    <select id="taskDayInput" class="select"></select>
+                </div>
+                <div class="field-group">
+                    <label class="field-label">Ders / Görev Adı</label>
+                    <input type="text" id="taskTitleInput" class="input"
+                        placeholder="Örn: TYT Matematik — Köklü Sayılar" required>
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                    <div class="field-group">
+                        <label class="field-label">Süre (Dakika)</label>
+                        <input type="number" id="taskDurInput" class="input" min="5" max="360" value="45" required>
+                    </div>
+                    <div class="field-group">
+                        <label class="field-label">Kategori</label>
+                        <select id="taskCatInput" class="select">
+                            <option value="Rutin">Rutin</option>
+                            <option value="Matematik">Matematik</option>
+                            <option value="Fen">Fen</option>
+                            <option value="Deneme">Deneme</option>
+                            <option value="Diğer">Diğer</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="field-group">
+                    <label class="field-label">Not / Hedef (İsteğe Bağlı)</label>
+                    <input type="text" id="taskNoteInput" class="input"
+                        placeholder="Örn: Üslü 2. kaynaktan 2 test + Köklü konu">
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:18px;">
+                    <button type="button" class="btn" onclick="closeModal('taskModal')">İptal</button>
+                    <button type="submit" class="btn btn-primary">Kaydet</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: MANUAL LOG -->
+    <div class="modal-backdrop" id="manualLogModal">
+        <div class="modal-box">
+            <div class="modal-head">
+                <h3 class="modal-title">Manuel Çalışma Kaydı</h3>
+                <button class="btn btn-icon" onclick="closeModal('manualLogModal')">✕</button>
+            </div>
+            <form onsubmit="saveManualLog(event)">
+                <div class="field-group">
+                    <label class="field-label">Ders / Konu</label>
+                    <input type="text" id="manLogTitle" class="input" placeholder="Örn: Problem Çözümü" required>
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                    <div class="field-group">
+                        <label class="field-label">Süre (Dakika)</label>
+                        <input type="number" id="manLogMin" class="input" min="1" max="600" value="60" required>
+                    </div>
+                    <div class="field-group">
+                        <label class="field-label">Kategori</label>
+                        <select id="manLogCat" class="select">
+                            <option value="Rutin">Rutin</option>
+                            <option value="Matematik">Matematik</option>
+                            <option value="Fen">Fen</option>
+                            <option value="Deneme">Deneme</option>
+                            <option value="Diğer">Diğer</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="field-group">
+                    <label class="field-label">Not</label>
+                    <input type="text" id="manLogNote" class="input" placeholder="İsteğe bağlı not">
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:8px;">
+                    <button type="button" class="btn" onclick="closeModal('manualLogModal')">İptal</button>
+                    <button type="submit" class="btn btn-primary">Geçmişe Ekle</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: ANIME CHARACTER STUDIO -->
+    <div class="modal-backdrop" id="studioModal">
+        <div class="modal-box wide">
+            <div class="modal-head">
+                <h3 class="modal-title">✨ Karakter Atölyesi</h3>
+                <button class="btn btn-icon" onclick="closeModal('studioModal')">✕</button>
+            </div>
+
+            <div class="studio-grid">
+                <div class="studio-preview">
+                    <div id="studioSvgPreview" style="width:190px; height:205px;"></div>
+                    <div style="font-weight:800; font-size:17px;" id="studioNamePreview">Hana</div>
+                    <div class="pill-select" style="justify-content:center;">
+                        <button class="pill-opt" onclick="previewMood('normal')">😊 Normal</button>
+                        <button class="pill-opt" onclick="previewMood('happy')">🥰 Mutlu</button>
+                        <button class="pill-opt" onclick="previewMood('excited')">🤩 Heyecanlı</button>
+                        <button class="pill-opt" onclick="previewMood('focus')">🔥 Odak</button>
+                        <button class="pill-opt" onclick="previewMood('shy')">😳 Utangaç</button>
+                        <button class="pill-opt" onclick="previewMood('sleepy')">😴 Uykulu</button>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="field-group">
+                        <label class="field-label">Hazır Görünüşler (Tek Tıkla Değiştir)</label>
+                        <div class="pill-select" id="presetLooksRow"></div>
+                    </div>
+
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                        <div class="field-group">
+                            <label class="field-label">İsim</label>
+                            <input type="text" id="charNameInput" class="input" maxlength="20"
+                                oninput="updateCharField('name', this.value)">
+                        </div>
+                        <div class="field-group">
+                            <label class="field-label">Kişilik & Konuşma Tarzı</label>
+                            <select id="charPersonaInput" class="select"
+                                onchange="updateCharField('personality', this.value)">
+                                <option value="cheerful">🌸 Neşeli & Destekleyici</option>
+                                <option value="tsundere">💢 Tsundere</option>
+                                <option value="sensei">🍵 Sakin & Bilge (Sensei)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="field-group">
+                        <label class="field-label">Saç Stili</label>
+                        <div class="pill-select" id="hairStyleOpts"></div>
+                    </div>
+
+                    <div class="field-group">
+                        <label class="field-label">Saç Rengi</label>
+                        <div class="color-dots" id="hairColorDots"></div>
+                    </div>
+
+                    <div class="field-group">
+                        <label class="field-label">Göz Rengi</label>
+                        <div class="color-dots" id="eyeColorDots"></div>
+                    </div>
+
+                    <div class="field-group">
+                        <label class="field-label">Kıyafet Stili</label>
+                        <div class="pill-select" id="outfitStyleOpts"></div>
+                    </div>
+
+                    <div class="field-group">
+                        <label class="field-label">Kıyafet Rengi</label>
+                        <div class="color-dots" id="outfitColorDots"></div>
+                    </div>
+
+                    <div class="field-group">
+                        <label class="field-label">Aksesuar</label>
+                        <div class="pill-select" id="accessoryOpts"></div>
+                    </div>
+
+                    <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
+                        <button class="btn btn-primary"
+                            onclick="closeModal('studioModal'); showToast('Karakterin kaydedildi! ✨');">Tamam</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: TARGET DATE PICKER -->
+    <div class="modal-backdrop" id="dateModal">
+        <div class="modal-box" style="max-width:380px;">
+            <div class="modal-head">
+                <h3 class="modal-title">🎯 YKS Hedef Tarihi</h3>
+                <button class="btn btn-icon" onclick="closeModal('dateModal')">✕</button>
+            </div>
+            <form onsubmit="saveTargetDateForm(event)">
+                <div class="field-group">
+                    <label class="field-label">Sınav Tarihini Seç</label>
+                    <input type="date" id="targetDateInput" class="input" required>
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:8px;">
+                    <button type="button" class="btn" onclick="closeModal('dateModal')">İptal</button>
+                    <button type="submit" class="btn btn-primary">Kaydet</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- [EKLEME ALANI: GEMINI_AYAR_KARTI — Asama 3'te kullanilacak] -->
+    <!-- MODAL: MISTAKE DETAIL & REVIEW -->
+    <div class="modal-backdrop" id="mistakeDetailModal">
+        <div class="modal-box wide">
+            <div class="modal-head">
+                <div>
+                    <h3 class="modal-title" id="mDetTitle">Soru Detayı</h3>
+                    <div class="mistake-badges" id="mDetBadges" style="margin-top:6px;"></div>
+                </div>
+                <button class="btn btn-icon" onclick="closeModal('mistakeDetailModal')">✕</button>
+            </div>
+
+            <div class="mistake-detail-img-box" id="mDetImgBox" onclick="this.classList.toggle('zoomed')"
+                title="Büyütmek/küçültmek için tıkla" style="display:none;">
+                <img id="mDetImg" alt="Soru fotoğrafı">
+            </div>
+
+            <div id="mDetSummaryBox"
+                style="background:var(--accent-soft); color:var(--text-main); padding:11px 14px; border-radius:12px; font-size:13.5px; margin-bottom:14px; display:none;">
+                <strong>💡 Püf Noktası:</strong> <span id="mDetSummaryText"></span>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+                <button type="button" class="btn btn-soft btn-sm" id="mDetToggleSolBtn"
+                    onclick="toggleMistakeSolution()">👁️ Çözümü Göster</button>
+                <button type="button" class="btn btn-sm" onclick="incrementMistakeReview()">🔁 Tekrar Ettim (<span
+                        id="mDetReviewCount">0</span>)</button>
+                <button type="button" class="btn btn-sm" id="mDetMasterBtn" onclick="toggleMistakeMastered()">✅
+                    Öğrenildi İşaretle</button>
+                <button type="button" class="btn btn-sm" onclick="askAssistantAboutMistake()">💬 Asistana Sor</button>
+                <button type="button" class="btn btn-sm" onclick="editCurrentMistake()">✎ Düzenle</button>
+                <button type="button" class="btn btn-danger btn-sm" onclick="deleteCurrentMistake()">🗑️ Sil</button>
+            </div>
+
+            <div class="mistake-solution-box" id="mDetSolutionBox" style="display:none;"></div>
+
+            <div class="field-group" style="margin-top:14px; margin-bottom:0;">
+                <label class="field-label">Kişisel Notun (Kendine hatırlatma)</label>
+                <div style="display:flex; gap:8px;">
+                    <input type="text" id="mDetNoteInput" class="input"
+                        placeholder="Örn: İşaret hatası yaptım, mutlak değerin içine dikkat et">
+                    <button type="button" class="btn btn-primary btn-sm"
+                        onclick="saveMistakePersonalNote()">Kaydet</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: ADD / EDIT MISTAKE -->
+    <div class="modal-backdrop" id="mistakeFormModal">
+        <div class="modal-box">
+            <div class="modal-head">
+                <h3 class="modal-title" id="mFormTitle">Hata Defterine Soru Ekle</h3>
+                <button class="btn btn-icon" onclick="closeModal('mistakeFormModal')">✕</button>
+            </div>
+            <form onsubmit="saveMistakeForm(event)">
+                <input type="hidden" id="mFormId">
+                <div class="field-group">
+                    <label class="field-label">Soru Fotoğrafı (İsteğe Bağlı • Ctrl+V destekli)</label>
+                    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                        <input type="file" id="mFormImgInput" accept="image/*" style="display:none;"
+                            onchange="handleMistakeFormImage(event)">
+                        <button type="button" class="btn btn-soft btn-sm"
+                            onclick="document.getElementById('mFormImgInput').click()">📷 Fotoğraf Seç</button>
+                        <button type="button" class="btn btn-danger btn-sm" id="mFormClearImgBtn" style="display:none;"
+                            onclick="clearMistakeFormImage()">Kaldır</button>
+                        <img id="mFormImgPreview" alt="Önizleme"
+                            style="display:none; width:54px; height:54px; object-fit:cover; border-radius:10px; border:1px solid var(--border);">
+                    </div>
+                </div>
+
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                    <div class="field-group">
+                        <label class="field-label">Sınav</label>
+                        <select id="mFormExam" class="select">
+                            <option value="TYT">TYT</option>
+                            <option value="AYT">AYT</option>
+                        </select>
+                    </div>
+                    <div class="field-group">
+                        <label class="field-label">Ders</label>
+                        <select id="mFormSubject" class="select">
+                            <option value="Matematik">Matematik</option>
+                            <option value="Geometri">Geometri</option>
+                            <option value="Fizik">Fizik</option>
+                            <option value="Kimya">Kimya</option>
+                            <option value="Biyoloji">Biyoloji</option>
+                            <option value="Türkçe">Türkçe</option>
+                            <option value="Diğer">Diğer</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div style="display:grid; grid-template-columns:1.4fr 1fr; gap:10px;">
+                    <div class="field-group">
+                        <label class="field-label">Konu</label>
+                        <input type="text" id="mFormTopic" class="input" placeholder="Örn: Köklü Sayılar, Üçgende Alan"
+                            required>
+                    </div>
+                    <div class="field-group">
+                        <label class="field-label">Zorluk</label>
+                        <select id="mFormDiff" class="select">
+                            <option value="Kolay">Kolay</option>
+                            <option value="Orta" selected>Orta</option>
+                            <option value="Zor">Zor</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="field-group">
+                    <label class="field-label">Püf Noktası / Hata Nedeni (1 Cümle)</label>
+                    <input type="text" id="mFormSummary" class="input"
+                        placeholder="Örn: Eşlenikle çarparken paydadaki eksi işareti unutuldu">
+                </div>
+
+                <div class="field-group">
+                    <label class="field-label">Çözüm / Açıklama</label>
+                    <textarea id="mFormSolution" class="textarea" rows="4"
+                        placeholder="Sorunun çözüm adımlarını yazabilirsin..."></textarea>
+                </div>
+
+                <div style="display:flex; justify-content:flex-end; gap:8px;">
+                    <button type="button" class="btn" onclick="closeModal('mistakeFormModal')">İptal</button>
+                    <button type="submit" class="btn btn-primary">Kaydet</button>
+                </div>
+            </form>
+        </div>
+    </div>
+<!-- MODAL: AKILLI DENEME OLUSTURUCU (ASAMA 5A) -->
+<div class="modal-backdrop" id="examBuilderModal">
+  <div class="modal-box wide">
+    <div class="modal-head">
       <div>
-        <div class="brand-title">YKS Stüdyo</div>
-        <div class="brand-sub">Kişisel Çalışma Alanın</div>
+        <h3 class="modal-title">📝 Akıllı Deneme Oluşturucu</h3>
+        <div style="font-size:12.5px; color:var(--text-muted); margin-top:3px;">Hata Defterindeki sorulardan tekrar önleyici algoritmayla özel deneme hazırla.</div>
       </div>
+      <button class="btn btn-icon" onclick="closeModal('examBuilderModal')">✕</button>
     </div>
 
-    <button class="nav-btn active" data-tab="program" onclick="switchTab('program')">
-      <span class="nav-ico">📅</span> Programım
-    </button>
-    <button class="nav-btn" data-tab="focus" onclick="switchTab('focus')">
-      <span class="nav-ico">⏱️</span> Odak & Sayaç
-    </button>
-    <button class="nav-btn" data-tab="history" onclick="switchTab('history')">
-      <span class="nav-ico">📊</span> Geçmiş & Analiz
-    </button>
-        <button class="nav-btn" data-tab="mistakes" onclick="switchTab('mistakes')">
-      <span class="nav-ico">📕</span> Hata Defteri
-    </button>
-
-    <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')">
-      <span class="nav-ico">🎨</span> Temalar & Ayarlar
-    </button>
-
-    <div class="sidebar-footer">
-      <button class="btn btn-soft" style="width:100%;" onclick="openStudio()">
-        ✨ Karakter Atölyesi
-      </button>
-      <div class="yks-countdown-card" onclick="editTargetDate()" title="Tarihi değiştirmek için tıkla">
-        <div class="yks-cd-label">YKS 2027'ye Kalan</div>
-        <div class="yks-cd-days" id="sidebarCountdown">-- gün</div>
-        <div class="yks-cd-sub" id="sidebarDateText">Hedef tarihi düzenle</div>
+    <div id="examSetupStep">
+      <div class="exam-mode-tabs">
+        <button type="button" id="examModeSimpleBtn" class="active" onclick="setExamBuilderMode('simple')">⚡ Basit & Hızlı</button>
+        <button type="button" id="examModeDetailedBtn" onclick="setExamBuilderMode('detailed')">🎛️ Ayrıntılı Seçim</button>
       </div>
-    </div>
-  </aside>
 
-  <!-- MAIN WORKSPACE -->
-  <main class="main-area">
-
-    <!-- ================= TAB 1: PROGRAM ================= -->
-    <section id="tab-program" class="tab-panel active">
-      <div class="top-bar">
-        <div>
-          <h1 class="page-title">Haftalık Çalışma Programı</h1>
-          <div class="page-subtitle" id="programSubtitle">Dengeli, sürdürülebilir ve tamamen sana göre.</div>
-          <div class="mobile-cd-pill" onclick="editTargetDate()" style="display:none; margin-top:8px;">
-            🎯 YKS'ye <strong id="mobileCountdown">-- gün</strong>
-          </div>
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:10px; margin-bottom:14px;">
+        <div class="field-group" style="margin-bottom:0;">
+          <label class="field-label">Sınav Türü</label>
+          <select id="exExamFilter" class="select" onchange="refreshExamBuilderPools()">
+            <option value="ALL">TYT + AYT (Tümü)</option>
+            <option value="TYT">Sadece TYT</option>
+            <option value="AYT">Sadece AYT</option>
+          </select>
         </div>
-        <div class="top-actions">
-          <div class="view-switcher">
-            <button id="viewDailyBtn" class="active" onclick="setProgramView('daily')">Günlük</button>
-            <button id="viewWeeklyBtn" onclick="setProgramView('weekly')">Haftalık</button>
-          </div>
-          <button class="btn btn-primary" onclick="openTaskModal()">+ Görev Ekle</button>
+        <div class="field-group" style="margin-bottom:0;">
+          <label class="field-label">Soru Sıralaması</label>
+          <select id="exOrderMode" class="select">
+            <option value="interleave">Akıllı Karışık (Aynı konu art arda gelmez)</option>
+            <option value="osym">ÖSYM Ders Sırası (Türkçe→Mat→Geo→Fen)</option>
+          </select>
+        </div>
+        <div class="field-group" style="margin-bottom:0; display:flex; align-items:flex-end;">
+          <label style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; cursor:pointer; padding:10px 4px;">
+            <input type="checkbox" id="exOnlyTodo" checked onchange="refreshExamBuilderPools()" style="width:17px; height:17px; accent-color:var(--accent);">
+            Sadece Tekrar Bekleyenler
+          </label>
         </div>
       </div>
 
-      <!-- Weekly Progress Banner -->
-      <div class="card progress-banner">
-        <div class="progress-bar-wrap">
-          <div class="progress-meta">
-            <span>Haftalık Tamamlanma</span>
-            <span id="weekProgressText">0 / 0 görev (%0)</span>
-          </div>
-          <div class="progress-track">
-            <div class="progress-fill" id="weekProgressFill" style="width:0%"></div>
-          </div>
-        </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="btn btn-sm" onclick="resetWeekChecks()" title="Yeni haftaya geçerken sadece tikleri temizler">🔄 Tikleri Sıfırla</button>
-          <button class="btn btn-sm btn-soft" onclick="toggleChat(true)">💬 Bota Yaz</button>
-        </div>
-      </div>
-
-      <!-- DAILY VIEW -->
-      <div id="dailyProgramView">
-        <div class="day-pills" id="dayPills"></div>
-
-        <div class="card">
-          <div class="day-header-row">
-            <div>
-              <h2 id="selectedDayTitle" style="margin:0; font-size:20px;">Pazartesi</h2>
-              <div id="selectedDayMeta" style="font-size:13px; color:var(--text-muted); margin-top:3px;"></div>
-            </div>
-            <button class="btn btn-sm btn-primary" onclick="openTaskModal(selectedDayIndex)">+ Bu Güne Ekle</button>
-          </div>
-          <div class="task-list" id="dayTaskList"></div>
-        </div>
-      </div>
-
-      <!-- WEEKLY OVERVIEW -->
-      <div id="weeklyProgramView" style="display:none;">
-        <div class="week-grid" id="weekGrid"></div>
-      </div>
-    </section>
-
-    <!-- ================= TAB 2: ODAK & SAYAÇ ================= -->
-    <section id="tab-focus" class="tab-panel">
-      <div class="top-bar">
-        <div>
-          <h1 class="page-title">Odak & Sayaç Stüdyosu</h1>
-          <div class="page-subtitle">Kronometre veya zamanlayıcı aç, çalışmalarını otomatik kaydet.</div>
-        </div>
-      </div>
-
-      <div class="focus-layout">
-        <!-- Left: Clock Studio -->
-        <div class="card timer-studio">
-          <div class="mode-tabs">
-            <button id="modeCountdownBtn" class="active" onclick="setClockMode('countdown')">⏳ Zamanlayıcı</button>
-            <button id="modeStopwatchBtn" onclick="setClockMode('stopwatch')">⏱️ Kronometre</button>
-          </div>
-
-          <div class="clock-ring-wrap">
-            <svg class="clock-svg" width="250" height="250" viewBox="0 0 250 250">
-              <circle class="clock-track" cx="125" cy="125" r="112"></circle>
-              <circle class="clock-progress" id="clockRing" cx="125" cy="125" r="112"
-                      stroke-dasharray="703.7" stroke-dashoffset="0"></circle>
-            </svg>
-            <div class="clock-center">
-              <div class="clock-digits" id="clockDisplay">40:00</div>
-              <div class="clock-status" id="clockStatus">Hazır</div>
-            </div>
-          </div>
-
-          <!-- Presets (visible in Countdown mode) -->
-          <div id="countdownPresets" class="preset-row">
-            <button class="preset-chip" onclick="setCountdownPreset(25)">25 dk Pomodoro</button>
-            <button class="preset-chip active" onclick="setCountdownPreset(40)">40 dk Paragraf/Geo</button>
-            <button class="preset-chip" onclick="setCountdownPreset(45)">45 dk Dil Bilgisi</button>
-            <button class="preset-chip" onclick="setCountdownPreset(60)">60 dk Problem</button>
-            <button class="preset-chip" onclick="setCountdownPreset(90)">90 dk Blok</button>
-          </div>
-
-          <div id="customMinWrap" style="display:flex; gap:8px; align-items:center; margin-bottom:18px;">
-            <input type="number" id="customMinInput" class="input" min="1" max="300" value="40" style="width:92px; text-align:center;">
-            <button class="btn btn-sm" onclick="applyCustomMinutes()">Süreyi Ayarla (dk)</button>
-          </div>
-
-          <div class="timer-controls">
-            <button class="btn btn-primary" id="clockStartBtn" onclick="toggleClockRun()">▶ Başlat</button>
-            <button class="btn" onclick="resetClock()">↺ Sıfırla</button>
-            <button class="btn btn-soft" onclick="saveCurrentSession()">💾 Kaydet</button>
-          </div>
-        </div>
-
-        <!-- Right: Session Details + Ambient Sounds -->
-        <div style="display:flex; flex-direction:column; gap:16px;">
-          <div class="card">
-            <h3 style="margin:0 0 14px; font-size:16px;">📝 Çalışma Detayı</h3>
-            <div class="field-group">
-              <label class="field-label">Ders / Konu Başlığı</label>
-              <input type="text" id="sessionTitleInput" class="input" placeholder="Örn: Köklü Sayılar 1. Kaynak" value="Paragraf">
-            </div>
-            <div class="field-group">
-              <label class="field-label">Kategori</label>
-              <select id="sessionCatInput" class="select">
-                <option value="Rutin">Rutin (Paragraf / Problem / Geo / Dil B.)</option>
-                <option value="Matematik">Matematik (TYT / AYT)</option>
-                <option value="Fen">Fen (Fizik / Kimya / Biyoloji)</option>
-                <option value="Deneme">Deneme & Analiz</option>
-                <option value="Diğer">Diğer</option>
-              </select>
-            </div>
-            <div class="field-group" style="margin-bottom:0;">
-              <label class="field-label">Kısa Not (İsteğe Bağlı)</label>
-              <input type="text" id="sessionNoteInput" class="input" placeholder="Örn: 20 soru, 2 yanlış analiz edildi">
-            </div>
-          </div>
-
-          <div class="card">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <h3 style="margin:0; font-size:16px;">🎧 Odak Ortam Sesi</h3>
-              <span id="ambientStatus" style="font-size:12px; color:var(--text-muted); font-weight:700;">Kapalı</span>
-            </div>
-            <div class="ambient-grid">
-              <button class="ambient-btn" data-sound="rain" onclick="toggleAmbient('rain')">🌧️<span>Yağmur</span></button>
-              <button class="ambient-btn" data-sound="brown" onclick="toggleAmbient('brown')">☕<span>Lo-Fi Kafe</span></button>
-              <button class="ambient-btn" data-sound="wind" onclick="toggleAmbient('wind')">🍃<span>Gece Rüzgarı</span></button>
-            </div>
-            <div style="margin-top:12px; display:flex; align-items:center; gap:10px;">
-              <span style="font-size:12px; color:var(--text-muted);">Ses</span>
-              <input type="range" id="ambientVol" min="0" max="100" value="35" oninput="updateAmbientVol(this.value)" style="flex:1; accent-color:var(--accent);">
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ================= TAB 3: GEÇMİŞ & ANALİZ ================= -->
-    <section id="tab-history" class="tab-panel">
-      <div class="top-bar">
-        <div>
-          <h1 class="page-title">Geçmiş & Çalışma Analizi</h1>
-          <div class="page-subtitle">Kaydettiğin tüm kronometre ve zamanlayıcı oturumların burada birikir.</div>
-        </div>
-        <div class="top-actions">
-          <button class="btn btn-sm btn-primary" onclick="openManualLogModal()">+ Manuel Kayıt Ekle</button>
-        </div>
-      </div>
-
-      <div class="stat-grid">
-        <div class="stat-card">
-          <div class="stat-label">Bugün</div>
-          <div class="stat-val" id="statToday">0 dk</div>
-          <div class="stat-sub">Günlük odak süresi</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Son 7 Gün</div>
-          <div class="stat-val" id="statWeek">0 sa</div>
-          <div class="stat-sub">Haftalık toplam</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Toplam Oturum</div>
-          <div class="stat-val" id="statCount">0</div>
-          <div class="stat-sub">Kaydedilen blok</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Çalışma Serisi</div>
-          <div class="stat-val" id="statStreak">0 gün</div>
-          <div class="stat-sub">Üst üste aktif gün</div>
-        </div>
-      </div>
-
-      <div class="charts-grid">
-        <div class="card">
-          <h3 style="margin:0; font-size:16px;">📅 Son 7 Gün Performansı</h3>
-          <div class="bar-chart" id="sevenDayChart"></div>
-        </div>
-        <div class="card">
-          <h3 style="margin:0; font-size:16px;">📚 Kategori Dağılımı</h3>
-          <div class="subject-bars" id="subjectBars"></div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-          <h3 style="margin:0; font-size:16px;">🕒 Kayıtlı Oturumlar</h3>
-          <div style="display:flex; gap:8px; align-items:center;">
-            <select id="logFilterCat" class="select" style="width:auto; padding:7px 12px; font-size:13px;" onchange="renderHistory()">
-              <option value="ALL">Tüm Kategoriler</option>
-              <option value="Rutin">Rutin</option>
+      <div id="examSimplePane">
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:10px; margin-bottom:14px;">
+          <div class="field-group" style="margin-bottom:0;">
+            <label class="field-label">Ders Kapsamı</label>
+            <select id="exSimpleSubject" class="select" onchange="refreshExamBuilderPools()">
+              <option value="ALL">Tüm Dersler</option>
               <option value="Matematik">Matematik</option>
-              <option value="Fen">Fen</option>
-              <option value="Deneme">Deneme</option>
+              <option value="Geometri">Geometri</option>
+              <option value="Fizik">Fizik</option>
+              <option value="Kimya">Kimya</option>
+              <option value="Biyoloji">Biyoloji</option>
+              <option value="Türkçe">Türkçe</option>
               <option value="Diğer">Diğer</option>
             </select>
           </div>
-        </div>
-        <div class="log-list" id="historyLogList"></div>
-      </div>
-    </section>
-    <!-- ================= TAB 3.5: HATA DEFTERI ================= -->
-    <section id="tab-mistakes" class="tab-panel">
-      <div class="top-bar">
-        <div>
-          <h1 class="page-title">Hata Defteri</h1>
-          <div class="page-subtitle">Yanlış veya zorlandığın soruları TYT/AYT, ders, konu ve zorluğa göre tekrar et.</div>
-        </div>
-        <div class="top-actions">
-          <button class="btn btn-sm" onclick="exportMistakesBackup()" title="Soruları fotoğraflarıyla dışa aktar">⬇️ Yedekle</button>
-          <button class="btn btn-sm" onclick="document.getElementById('importMistakesFile').click()" title="Hata Defteri yedeği yükle">⬆️ Yükle</button>
-          <input type="file" id="importMistakesFile" accept=".json" style="display:none;" onchange="importMistakesBackup(event)">
-          <button class="btn btn-primary" onclick="openMistakeFormModal()">+ Soru Ekle</button>
-        </div>
-      </div>
-
-      <div class="stat-grid">
-        <div class="stat-card">
-          <div class="stat-label">Toplam Soru</div>
-          <div class="stat-val" id="mStatTotal">0</div>
-          <div class="stat-sub">Kayıtlı yanlış/favori</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Tekrar Bekleyen</div>
-          <div class="stat-val" id="mStatTodo">0</div>
-          <div class="stat-sub">Henüz öğrenilmedi</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Öğrenilen</div>
-          <div class="stat-val" id="mStatDone">0</div>
-          <div class="stat-sub">Halledilen sorular</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">En Çok Hata</div>
-          <div class="stat-val" id="mStatTopSubj" style="font-size:20px;">—</div>
-          <div class="stat-sub">Öncelikli tekrar dersi</div>
-        </div>
-      </div>
-
-      <div class="card" style="margin-bottom:18px; padding:16px;">
-        <div class="mistake-filters" style="margin-bottom:0;">
-          <input type="text" id="mFilterSearch" class="input" placeholder="🔍 Konu, ders veya püf noktası ara..." oninput="renderMistakes()">
-          <select id="mFilterExam" class="select" onchange="renderMistakes()">
-            <option value="ALL">Tüm Sınavlar</option>
-            <option value="TYT">TYT</option>
-            <option value="AYT">AYT</option>
-          </select>
-          <select id="mFilterSubject" class="select" onchange="renderMistakes()">
-            <option value="ALL">Tüm Dersler</option>
-            <option value="Matematik">Matematik</option>
-            <option value="Geometri">Geometri</option>
-            <option value="Fizik">Fizik</option>
-            <option value="Kimya">Kimya</option>
-            <option value="Biyoloji">Biyoloji</option>
-            <option value="Türkçe">Türkçe</option>
-            <option value="Diğer">Diğer</option>
-          </select>
-          <select id="mFilterDiff" class="select" onchange="renderMistakes()">
-            <option value="ALL">Tüm Zorluklar</option>
-            <option value="Kolay">Kolay</option>
-            <option value="Orta">Orta</option>
-            <option value="Zor">Zor</option>
-          </select>
-          <select id="mFilterStatus" class="select" onchange="renderMistakes()">
-            <option value="ALL">Tüm Durumlar</option>
-            <option value="TODO">Tekrar Bekleyen</option>
-            <option value="DONE">Öğrenilen</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="mistake-grid" id="mistakeGrid"></div>
-    </section>
-
-    <!-- ================= TAB 4: TEMALAR & AYARLAR ================= -->
-    <section id="tab-settings" class="tab-panel">
-      <div class="top-bar">
-        <div>
-          <h1 class="page-title">Temalar & Kişiselleştirme</h1>
-          <div class="page-subtitle">Sıkıldıkça atmosferi değiştir, verilerini cihazlar arasında taşı.</div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-          <div>
-            <h3 style="margin:0; font-size:17px;">🎨 Tema Koleksiyonu</h3>
-            <div style="font-size:12.5px; color:var(--text-muted); margin-top:3px;">Her temanın kendine özel renk paleti ve arka plan animasyonu var.</div>
+          <div class="field-group" style="margin-bottom:0;">
+            <label class="field-label">Soru Sayısı</label>
+            <input type="number" id="exSimpleCount" class="input" min="1" max="120" value="10">
           </div>
-          <label style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; cursor:pointer;">
-            <input type="checkbox" id="particlesToggle" checked onchange="toggleParticles(this.checked)" style="width:17px; height:17px; accent-color:var(--accent);">
-            Arka Plan Efektleri (Yaprak/Yıldız)
-          </label>
-        </div>
-        <div class="theme-grid" id="themeGrid"></div>
-      </div>
-
-      <div class="settings-grid">
-                <!-- === [BASLA: GEMINI_AYAR_KARTI] === -->
-        <div class="card" style="grid-column: 1 / -1;">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-            <h3 style="margin:0; font-size:16px;">🤖 Gemini AI Asistan Bağlantısı</h3>
-            <span id="geminiStatusBadge" class="badge">⚪ Kapalı (Çevrimdışı Mod)</span>
-          </div>
-          <p style="font-size:13px; color:var(--text-muted); margin:0 0 14px; line-height:1.5;">
-            Google AI Studio'dan aldığın ücretsiz API anahtarını girersen asistanın seninle doğal sohbet eder, YKS sorularını anlatır ve tek cümleyle programını yönetir. Anahtarın sadece bu cihazda saklanır, JSON yedeğe dahil edilmez.
-          </p>
-          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-bottom:12px;">
-            <div class="field-group" style="margin-bottom:0;">
-              <label class="field-label">Gemini API Anahtarı</label>
-              <input type="password" id="geminiApiKeyInput" class="input" placeholder="AIzaSy..." autocomplete="off">
-            </div>
-            <div class="field-group" style="margin-bottom:0;">
-              <label class="field-label">Model Seçimi</label>
-              <select id="geminiModelSelect" class="select" onchange="saveGeminiConfig()">
-                <option value="gemini-2.5-flash">Gemini 2.5 Flash (Önerilen • Hızlı)</option>
-                <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite (En Yüksek Kota)</option>
-                <option value="gemini-2.5-pro">Gemini 2.5 Pro (Derin Matematik/Fen)</option>
-              </select>
-            </div>
-          </div>
-          <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
-            <label style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; cursor:pointer;">
-              <input type="checkbox" id="geminiEnabledToggle" onchange="saveGeminiConfig()" style="width:17px; height:17px; accent-color:var(--accent);">
-              Gemini AI Aktif
-            </label>
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button type="button" class="btn btn-primary btn-sm" onclick="saveGeminiConfig(true)">💾 Kaydet</button>
-              <button type="button" class="btn btn-soft btn-sm" onclick="testGeminiConnection()">🔌 Bağlantıyı Test Et</button>
-              <button type="button" class="btn btn-danger btn-sm" onclick="clearGeminiKey()">🗑️ Anahtarı Sil</button>
-            </div>
-          </div>
-        </div>
-        <!-- === [BITIS: GEMINI_AYAR_KARTI] === -->
-
-        <div class="card">
-          <h3 style="margin:0 0 10px; font-size:16px;">🌸 Anime Arkadaşın</h3>
-          <p style="font-size:13px; color:var(--text-muted); margin:0 0 14px; line-height:1.5;">
-            Görünüşünü, saç stilini, kıyafetini, aksesuarlarını ve konuşma tarzını (Neşeli / Tsundere / Sensei) istediğin gibi özelleştir.
-          </p>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button class="btn btn-primary" onclick="openStudio()">✨ Karakter Atölyesini Aç</button>
-            <button class="btn" onclick="toggleCompanionVisibility()" id="toggleCompBtn">🙈 Gizle / Göster</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <h3 style="margin:0 0 10px; font-size:16px;">📱 Telefon, Tablet & PC Senkronizasyon</h3>
-          <p style="font-size:13px; color:var(--text-muted); margin:0 0 14px; line-height:1.5;">
-            Bu dosya tamamen çevrimdışı çalışır. İndirip telefon, tablet ve PC'de tarayıcıyla açabilir; aşağıdaki butonlarla verilerini saniyeler içinde cihazlar arasında aktarabilirsin.
-          </p>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button class="btn btn-soft" onclick="exportBackup()">⬇️ Yedek İndir (JSON)</button>
-            <button class="btn" onclick="document.getElementById('importFile').click()">⬆️ Yedek Yükle</button>
-            <input type="file" id="importFile" accept=".json" style="display:none;" onchange="importBackup(event)">
-          </div>
-        </div>
-
-        <div class="card">
-          <h3 style="margin:0 0 10px; font-size:16px;">📲 Cihazlara Uygulama Gibi Kurulum</h3>
-          <ul style="margin:0; padding-left:18px; font-size:13px; color:var(--text-muted); line-height:1.65;">
-            <li><b>PC (Windows/Mac):</b> Dosyayı Chrome, Firefox veya Edge ile açıp yer imlerine ekle; istersen masaüstüne kısayol bırak.</li>
-            <li><b>Android Telefon / Tablet:</b> Dosyayı indir → Dosyalarım uygulamasından Chrome/Samsung Internet ile aç → menüden <b>"Ana Ekrana Ekle"</b> veya sık kullanılanlara sabitle.</li>
-            <li><b>iPhone / iPad:</b> Dosyalar uygulamasında aç ya da Safari'de paylaşıp yer imine ekle.</li>
-          </ul>
-        </div>
-
-        <div class="card">
-          <h3 style="margin:0 0 10px; font-size:16px;">🛠️ Program Yönetimi</h3>
-          <p style="font-size:13px; color:var(--text-muted); margin:0 0 14px; line-height:1.5;">
-            Varsayılan YKS programına dönmek veya hedef sınav tarihini güncellemek için kullanabilirsin.
-          </p>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button class="btn" onclick="editTargetDate()">🎯 YKS Tarihini Değiştir</button>
-            <button class="btn btn-danger" onclick="restoreDefaultProgram()">♻️ Varsayılan Programı Yükle</button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-  </main>
-</div>
-
-<!-- MOBILE BOTTOM NAVIGATION -->
-<nav class="mobile-nav">
-  <button class="active" data-tab="program" onclick="switchTab('program')">
-    <span class="m-ico">📅</span>Program
-  </button>
-  <button data-tab="focus" onclick="switchTab('focus')">
-    <span class="m-ico">⏱️</span>Sayaç
-  </button>
-  <button data-tab="history" onclick="switchTab('history')">
-    <span class="m-ico">📊</span>Geçmiş
-  </button>
-    <button data-tab="mistakes" onclick="switchTab('mistakes')">
-    <span class="m-ico">📕</span>Defter
-  </button>
-
-  <button data-tab="settings" onclick="switchTab('settings')">
-    <span class="m-ico">🎨</span>Temalar
-  </button>
-</nav>
-
-<!-- FLOATING ANIME COMPANION (ALWAYS PRESENT) -->
-<div class="companion-dock" id="companionDock">
-  <div class="companion-bubble" id="companionBubble" onclick="toggleChat(true)"></div>
-  <div class="companion-stage" id="companionStage" onclick="onCompanionClick()" title="Sohbet etmek veya komut vermek için tıkla">
-    <div id="companionSvgMount"></div>
-  </div>
-  <div class="companion-controls-mini">
-    <button class="comp-mini-btn" onclick="toggleChat()">💬 Sohbet</button>
-    <button class="comp-mini-btn" onclick="petCompanion()" title="Başını okşa">💖</button>
-    <button class="comp-mini-btn" onclick="toggleMinimizeCompanion()" id="minCompBtn" title="Küçült/Büyüt">_</button>
-  </div>
-</div>
-
-<!-- CHAT & BOT DRAWER -->
-<div class="chat-drawer" id="chatDrawer">
-  <div class="chat-header">
-    <div class="chat-head-left">
-      <div class="chat-avatar-sm" id="chatHeaderAvatar"></div>
-      <div>
-        <div style="font-weight:800; font-size:14.5px;" id="chatHeaderName">Hana</div>
-        <div style="font-size:11.5px; color:var(--text-muted);" id="chatHeaderMood">Çalışma Arkadaşın & Akıllı Bot</div>
-      </div>
-    </div>
-    <div style="display:flex; gap:6px;">
-      <button class="btn btn-icon btn-soft" onclick="openStudio()" title="Görünüşü Özelleştir">✨</button>
-      <button class="btn btn-icon" onclick="toggleChat(false)" title="Kapat">✕</button>
-    </div>
-  </div>
-
-  <div class="chat-messages" id="chatMessages"></div>
-
-  <div class="chat-chips">
-    <button class="chat-chip" onclick="sendQuickChat('Pazartesi programına 45 dk TYT Biyoloji ekle')">+ Pzt Biyoloji ekle</button>
-    <button class="chat-chip" onclick="sendQuickChat('Bugün programda ne var?')">📅 Bugün ne var?</button>
-    <button class="chat-chip" onclick="sendQuickChat('40 dk zamanlayıcı başlat')">⏳ 40 dk başlat</button>
-    <button class="chat-chip" onclick="sendQuickChat('Tema kyoto yap')">🌙 Kyoto teması</button>
-    <button class="chat-chip" onclick="sendQuickChat('Biraz yoruldum, motivasyon ver')">💖 Motivasyon</button>
-  </div>
-  <div class="chat-ai-bar" id="chatAiBar">
-    <select id="chatModelSelect" class="chat-ai-select" onchange="onChatModelChange(this.value)" title="Gemini Modelini Değiştir"></select>
-    <select id="chatThinkingSelect" class="chat-ai-select think-sel" onchange="onThinkingChange(this.value)" title="Düşünme Derinliği">
-      <option value="off">⚡ Hızlı</option>
-      <option value="low">💡 Düşük</option>
-      <option value="medium">🧠 Orta</option>
-      <option value="high">🔬 Derin</option>
-    </select>
-  </div>
-
-  <form class="chat-input-bar" onsubmit="handleChatSubmit(event)">
-    <input type="text" id="chatInput" class="input" placeholder="Mesaj yaz veya 'pazartesiye X ekle' de..." autocomplete="off">
-    <button type="submit" class="btn btn-primary" style="padding:0 16px;">Gönder</button>
-  </form>
-</div>
-
-<!-- MODAL: ADD / EDIT TASK -->
-<div class="modal-backdrop" id="taskModal">
-  <div class="modal-box">
-    <div class="modal-head">
-      <h3 class="modal-title" id="taskModalTitle">Yeni Görev Ekle</h3>
-      <button class="btn btn-icon" onclick="closeModal('taskModal')">✕</button>
-    </div>
-    <form id="taskForm" onsubmit="saveTaskForm(event)">
-      <input type="hidden" id="editTaskId">
-      <div class="field-group">
-        <label class="field-label">Gün</label>
-        <select id="taskDayInput" class="select"></select>
-      </div>
-      <div class="field-group">
-        <label class="field-label">Ders / Görev Adı</label>
-        <input type="text" id="taskTitleInput" class="input" placeholder="Örn: TYT Matematik — Köklü Sayılar" required>
-      </div>
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-        <div class="field-group">
-          <label class="field-label">Süre (Dakika)</label>
-          <input type="number" id="taskDurInput" class="input" min="5" max="360" value="45" required>
-        </div>
-        <div class="field-group">
-          <label class="field-label">Kategori</label>
-          <select id="taskCatInput" class="select">
-            <option value="Rutin">Rutin</option>
-            <option value="Matematik">Matematik</option>
-            <option value="Fen">Fen</option>
-            <option value="Deneme">Deneme</option>
-            <option value="Diğer">Diğer</option>
-          </select>
-        </div>
-      </div>
-      <div class="field-group">
-        <label class="field-label">Not / Hedef (İsteğe Bağlı)</label>
-        <input type="text" id="taskNoteInput" class="input" placeholder="Örn: Üslü 2. kaynaktan 2 test + Köklü konu">
-      </div>
-      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:18px;">
-        <button type="button" class="btn" onclick="closeModal('taskModal')">İptal</button>
-        <button type="submit" class="btn btn-primary">Kaydet</button>
-      </div>
-    </form>
-  </div>
-</div>
-
-<!-- MODAL: MANUAL LOG -->
-<div class="modal-backdrop" id="manualLogModal">
-  <div class="modal-box">
-    <div class="modal-head">
-      <h3 class="modal-title">Manuel Çalışma Kaydı</h3>
-      <button class="btn btn-icon" onclick="closeModal('manualLogModal')">✕</button>
-    </div>
-    <form onsubmit="saveManualLog(event)">
-      <div class="field-group">
-        <label class="field-label">Ders / Konu</label>
-        <input type="text" id="manLogTitle" class="input" placeholder="Örn: Problem Çözümü" required>
-      </div>
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-        <div class="field-group">
-          <label class="field-label">Süre (Dakika)</label>
-          <input type="number" id="manLogMin" class="input" min="1" max="600" value="60" required>
-        </div>
-        <div class="field-group">
-          <label class="field-label">Kategori</label>
-          <select id="manLogCat" class="select">
-            <option value="Rutin">Rutin</option>
-            <option value="Matematik">Matematik</option>
-            <option value="Fen">Fen</option>
-            <option value="Deneme">Deneme</option>
-            <option value="Diğer">Diğer</option>
-          </select>
-        </div>
-      </div>
-      <div class="field-group">
-        <label class="field-label">Not</label>
-        <input type="text" id="manLogNote" class="input" placeholder="İsteğe bağlı not">
-      </div>
-      <div style="display:flex; justify-content:flex-end; gap:8px;">
-        <button type="button" class="btn" onclick="closeModal('manualLogModal')">İptal</button>
-        <button type="submit" class="btn btn-primary">Geçmişe Ekle</button>
-      </div>
-    </form>
-  </div>
-</div>
-
-<!-- MODAL: ANIME CHARACTER STUDIO -->
-<div class="modal-backdrop" id="studioModal">
-  <div class="modal-box wide">
-    <div class="modal-head">
-      <h3 class="modal-title">✨ Karakter Atölyesi</h3>
-      <button class="btn btn-icon" onclick="closeModal('studioModal')">✕</button>
-    </div>
-
-    <div class="studio-grid">
-      <div class="studio-preview">
-        <div id="studioSvgPreview" style="width:190px; height:205px;"></div>
-        <div style="font-weight:800; font-size:17px;" id="studioNamePreview">Hana</div>
-        <div class="pill-select" style="justify-content:center;">
-          <button class="pill-opt" onclick="previewMood('normal')">😊 Normal</button>
-          <button class="pill-opt" onclick="previewMood('happy')">🥰 Mutlu</button>
-          <button class="pill-opt" onclick="previewMood('excited')">🤩 Heyecanlı</button>
-          <button class="pill-opt" onclick="previewMood('focus')">🔥 Odak</button>
-          <button class="pill-opt" onclick="previewMood('shy')">😳 Utangaç</button>
-          <button class="pill-opt" onclick="previewMood('sleepy')">😴 Uykulu</button>
-        </div>
-      </div>
-
-      <div>
-        <div class="field-group">
-          <label class="field-label">Hazır Görünüşler (Tek Tıkla Değiştir)</label>
-          <div class="pill-select" id="presetLooksRow"></div>
-        </div>
-
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-          <div class="field-group">
-            <label class="field-label">İsim</label>
-            <input type="text" id="charNameInput" class="input" maxlength="20" oninput="updateCharField('name', this.value)">
-          </div>
-          <div class="field-group">
-            <label class="field-label">Kişilik & Konuşma Tarzı</label>
-            <select id="charPersonaInput" class="select" onchange="updateCharField('personality', this.value)">
-              <option value="cheerful">🌸 Neşeli & Destekleyici</option>
-              <option value="tsundere">💢 Tsundere</option>
-              <option value="sensei">🍵 Sakin & Bilge (Sensei)</option>
+          <div class="field-group" style="margin-bottom:0;">
+            <label class="field-label">Zorluk Dengesi</label>
+            <select id="exSimpleDiffMix" class="select">
+              <option value="any">Akıllı Öncelik (En çok unutulanlar)</option>
+              <option value="balanced">Dengeli (%20 Kolay • %50 Orta • %30 Zor)</option>
+              <option value="hard">Zor Ağırlıklı (%60 Zor • %40 Orta)</option>
+              <option value="only_hard">Sadece Zor Sorular</option>
             </select>
           </div>
         </div>
-
-        <div class="field-group">
-          <label class="field-label">Saç Stili</label>
-          <div class="pill-select" id="hairStyleOpts"></div>
-        </div>
-
-        <div class="field-group">
-          <label class="field-label">Saç Rengi</label>
-          <div class="color-dots" id="hairColorDots"></div>
-        </div>
-
-        <div class="field-group">
-          <label class="field-label">Göz Rengi</label>
-          <div class="color-dots" id="eyeColorDots"></div>
-        </div>
-
-        <div class="field-group">
-          <label class="field-label">Kıyafet Stili</label>
-          <div class="pill-select" id="outfitStyleOpts"></div>
-        </div>
-
-        <div class="field-group">
-          <label class="field-label">Kıyafet Rengi</label>
-          <div class="color-dots" id="outfitColorDots"></div>
-        </div>
-
-        <div class="field-group">
-          <label class="field-label">Aksesuar</label>
-          <div class="pill-select" id="accessoryOpts"></div>
-        </div>
-
-        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
-          <button class="btn btn-primary" onclick="closeModal('studioModal'); showToast('Karakterin kaydedildi! ✨');">Tamam</button>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- MODAL: TARGET DATE PICKER -->
-<div class="modal-backdrop" id="dateModal">
-  <div class="modal-box" style="max-width:380px;">
-    <div class="modal-head">
-      <h3 class="modal-title">🎯 YKS Hedef Tarihi</h3>
-      <button class="btn btn-icon" onclick="closeModal('dateModal')">✕</button>
-    </div>
-    <form onsubmit="saveTargetDateForm(event)">
-      <div class="field-group">
-        <label class="field-label">Sınav Tarihini Seç</label>
-        <input type="date" id="targetDateInput" class="input" required>
-      </div>
-      <div style="display:flex; justify-content:flex-end; gap:8px;">
-        <button type="button" class="btn" onclick="closeModal('dateModal')">İptal</button>
-        <button type="submit" class="btn btn-primary">Kaydet</button>
-      </div>
-    </form>
-  </div>
-</div>
-
-<!-- [EKLEME ALANI: GEMINI_AYAR_KARTI — Asama 3'te kullanilacak] -->
-<!-- MODAL: MISTAKE DETAIL & REVIEW -->
-<div class="modal-backdrop" id="mistakeDetailModal">
-  <div class="modal-box wide">
-    <div class="modal-head">
-      <div>
-        <h3 class="modal-title" id="mDetTitle">Soru Detayı</h3>
-        <div class="mistake-badges" id="mDetBadges" style="margin-top:6px;"></div>
-      </div>
-      <button class="btn btn-icon" onclick="closeModal('mistakeDetailModal')">✕</button>
-    </div>
-
-    <div class="mistake-detail-img-box" id="mDetImgBox" onclick="this.classList.toggle('zoomed')" title="Büyütmek/küçültmek için tıkla" style="display:none;">
-      <img id="mDetImg" alt="Soru fotoğrafı">
-    </div>
-
-    <div id="mDetSummaryBox" style="background:var(--accent-soft); color:var(--text-main); padding:11px 14px; border-radius:12px; font-size:13.5px; margin-bottom:14px; display:none;">
-      <strong>💡 Püf Noktası:</strong> <span id="mDetSummaryText"></span>
-    </div>
-
-    <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
-      <button type="button" class="btn btn-soft btn-sm" id="mDetToggleSolBtn" onclick="toggleMistakeSolution()">👁️ Çözümü Göster</button>
-      <button type="button" class="btn btn-sm" onclick="incrementMistakeReview()">🔁 Tekrar Ettim (<span id="mDetReviewCount">0</span>)</button>
-      <button type="button" class="btn btn-sm" id="mDetMasterBtn" onclick="toggleMistakeMastered()">✅ Öğrenildi İşaretle</button>
-      <button type="button" class="btn btn-sm" onclick="askAssistantAboutMistake()">💬 Asistana Sor</button>
-      <button type="button" class="btn btn-sm" onclick="editCurrentMistake()">✎ Düzenle</button>
-      <button type="button" class="btn btn-danger btn-sm" onclick="deleteCurrentMistake()">🗑️ Sil</button>
-    </div>
-
-    <div class="mistake-solution-box" id="mDetSolutionBox" style="display:none;"></div>
-
-    <div class="field-group" style="margin-top:14px; margin-bottom:0;">
-      <label class="field-label">Kişisel Notun (Kendine hatırlatma)</label>
-      <div style="display:flex; gap:8px;">
-        <input type="text" id="mDetNoteInput" class="input" placeholder="Örn: İşaret hatası yaptım, mutlak değerin içine dikkat et">
-        <button type="button" class="btn btn-primary btn-sm" onclick="saveMistakePersonalNote()">Kaydet</button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- MODAL: ADD / EDIT MISTAKE -->
-<div class="modal-backdrop" id="mistakeFormModal">
-  <div class="modal-box">
-    <div class="modal-head">
-      <h3 class="modal-title" id="mFormTitle">Hata Defterine Soru Ekle</h3>
-      <button class="btn btn-icon" onclick="closeModal('mistakeFormModal')">✕</button>
-    </div>
-    <form onsubmit="saveMistakeForm(event)">
-      <input type="hidden" id="mFormId">
-      <div class="field-group">
-        <label class="field-label">Soru Fotoğrafı (İsteğe Bağlı • Ctrl+V destekli)</label>
-        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-          <input type="file" id="mFormImgInput" accept="image/*" style="display:none;" onchange="handleMistakeFormImage(event)">
-          <button type="button" class="btn btn-soft btn-sm" onclick="document.getElementById('mFormImgInput').click()">📷 Fotoğraf Seç</button>
-          <button type="button" class="btn btn-danger btn-sm" id="mFormClearImgBtn" style="display:none;" onclick="clearMistakeFormImage()">Kaldır</button>
-          <img id="mFormImgPreview" alt="Önizleme" style="display:none; width:54px; height:54px; object-fit:cover; border-radius:10px; border:1px solid var(--border);">
+        <div class="preset-row" style="justify-content:flex-start; margin-bottom:14px;">
+          <button type="button" class="preset-chip" onclick="document.getElementById('exSimpleCount').value=5">5 Soru Mini</button>
+          <button type="button" class="preset-chip" onclick="document.getElementById('exSimpleCount').value=10">10 Soru Klasik</button>
+          <button type="button" class="preset-chip" onclick="document.getElementById('exSimpleCount').value=15">15 Soru Tekrar</button>
+          <button type="button" class="preset-chip" onclick="document.getElementById('exSimpleCount').value=20">20 Soru Yoğun</button>
         </div>
       </div>
 
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+      <div id="examDetailedPane" style="display:none;">
         <div class="field-group">
-          <label class="field-label">Sınav</label>
-          <select id="mFormExam" class="select">
-            <option value="TYT">TYT</option>
-            <option value="AYT">AYT</option>
-          </select>
+          <label class="field-label">1. Dahil Edilecek Dersler (Tıklayıp aç/kapat)</label>
+          <div class="exam-chip-grid" id="exDetailedSubjects"></div>
         </div>
+
         <div class="field-group">
-          <label class="field-label">Ders</label>
-          <select id="mFormSubject" class="select">
-            <option value="Matematik">Matematik</option>
-            <option value="Geometri">Geometri</option>
-            <option value="Fizik">Fizik</option>
-            <option value="Kimya">Kimya</option>
-            <option value="Biyoloji">Biyoloji</option>
-            <option value="Türkçe">Türkçe</option>
-            <option value="Diğer">Diğer</option>
-          </select>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:8px; flex-wrap:wrap;">
+            <label class="field-label" style="margin-bottom:0;">2. Konu Bazlı Soru Adedi (Seçili toplam: <strong id="exTopicSumText" style="color:var(--accent)">0</strong>)</label>
+            <button type="button" class="btn btn-sm" onclick="clearExamTopicCounts()">Sıfırla</button>
+          </div>
+          <div class="exam-topic-list" id="exDetailedTopics"></div>
+          <div style="font-size:11.5px; color:var(--text-muted); margin-top:5px;">
+            Konulardan adet seçmezsen (0 kalırsa), seçili derslerden alttaki zorluk hedeflerine veya genel sayıya göre otomatik seçilir.
+          </div>
+        </div>
+
+        <div class="field-group" style="margin-bottom:12px;">
+          <label class="field-label">3. Zorluk Hedefi (İsteğe bağlı — 0 bırakırsan serbest dağılım)</label>
+          <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:10px;">
+            <div>
+              <span style="font-size:11.5px; font-weight:700; color:var(--success);">Kolay Adet</span>
+              <input type="number" id="exDetEasy" class="input" min="0" max="100" value="0" style="margin-top:4px;">
+            </div>
+            <div>
+              <span style="font-size:11.5px; font-weight:700; color:var(--warning);">Orta Adet</span>
+              <input type="number" id="exDetMedium" class="input" min="0" max="100" value="0" style="margin-top:4px;">
+            </div>
+            <div>
+              <span style="font-size:11.5px; font-weight:700; color:var(--danger);">Zor Adet</span>
+              <input type="number" id="exDetHard" class="input" min="0" max="100" value="0" style="margin-top:4px;">
+            </div>
+          </div>
         </div>
       </div>
 
-      <div style="display:grid; grid-template-columns:1.4fr 1fr; gap:10px;">
-        <div class="field-group">
-          <label class="field-label">Konu</label>
-          <input type="text" id="mFormTopic" class="input" placeholder="Örn: Köklü Sayılar, Üçgende Alan" required>
-        </div>
-        <div class="field-group">
-          <label class="field-label">Zorluk</label>
-          <select id="mFormDiff" class="select">
-            <option value="Kolay">Kolay</option>
-            <option value="Orta" selected>Orta</option>
-            <option value="Zor">Zor</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="field-group">
-        <label class="field-label">Püf Noktası / Hata Nedeni (1 Cümle)</label>
-        <input type="text" id="mFormSummary" class="input" placeholder="Örn: Eşlenikle çarparken paydadaki eksi işareti unutuldu">
-      </div>
-
-      <div class="field-group">
-        <label class="field-label">Çözüm / Açıklama</label>
-        <textarea id="mFormSolution" class="textarea" rows="4" placeholder="Sorunun çözüm adımlarını yazabilirsin..."></textarea>
-      </div>
+      <div id="exPoolSummary" class="exam-notice-box">Havuz hesaplanıyor...</div>
 
       <div style="display:flex; justify-content:flex-end; gap:8px;">
-        <button type="button" class="btn" onclick="closeModal('mistakeFormModal')">İptal</button>
-        <button type="submit" class="btn btn-primary">Kaydet</button>
+        <button type="button" class="btn" onclick="closeModal('examBuilderModal')">İptal</button>
+        <button type="button" class="btn btn-primary" onclick="buildAndPreviewExam()">✨ Denemeyi Hazırla</button>
       </div>
-    </form>
+    </div>
+
+    <div id="examPreviewStep" style="display:none;">
+      <div style="display:grid; grid-template-columns: 1.4fr 1fr; gap:10px; margin-bottom:10px;">
+        <div class="field-group" style="margin-bottom:0;">
+          <label class="field-label">Deneme Başlığı</label>
+          <input type="text" id="exPreviewTitle" class="input" value="YKS Kişisel Tekrar Denemesi">
+        </div>
+        <div class="field-group" style="margin-bottom:0;">
+          <label class="field-label">PDF Düzeni</label>
+          <select id="exPdfLayout" class="select">
+            <option value="2col">2 Sütun (ÖSYM Kitapçık)</option>
+            <option value="1col">1 Sütun (Tablet / Geniş Çözüm Alanı)</option>
+          </select>
+        </div>
+      </div>
+
+      <label style="display:inline-flex; align-items:center; gap:8px; font-size:12.5px; font-weight:700; cursor:pointer; margin-bottom:10px;">
+        <input type="checkbox" id="exPdfIncludeSol" checked style="width:16px; height:16px; accent-color:var(--accent);">
+        PDF'in son sayfasına Çözüm & Püf Noktası Rehberi ekle
+      </label>
+
+      <div id="exPreviewNotice" class="exam-notice-box" style="display:none;"></div>
+      <div id="exPreviewStats" style="font-size:13px; font-weight:700; color:var(--text-muted);"></div>
+      <div class="exam-preview-list" id="exPreviewList"></div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:14px;">
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-sm" onclick="backToExamSetup()">← Ayarlara Dön</button>
+          <button type="button" class="btn btn-sm" onclick="buildAndPreviewExam(true)">🔄 Yeniden Karıştır</button>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-soft" onclick="exportActiveExamPDF()">📄 PDF İndir / Yazdır</button>
+          <button type="button" class="btn btn-primary" onclick="launchExamSolver()">✏️ Uygulamada Çöz</button>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 
-<!-- TOAST -->
-<div class="toast" id="toast"></div>
+    <!-- TOAST -->
+    <div class="toast" id="toast"></div>
 
-<!-- JS Modülleri (Bağımlılık sırasıyla yüklenir — Unity scriptleri gibi) -->
-<script src="js/state.js"></script>
-<script src="js/themes.js"></script>
-<script src="js/companion.js"></script>
-<script src="js/program.js"></script>
-<script src="js/timer.js"></script>
-<script src="js/history.js"></script>
-<script src="js/gemini.js"></script>
-<script src="js/bot.js"></script>
-<script src="js/mistakes.js"></script>
-<script src="js/main.js"></script>
+    <!-- JS Modülleri (Bağımlılık sırasıyla yüklenir — Unity scriptleri gibi) -->
+    <script src="js/state.js"></script>
+    <script src="js/themes.js"></script>
+    <script src="js/companion.js"></script>
+    <script src="js/program.js"></script>
+    <script src="js/timer.js"></script>
+    <script src="js/history.js"></script>
+    <script src="js/gemini.js"></script>
+    <script src="js/bot.js"></script>
+    <script src="js/mistakes.js"></script>
+    <script src="js/exam.js"></script>
+    <script src="js/main.js"></script>
 </body>
+
 </html>
