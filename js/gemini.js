@@ -1,5 +1,5 @@
 // =========================================================
-// MODUL: gemini.js — Gemini AI Bağlantısı (Sohbet + YKS + Program Kontrolü)
+// MODUL: gemini.js — Gemini AI Bağlantısı (Canlı Model Listesi + Sohbet + YKS + Program)
 // Unity karşılığı: AIService
 // =========================================================
 
@@ -10,36 +10,132 @@ let geminiBusy = false;
 function loadGeminiConfig() {
   try {
     const raw = localStorage.getItem(GEMINI_STORAGE_KEY);
-    if (!raw) return { apiKey: '', model: 'gemini-2.5-flash', enabled: false };
+    if (!raw) return { apiKey: '', model: '', enabled: false, cachedModels: [] };
     const p = JSON.parse(raw);
     return {
       apiKey: String(p.apiKey || '').trim(),
-      model: String(p.model || 'gemini-2.5-flash'),
-      enabled: !!p.enabled
+      model: String(p.model || '').replace(/^models\//, '').trim(),
+      enabled: !!p.enabled,
+      cachedModels: Array.isArray(p.cachedModels) ? p.cachedModels : []
     };
   } catch (e) {
-    return { apiKey: '', model: 'gemini-2.5-flash', enabled: false };
+    return { apiKey: '', model: '', enabled: false, cachedModels: [] };
   }
 }
 
-function saveGeminiConfig(showFeedback = false) {
+function writeGeminiConfig(cfg) {
+  localStorage.setItem(GEMINI_STORAGE_KEY, JSON.stringify({
+    apiKey: String(cfg.apiKey || '').trim(),
+    model: String(cfg.model || '').replace(/^models\//, '').trim(),
+    enabled: !!cfg.enabled,
+    cachedModels: Array.isArray(cfg.cachedModels) ? cfg.cachedModels : []
+  }));
+}
+
+function scoreGeminiModel(id) {
+  const s = id.toLowerCase();
+  let score = 0;
+  const ver = s.match(/gemini-(\d+(?:\.\d+)?)/);
+  if (ver) score += parseFloat(ver[1]) * 100;
+  if (s.includes('flash') && !s.includes('lite')) score += 40;
+  else if (s.includes('flash-lite') || s.includes('lite')) score += 32;
+  else if (s.includes('pro')) score += 20;
+  if (s.includes('latest')) score += 8;
+  if (s.includes('exp') || s.includes('001') || s.includes('002')) score -= 12;
+  if (s.includes('preview')) score -= 4;
+  return score;
+}
+
+function populateModelSelect(models, preferredModel = '') {
+  const sel = document.getElementById('geminiModelSelect');
+  if (!sel || !Array.isArray(models) || models.length === 0) return '';
+
+  sel.innerHTML = '';
+  for (const m of models) {
+    const opt = document.createElement('option');
+    opt.value = m.id;
+    opt.textContent = m.label || m.id;
+    sel.appendChild(opt);
+  }
+
+  const cleanPref = String(preferredModel || '').replace(/^models\//, '').trim();
+  const hasPref = models.some(m => m.id === cleanPref);
+  const chosen = hasPref ? cleanPref : models[0].id;
+  sel.value = chosen;
+  return chosen;
+}
+
+async function fetchAvailableGeminiModels(apiKey) {
+  const key = String(apiKey || '').trim();
+  if (!key) return { ok: false, error: 'API anahtarı boş.' };
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models?pageSize=100&key=${encodeURIComponent(key)}`;
+  const res = await fetch(url);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    return {
+      ok: false,
+      status: res.status,
+      error: err?.error?.message || `HTTP ${res.status}`
+    };
+  }
+
+  const data = await res.json();
+  const rawModels = Array.isArray(data.models) ? data.models : [];
+
+  const canGenerate = rawModels
+    .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+    .map(m => {
+      const id = String(m.name || '').replace(/^models\//, '').trim();
+      const disp = String(m.displayName || id).trim();
+      return { id, label: disp === id ? id : `${disp} (${id})` };
+    })
+    .filter(m => m.id);
+
+  const excludeRe = /(embedding|tts|imagen|veo|lyria|aqa|robotics|computer-use|native-audio|live|transcribe|deep-research|image-generation|-image$|-image-)/i;
+  let chatModels = canGenerate.filter(m => /gemini/i.test(m.id) && !excludeRe.test(m.id));
+  if (chatModels.length === 0) {
+    chatModels = canGenerate.filter(m => /gemini/i.test(m.id));
+  }
+  if (chatModels.length === 0) {
+    chatModels = canGenerate;
+  }
+
+  chatModels.sort((a, b) => scoreGeminiModel(b.id) - scoreGeminiModel(a.id));
+  return { ok: true, models: chatModels };
+}
+
+async function saveGeminiConfig(showFeedback = false) {
   const keyEl = document.getElementById('geminiApiKeyInput');
   const modelEl = document.getElementById('geminiModelSelect');
   const enEl = document.getElementById('geminiEnabledToggle');
   if (!keyEl || !modelEl || !enEl) return;
 
+  const prev = loadGeminiConfig();
   const apiKey = keyEl.value.trim();
-  const model = modelEl.value || 'gemini-2.5-flash';
+  let model = (modelEl.value || prev.model || '').replace(/^models\//, '').trim();
   let enabled = enEl.checked;
+  let cachedModels = prev.cachedModels || [];
+
   if (showFeedback && apiKey && !enabled) {
     enabled = true;
     enEl.checked = true;
   }
 
-  localStorage.setItem(GEMINI_STORAGE_KEY, JSON.stringify({ apiKey, model, enabled }));
+  if (showFeedback && apiKey && (apiKey !== prev.apiKey || cachedModels.length === 0)) {
+    try {
+      const listRes = await fetchAvailableGeminiModels(apiKey);
+      if (listRes.ok && listRes.models.length > 0) {
+        cachedModels = listRes.models;
+        model = populateModelSelect(cachedModels, model);
+      }
+    } catch (e) {}
+  }
+
+  writeGeminiConfig({ apiKey, model, enabled, cachedModels });
   updateGeminiStatusUI();
   if (showFeedback) {
-    showToast(apiKey ? 'Gemini ayarları kaydedildi! ✨' : 'API anahtarı boş bırakıldı.');
+    showToast(apiKey ? `Gemini ayarları kaydedildi (${model || 'hazır'}) ✨` : 'API anahtarı boş bırakıldı.');
   }
 }
 
@@ -66,7 +162,7 @@ function updateGeminiStatusUI() {
 
   if (badge) {
     if (active) {
-      badge.textContent = `🟢 Aktif (${cfg.model})`;
+      badge.textContent = `🟢 Aktif (${cfg.model || 'seçiliyor'})`;
       badge.style.color = 'var(--success)';
     } else if (cfg.apiKey) {
       badge.textContent = '🟡 Anahtar Kayıtlı (Kapalı)';
@@ -88,10 +184,25 @@ function initGeminiUI() {
   const keyEl = document.getElementById('geminiApiKeyInput');
   const modelEl = document.getElementById('geminiModelSelect');
   const enEl = document.getElementById('geminiEnabledToggle');
+
   if (keyEl) keyEl.value = cfg.apiKey;
-  if (modelEl) modelEl.value = cfg.model;
+  if (cfg.cachedModels.length > 0) {
+    populateModelSelect(cfg.cachedModels, cfg.model);
+  } else if (modelEl && cfg.model) {
+    modelEl.value = cfg.model;
+  }
   if (enEl) enEl.checked = cfg.enabled;
   updateGeminiStatusUI();
+
+  if (cfg.apiKey && cfg.cachedModels.length === 0 && navigator.onLine) {
+    fetchAvailableGeminiModels(cfg.apiKey).then(listRes => {
+      if (listRes.ok && listRes.models.length > 0) {
+        const chosen = populateModelSelect(listRes.models, cfg.model);
+        writeGeminiConfig({ ...cfg, model: chosen, cachedModels: listRes.models });
+        updateGeminiStatusUI();
+      }
+    }).catch(() => {});
+  }
 }
 
 function buildSystemPrompt() {
@@ -291,8 +402,26 @@ function setChatLoadingUI(loading) {
   }
 }
 
+async function sendGeminiRequest(apiKey, modelId, userText) {
+  const cleanModel = String(modelId || '').replace(/^models\//, '').trim();
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cleanModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const body = {
+    system_instruction: { parts: [{ text: buildSystemPrompt() }] },
+    contents: buildGeminiContents(userText),
+    generationConfig: {
+      temperature: 0.7,
+      responseMimeType: 'application/json'
+    }
+  };
+  return fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+}
+
 async function askGeminiAssistant(userText) {
-  const cfg = loadGeminiConfig();
+  let cfg = loadGeminiConfig();
   if (!cfg.enabled || !cfg.apiKey) return null;
 
   if (geminiBusy) {
@@ -307,21 +436,29 @@ async function askGeminiAssistant(userText) {
   setChatLoadingUI(true);
 
   try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
-    const body = {
-      system_instruction: { parts: [{ text: buildSystemPrompt() }] },
-      contents: buildGeminiContents(userText),
-      generationConfig: {
-        temperature: 0.7,
-        responseMimeType: 'application/json'
+    if (!cfg.model) {
+      const listRes = await fetchAvailableGeminiModels(cfg.apiKey);
+      if (listRes.ok && listRes.models.length > 0) {
+        const chosen = populateModelSelect(listRes.models, '');
+        cfg = { ...cfg, model: chosen, cachedModels: listRes.models };
+        writeGeminiConfig(cfg);
+        updateGeminiStatusUI();
       }
-    };
+    }
 
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    });
+    let res = await sendGeminiRequest(cfg.apiKey, cfg.model, userText);
+
+    if (res.status === 404) {
+      const listRes = await fetchAvailableGeminiModels(cfg.apiKey);
+      if (listRes.ok && listRes.models.length > 0) {
+        const fallbackModel = listRes.models.find(m => m.id !== cfg.model)?.id || listRes.models[0].id;
+        const chosen = populateModelSelect(listRes.models, fallbackModel);
+        cfg = { ...cfg, model: chosen, cachedModels: listRes.models };
+        writeGeminiConfig(cfg);
+        updateGeminiStatusUI();
+        res = await sendGeminiRequest(cfg.apiKey, cfg.model, userText);
+      }
+    }
 
     if (!res.ok) {
       let errMsg = '';
@@ -331,15 +468,15 @@ async function askGeminiAssistant(userText) {
       } catch (e) {}
 
       if (res.status === 400 || res.status === 403) {
-        return `⚠️ API anahtarında veya istekte sorun var (${res.status}). Temalar & Ayarlar sekmesinden anahtarını kontrol eder misin?${errMsg ? '\nDetay: ' + errMsg : ''}`;
+        return `⚠️ API anahtarında veya istekte sorun var (${res.status}). Ayarlardan anahtarını kontrol eder misin?${errMsg ? '\nDetay: ' + errMsg : ''}`;
       }
       if (res.status === 404) {
-        return `⚠️ Seçili model (${cfg.model}) bulunamadı. Ayarlardan başka bir Gemini modeli seçip tekrar dener misin?`;
+        return `⚠️ Seçili model (${cfg.model}) bulunamadı.${errMsg ? '\nDetay: ' + errMsg : ''}\nAyarlardan "Bağlantıyı Test Et" butonuna basıp güncel model listesini çekebilirsin.`;
       }
       if (res.status === 429) {
-        return '⏳ Ücretsiz kullanım hız sınırına ulaştık. 20–30 saniye bekleyip tekrar yazabilir misin?';
+        return '⏳ Ücretsiz kullanım hız sınırına ulaştık. 20–30 saniye bekleyip tekrar yazabilir veya Ayarlardan Flash-Lite modelini seçebilirsin.';
       }
-      return `⚠️ Gemini yanıt veremedi (Hata ${res.status}). Birazdan tekrar dene.`;
+      return `⚠️ Gemini yanıt veremedi (Hata ${res.status}).${errMsg ? '\nDetay: ' + errMsg : ''}`;
     }
 
     const data = await res.json();
@@ -368,15 +505,30 @@ async function askGeminiAssistant(userText) {
 }
 
 async function testGeminiConnection() {
-  saveGeminiConfig(false);
-  const cfg = loadGeminiConfig();
-  if (!cfg.apiKey) {
+  const keyEl = document.getElementById('geminiApiKeyInput');
+  const apiKey = keyEl ? keyEl.value.trim() : loadGeminiConfig().apiKey;
+  if (!apiKey) {
     showToast('Önce Google AI Studio API anahtarını yapıştır.');
     return;
   }
-  showToast('Bağlantı test ediliyor...');
+
+  showToast('Anahtarın için aktif modeller çekiliyor...');
   try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+    const listRes = await fetchAvailableGeminiModels(apiKey);
+    if (!listRes.ok) {
+      showToast(`Model listesi alınamadı (${listRes.status || 'Hata'}): ${listRes.error}`);
+      return;
+    }
+    if (listRes.models.length === 0) {
+      showToast('Bu API anahtarına açık sohbet modeli bulunamadı.');
+      return;
+    }
+
+    const prev = loadGeminiConfig();
+    const currentVal = document.getElementById('geminiModelSelect')?.value || prev.model;
+    const chosenModel = populateModelSelect(listRes.models, currentVal);
+
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(chosenModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -384,14 +536,18 @@ async function testGeminiConnection() {
         contents: [{ role: 'user', parts: [{ text: 'Sadece "OK" yaz.' }] }]
       })
     });
+
     if (res.ok) {
       document.getElementById('geminiEnabledToggle').checked = true;
-      saveGeminiConfig(false);
-      showToast('Bağlantı başarılı! Gemini AI artık aktif 🎉');
-      reactCompanion('excited', 'Yaşasın! Gemini bağlantım açıldı, artık istediğin her şeyi konuşabiliriz ✨');
+      writeGeminiConfig({ apiKey, model: chosenModel, enabled: true, cachedModels: listRes.models });
+      updateGeminiStatusUI();
+      showToast(`Bağlantı başarılı! ${listRes.models.length} aktif model yüklendi (${chosenModel}) 🎉`);
+      reactCompanion('excited', `Yaşasın! ${chosenModel} ile bağlandım, artık her şeyi konuşabiliriz ✨`);
     } else {
       const err = await res.json().catch(() => ({}));
-      showToast(`Hata ${res.status}: ${err?.error?.message || 'Anahtarı veya modeli kontrol et.'}`);
+      writeGeminiConfig({ apiKey, model: chosenModel, enabled: false, cachedModels: listRes.models });
+      updateGeminiStatusUI();
+      showToast(`Hata ${res.status} (${chosenModel}): ${err?.error?.message || 'Başka bir model seçip tekrar test et.'}`);
     }
   } catch (e) {
     showToast('Ağ hatası: İnternet bağlantını kontrol et.');
