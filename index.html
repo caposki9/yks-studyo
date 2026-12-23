@@ -1082,6 +1082,154 @@
     </div>
   </div>
 </div>
+<!-- FULLSCREEN OVERLAY: CIZIMLI DENEME COZUM EKRANI (ASAMA 5B) -->
+<div class="solver-overlay" id="examSolverOverlay">
+  <div class="solver-topbar">
+    <div class="solver-top-left">
+      <button type="button" class="btn btn-sm" onclick="confirmCloseExamSolver()">← Çık</button>
+      <div class="solver-title" id="solverExamTitle">Deneme</div>
+      <button type="button" class="solver-timer-pill" id="solverTimerPill" onclick="toggleSolverTimer()" title="Duraklat / Devam Et">⏱️ 00:00</button>
+    </div>
+    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+      <button type="button" class="btn btn-sm btn-soft" onclick="toggleSolverSolution()" id="solverSolToggleBtn">👁️ Çözüm</button>
+      <button type="button" class="btn btn-sm" onclick="askAssistantFromSolver()">💬 Asistana Sor</button>
+      <button type="button" class="btn btn-sm" onclick="exportSolverExamPDF()" title="PDF olarak kaydet">📄 PDF</button>
+      <button type="button" class="btn btn-sm btn-primary" onclick="openSolverFinishModal()">🏁 Bitir</button>
+    </div>
+  </div>
+
+  <div class="solver-nav-strip" id="solverNavStrip"></div>
+
+  <div class="solver-toolbar">
+    <button type="button" class="tool-btn active" data-stool="pen" onclick="setSolverTool('pen')">✏️ Kalem</button>
+    <button type="button" class="tool-btn" data-stool="highlighter" onclick="setSolverTool('highlighter')">🖍️ Fosforlu</button>
+    <button type="button" class="tool-btn" data-stool="eraser" onclick="setSolverTool('eraser')">🧹 Silgi</button>
+    <button type="button" class="tool-btn" data-stool="pan" onclick="setSolverTool('pan')" title="Çizmeden sayfayı kaydır">🖐️ Kaydır</button>
+
+    <div class="tool-sep"></div>
+
+    <button type="button" class="ink-dot active" data-scolor="#1e293b" style="background:#1e293b" onclick="setSolverColor('#1e293b')" title="Siyah"></button>
+    <button type="button" class="ink-dot" data-scolor="#2563eb" style="background:#2563eb" onclick="setSolverColor('#2563eb')" title="Mavi"></button>
+    <button type="button" class="ink-dot" data-scolor="#dc2626" style="background:#dc2626" onclick="setSolverColor('#dc2626')" title="Kırmızı"></button>
+    <button type="button" class="ink-dot" data-scolor="#16a34a" style="background:#16a34a" onclick="setSolverColor('#16a34a')" title="Yeşil"></button>
+    <button type="button" class="ink-dot" data-scolor="#eab308" style="background:#eab308" onclick="setSolverColor('#eab308')" title="Sarı"></button>
+
+    <div class="tool-sep"></div>
+
+    <select id="solverSizeSelect" class="chat-ai-select" style="flex:0 0 auto; width:auto;" onchange="setSolverSize(this.value)" title="Kalem Kalınlığı">
+      <option value="2">İnce</option>
+      <option value="3.5" selected>Normal</option>
+      <option value="6">Kalın</option>
+      <option value="12">Geniş</option>
+    </select>
+
+    <div class="tool-sep"></div>
+
+    <button type="button" class="tool-btn" onclick="undoSolverStroke()" title="Son çizgiyi geri al (Ctrl+Z)">↩️ Geri Al</button>
+    <button type="button" class="tool-btn" onclick="clearSolverCanvas()" title="Bu sorudaki tüm çizimleri temizle">🗑️ Temizle</button>
+    <button type="button" class="tool-btn" onclick="expandSolverScratchpad()" title="Altta ekstra çözüm boşluğu aç">➕ Alan Ekle</button>
+    <button type="button" class="tool-btn" id="solverPalmBtn" onclick="toggleSolverPalmReject()" title="Tablet kalemi kullanırken parmak dokunuşlarını yoksay">✍️ Sadece Kalem</button>
+  </div>
+
+  <div class="solver-workspace" id="solverWorkspace">
+    <div class="solver-meta-bar">
+      <div class="mistake-badges" id="solverQBadges"></div>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <button type="button" class="btn btn-sm btn-soft" id="solverFullPageBtn" style="display:none;" onclick="openSolverFullPage()">📄 Tam Sayfayı Gör</button>
+        <span id="solverProgressLabel" style="font-size:12.5px; font-weight:700; color:var(--text-muted);">1 / 1</span>
+      </div>
+    </div>
+
+    <div class="solver-paper" id="solverPaper">
+      <div class="solver-paper-content" id="solverPaperContent"></div>
+      <div class="solver-scratchpad" id="solverScratchpad">✏️ Çözüm & Karalama Alanı</div>
+      <canvas class="solver-canvas" id="solverDrawCanvas"></canvas>
+    </div>
+
+    <div class="solver-solution-card" id="solverSolutionCard">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <strong style="color:var(--accent);">🔑 Kayıtlı Çözüm & Püf Noktası</strong>
+        <button type="button" class="btn btn-icon" onclick="toggleSolverSolution(false)">✕</button>
+      </div>
+      <div id="solverSolSummary" style="font-size:13px; font-weight:700; margin-bottom:6px; display:none;"></div>
+      <div id="solverSolBody" style="font-size:13.5px; line-height:1.55; white-space:pre-line;"></div>
+    </div>
+  </div>
+
+  <div class="solver-bottombar">
+    <button type="button" class="btn btn-sm" id="solverPrevBtn" onclick="goSolverQuestion(solverIndex - 1)">← Önceki</button>
+
+    <div class="solver-choices" id="solverChoices">
+      <span style="font-size:11.5px; font-weight:700; color:var(--text-muted); margin-right:3px;">Şık:</span>
+      <button type="button" class="choice-btn" data-choice="A" onclick="setSolverChoice('A')">A</button>
+      <button type="button" class="choice-btn" data-choice="B" onclick="setSolverChoice('B')">B</button>
+      <button type="button" class="choice-btn" data-choice="C" onclick="setSolverChoice('C')">C</button>
+      <button type="button" class="choice-btn" data-choice="D" onclick="setSolverChoice('D')">D</button>
+      <button type="button" class="choice-btn" data-choice="E" onclick="setSolverChoice('E')">E</button>
+    </div>
+
+    <div class="solver-eval-group">
+      <button type="button" class="eval-btn" id="evalCorrectBtn" onclick="setSolverResult('correct')">✅ Doğru</button>
+      <button type="button" class="eval-btn" id="evalWrongBtn" onclick="setSolverResult('wrong')">❌ Yanlış</button>
+      <button type="button" class="eval-btn" id="evalBlankBtn" onclick="setSolverResult('blank')">⬜ Boş</button>
+    </div>
+
+    <button type="button" class="btn btn-sm btn-primary" id="solverNextBtn" onclick="goSolverNextOrFinish()">Sonraki →</button>
+  </div>
+</div>
+
+<!-- MODAL: DENEME SONUC & ANALIZ -->
+<div class="modal-backdrop" id="solverFinishModal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 class="modal-title">🏁 Deneme Sonuç Özeti</h3>
+      <button class="btn btn-icon" onclick="closeModal('solverFinishModal')">✕</button>
+    </div>
+
+    <div id="solverFinishMeta" style="font-size:13px; color:var(--text-muted);"></div>
+
+    <div class="solver-result-grid">
+      <div class="solver-result-box">
+        <div class="solver-result-num" id="sfCorrect" style="color:var(--success)">0</div>
+        <div class="solver-result-lbl">Doğru</div>
+      </div>
+      <div class="solver-result-box">
+        <div class="solver-result-num" id="sfWrong" style="color:var(--danger)">0</div>
+        <div class="solver-result-lbl">Yanlış</div>
+      </div>
+      <div class="solver-result-box">
+        <div class="solver-result-num" id="sfBlank" style="color:var(--warning)">0</div>
+        <div class="solver-result-lbl">Boş</div>
+      </div>
+      <div class="solver-result-box">
+        <div class="solver-result-num" id="sfNet" style="color:var(--accent)">0.00</div>
+        <div class="solver-result-lbl">YKS Net</div>
+      </div>
+    </div>
+
+    <div id="solverFinishSubjBreakdown" style="font-size:12.5px; color:var(--text-muted); margin-bottom:14px; line-height:1.6;"></div>
+
+    <div style="display:flex; flex-direction:column; gap:8px; background:var(--bg-subtle); padding:12px; border-radius:14px; border:1px solid var(--border); margin-bottom:16px;">
+      <label style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; cursor:pointer;">
+        <input type="checkbox" id="sfSyncReviews" checked style="width:16px; height:16px; accent-color:var(--accent);">
+        Soruların Hata Defteri tekrar sayısını (+1) artır
+      </label>
+      <label style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; cursor:pointer;">
+        <input type="checkbox" id="sfMarkMastered" style="width:16px; height:16px; accent-color:var(--accent);">
+        Doğru yaptıklarımı "Öğrenildi" olarak işaretle
+      </label>
+      <label style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; cursor:pointer;">
+        <input type="checkbox" id="sfSaveLog" checked style="width:16px; height:16px; accent-color:var(--accent);">
+        Deneme süresini Çalışma Geçmişime kaydet
+      </label>
+    </div>
+
+    <div style="display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap;">
+      <button type="button" class="btn" onclick="closeModal('solverFinishModal')">Çözmeye Dön</button>
+      <button type="button" class="btn btn-primary" onclick="finalizeAndCloseSolver()">💾 Kaydet & Bitir</button>
+    </div>
+  </div>
+</div>
 
     <!-- TOAST -->
     <div class="toast" id="toast"></div>
@@ -1097,6 +1245,7 @@
     <script src="js/bot.js"></script>
     <script src="js/mistakes.js"></script>
     <script src="js/exam.js"></script>
+    <script src="js/solver.js"></script>
     <script src="js/main.js"></script>
 </body>
 
