@@ -1,0 +1,386 @@
+// =========================================================
+// MODUL: bot.js — Çevrimdışı Türkçe Komut Botu & Sohbet Penceresi
+// Unity karşılığı: ChatUI / CommandParser
+// =========================================================
+
+/* =========================================================
+   9. TURKISH SMART BOT + CONVERSATIONAL ANIME COMPANION
+   ========================================================= */
+function trNorm(s) {
+  return String(s || '')
+    .replace(/İ/g, 'i').replace(/I/g, 'i').replace(/ı/g, 'i')
+    .replace(/Ş/g, 's').replace(/ş/g, 's')
+    .replace(/Ğ/g, 'g').replace(/ğ/g, 'g')
+    .replace(/Ü/g, 'u').replace(/ü/g, 'u')
+    .replace(/Ö/g, 'o').replace(/ö/g, 'o')
+    .replace(/Ç/g, 'c').replace(/ç/g, 'c')
+    .toLowerCase().trim();
+}
+
+function getPersonaLine(key, arg = '') {
+  const p = state.companion.personality;
+  const bank = {
+    cheerful: {
+      taskDone: `"${arg}" bitti! Süpersin, bir adım daha yaklaştın 🎉`,
+      newWeek: 'Tertemiz bir hafta! Bu hafta rekor kırıyoruz ✨',
+      timerStart: 'Odak modu açık! Ben sessizce yanında bekliyorum 🔥',
+      timerFinish: `Tebrikler! ${arg} dakikayı mükemmel tamamladın 🌟`,
+      sessionSaved: `${arg} dakikalık emeğin kaydedildi! Gurur duydum 💖`
+    },
+    tsundere: {
+      taskDone: `"${arg}" bitti demek... Eh, fena değil. Devamını da getir bari! 💢`,
+      newWeek: 'Yeni hafta başladı, sakın tembellik yapayım deme!',
+      timerStart: 'Gözüm üstünde, telefona bakmak yok! Odaklan!',
+      timerFinish: `${arg} dakika bitti! B-bunu senin için saymadım, sadece saatim iyi çalışıyor!`,
+      sessionSaved: `${arg} dk kaydettim. Aferin... ama şımarma hemen.`
+    },
+    sensei: {
+      taskDone: `"${arg}" tamamlandı. Düzenli ilerleyiş zaferin anahtarıdır 🍵`,
+      newWeek: 'Yeni bir hafta, yeni bir sayfa. Sakin ve kararlı ilerleyelim.',
+      timerStart: 'Zihnini topla, sadece önündeki soruya odaklan.',
+      timerFinish: `${arg} dakikalık odak tamamlandı. Şimdi kısa bir dinlenmeyi hak ettin.`,
+      sessionSaved: `${arg} dakika kayıt altına alındı. İstikrarın takdire şayan.`
+    }
+  };
+  return (bank[p] || bank.cheerful)[key] || 'Harika gidiyorsun!';
+}
+
+function detectCategory(textNorm) {
+  if (/paragraf|problem|geometri|dil bilgisi|turkce|rutin/.test(textNorm)) return 'Rutin';
+  if (/mat|tyt mat|ayt mat|uslu|koklu|fonksiyon|turev|integral|polinom|logaritma/.test(textNorm)) return 'Matematik';
+  if (/fizik|kimya|biyoloji|fen/.test(textNorm)) return 'Fen';
+  if (/deneme|analiz/.test(textNorm)) return 'Deneme';
+  return 'Diğer';
+}
+
+function findAllDaysInText(norm) {
+  // Tokenize normalized ASCII string by spaces/punctuation to preserve order & avoid pazartesi/pazar overlap
+  const tokens = norm.replace(/['’]/g, '').replace(/[".,:;!?]+/g, ' ').split(/\s+/).filter(Boolean);
+  const found = [];
+  for (const tok of tokens) {
+    let idx = -1;
+    if (/^(pazartesi|pzt)/.test(tok)) idx = 0;
+    else if (/^(cumartesi|cmt)/.test(tok)) idx = 5;
+    else if (/^(carsamba|car)/.test(tok)) idx = 2;
+    else if (/^(persembe|per)/.test(tok)) idx = 3;
+    else if (/^(sali|sal)/.test(tok)) idx = 1;
+    else if (/^(cuma|cum)/.test(tok)) idx = 4;
+    else if (/^(pazar|paz)/.test(tok)) idx = 6;
+    else if (/^bugun/.test(tok)) idx = getTodayIndex();
+    else if (/^yarin/.test(tok)) idx = (getTodayIndex() + 1) % 7;
+    if (idx !== -1) found.push(idx);
+  }
+  return found;
+}
+
+function findDayInText(norm) {
+  const days = findAllDaysInText(norm);
+  return days.length ? { dayIdx: days[0] } : null;
+}
+
+function extractDuration(norm) {
+  let totalMin = 0;
+  const hrMatch = norm.match(/(\d+(?:[.,]\d+)?)\s*(saat|sa)(?:$|[^a-z])/);
+  if (hrMatch) {
+    totalMin += Math.round(parseFloat(hrMatch[1].replace(',', '.')) * 60);
+  }
+  const minMatch = norm.match(/(\d+)\s*(dakika|dk)(?:$|[^a-z])/);
+  if (minMatch) {
+    totalMin += parseInt(minMatch[1], 10);
+  }
+  return { minutes: totalMin };
+}
+
+function cleanTaskName(originalText) {
+  // Strip Turkish apostrophe suffixes first ("Cumartesi'ye" -> "Cumartesi", "Fizik'i" -> "Fizik", "x'i" -> "x")
+  let s = originalText
+    .replace(/['’](?:ye|ya|den|dan|ten|tan|de|da|te|ta|yi|yı|yu|yü|i|ı|u|ü|e|a)(?=$|[\s,.:;!?"]+)/gi, '')
+    .replace(/(\d+(?:[.,]\d+)?)\s*(saat|sa|dakika|dk)(?=$|[\s,.:;!?'"’”]+)/gi, ' ')
+    .replace(/[.,:;!?'"’”()]+/g, ' ');
+
+  const stopPrefixes = [
+    'pazartesi', 'pzt', 'cumartesi', 'cmt', 'carsamba', 'persembe', 'sali', 'cuma', 'pazar',
+    'bugun', 'yarin', 'program'
+  ];
+  const stopExact = new Set([
+    'ekle', 'eklesene', 'ekler', 'misin', 'koy', 'at', 'sil', 'kaldir', 'cikar',
+    'tasi', 'aktar', 'kaydir', 'tamamla', 'bitir', 'bitti', 'bitirdim', 'yapildi',
+    'ders', 'dersi', 'dersini', 'gunu', 'gunune', 'gununden', 'lutfen', 'bana', 'de', 'da', 've'
+  ]);
+
+  const rawTokens = s.split(/\s+/).filter(Boolean);
+  const kept = rawTokens.filter(tok => {
+    const n = trNorm(tok);
+    if (!n) return false;
+    if (stopExact.has(n)) return false;
+    for (const pref of stopPrefixes) {
+      if (n.startsWith(pref)) return false;
+    }
+    return true;
+  });
+
+  let result = kept.join(' ').trim();
+  // Remove dangling accusative suffix if typed separately like "X i" or "Kimya yı"
+  result = result.replace(/\s+(i|ı|u|ü|yi|yı|yu|yü)$/i, '').trim();
+  if (!result) return '';
+  return result.charAt(0).toUpperCase() + result.slice(1);
+}
+
+function trStem(normWord) {
+  let w = normWord.trim();
+  if (w.length > 4) {
+    w = w.replace(/(yi|yu|i|u)$/, '');
+    if (w.endsWith('g')) w = w.slice(0, -1) + 'k'; // fizig -> fizik, matematig -> matematik
+  }
+  return w;
+}
+
+function matchTaskFuzzy(taskTitle, queryNorm) {
+  const t = trNorm(taskTitle);
+  const q = queryNorm.trim();
+  if (!q) return false;
+  if (t.includes(q) || q.includes(t)) return true;
+  const qStem = q.split(/\s+/).map(trStem).join(' ');
+  if (qStem.length >= 2 && (t.includes(qStem) || qStem.includes(t))) return true;
+  return false;
+}
+
+function processBotMessage(rawText) {
+  const norm = trNorm(rawText);
+  const p = state.companion.personality;
+
+  // 1. ADD TASK COMMAND
+  if (/(ekle|koy|eklesene)\b/.test(norm)) {
+    const dayHit = findDayInText(norm);
+    const dayIdx = dayHit ? dayHit.dayIdx : selectedDayIndex;
+    const dur = extractDuration(norm);
+    const duration = dur.minutes > 0 ? dur.minutes : 45;
+    const title = cleanTaskName(rawText);
+
+    if (!title) {
+      setCompanionMood('thinking', 3000);
+      return 'Neyi ekleyeceğimi tam yakalayamadım 😅 Örnek: "Pazartesi programına 45 dk Biyoloji ekle" şeklinde yazabilirsin.';
+    }
+
+    const category = detectCategory(trNorm(title));
+    state.schedule[dayIdx].push({ id: uid(), title, duration, category, note: 'Bot ile eklendi', done: false });
+    selectedDayIndex = dayIdx;
+    saveState();
+    renderProgram();
+    setCompanionMood('excited', 4000);
+    return p === 'tsundere'
+      ? `Tamam tamam, ${DAYS[dayIdx]} programına "${title}" (${formatMins(duration)} • ${category}) ekledim! Sakın aksatayım deme 💢`
+      : `Harika! ${DAYS[dayIdx]} programına "${title}" (${formatMins(duration)} • ${category}) ekledim ✨`;
+  }
+
+  // 2. DELETE TASK COMMAND
+  if (/(sil|kaldir|cikar)\b/.test(norm)) {
+    const dayHit = findDayInText(norm);
+    const dayIdx = dayHit ? dayHit.dayIdx : selectedDayIndex;
+    const query = trNorm(cleanTaskName(rawText));
+    if (!query) return 'Hangi dersi silmemi istersin? Örn: "Pazartesi programından Fizik sil".';
+
+    const list = state.schedule[dayIdx];
+    const targetIdx = list.findIndex(t => matchTaskFuzzy(t.title, query));
+    if (targetIdx === -1) {
+      return `${DAYS[dayIdx]} programında "${query}" ile eşleşen bir görev bulamadım 🤔`;
+    }
+    const removed = list.splice(targetIdx, 1)[0];
+    selectedDayIndex = dayIdx;
+    saveState();
+    renderProgram();
+    setCompanionMood('normal', 3000);
+    return `${DAYS[dayIdx]} programından "${removed.title}" görevini kaldırdım ✅`;
+  }
+
+  // 2.5 MOVE TASK COMMAND ("pazartesi fiziği çarşambaya taşı")
+  if (/(tasi|aktar|kaydir)\b/.test(norm)) {
+    const daysFound = findAllDaysInText(norm);
+    if (daysFound.length < 2) {
+      return 'Taşımak için hem kaynak hem hedef günü yazmalısın. Örn: "Pazartesi fiziği çarşambaya taşı".';
+    }
+    const [fromIdx, toIdx] = daysFound;
+    const query = trNorm(cleanTaskName(rawText));
+    if (!query) return 'Hangi dersi taşımamı istersin?';
+    const fromList = state.schedule[fromIdx];
+    const tIdx = fromList.findIndex(t => matchTaskFuzzy(t.title, query));
+    if (tIdx === -1) return `${DAYS[fromIdx]} gününde "${query}" ile eşleşen bir görev bulamadım 🤔`;
+    const [moved] = fromList.splice(tIdx, 1);
+    state.schedule[toIdx].push(moved);
+    selectedDayIndex = toIdx;
+    saveState();
+    renderProgram();
+    setCompanionMood('happy', 3800);
+    return `"${moved.title}" görevini ${DAYS[fromIdx]} gününden ${DAYS[toIdx]} gününe taşıdım ✨`;
+  }
+
+  // 3. COMPLETE TASK COMMAND
+  if (/(tamamla|bitti|bitirdim|yapildi)\b/.test(norm) && !/kronometre|sayac|zamanlayici/.test(norm)) {
+    const dayHit = findDayInText(norm);
+    const dayIdx = dayHit ? dayHit.dayIdx : getTodayIndex();
+    const query = trNorm(cleanTaskName(rawText));
+    const list = state.schedule[dayIdx];
+    const t = query ? list.find(x => matchTaskFuzzy(x.title, query)) : list.find(x => !x.done);
+    if (!t) return `${DAYS[dayIdx]} gününde eşleşen tamamlanmamış bir görev bulamadım.`;
+    t.done = true;
+    selectedDayIndex = dayIdx;
+    saveState();
+    renderProgram();
+    setCompanionMood('happy', 4200);
+    return getPersonaLine('taskDone', t.title);
+  }
+
+  // 4. TIMER / STOPWATCH CONTROL
+  if (/(zamanlayici|sayac|pomodoro|kronometre)/.test(norm)) {
+    if (/(durdur|duraklat)/.test(norm)) {
+      if (clock.running) toggleClockRun();
+      return 'Sayacı duraklattım ⏸️';
+    }
+    if (/(kronometre)/.test(norm) && /(baslat|ac)/.test(norm)) {
+      switchTab('focus');
+      setClockMode('stopwatch');
+      if (!clock.running) toggleClockRun();
+      return 'Kronometreyi başlattım! İyi çalışmalar 🔥';
+    }
+    if (/(baslat|kur|ac)/.test(norm)) {
+      const dur = extractDuration(norm);
+      const mins = dur.minutes > 0 ? dur.minutes : 40;
+      switchTab('focus');
+      setClockMode('countdown');
+      setCountdownPreset(mins);
+      if (!clock.running) toggleClockRun();
+      return `${mins} dakikalık zamanlayıcıyı başlattım! Odak zamanı ⏳🔥`;
+    }
+  }
+
+  // 5. THEME SWITCH COMMAND
+  if (/tema/.test(norm)) {
+    const found = THEMES.find(t => norm.includes(t.id) || norm.includes(trNorm(t.name.split(' ')[0])));
+    if (found) {
+      applyTheme(found.id);
+      setCompanionMood('excited', 3000);
+      return `"${found.name}" temasına geçtim! Nasıl oldu, beğendin mi? 🎨✨`;
+    }
+    return `Kullanabileceğin temalar: ${THEMES.map(t => t.name).join(', ')}. Örn: "Tema sakura yap" diyebilirsin.`;
+  }
+
+  // 6. SCHEDULE QUERY ("bugün ne var", "pazartesi programı")
+  if (/(ne var|programim|programda|ne calis)/.test(norm)) {
+    const dayHit = findDayInText(norm);
+    const dayIdx = dayHit ? dayHit.dayIdx : getTodayIndex();
+    const list = state.schedule[dayIdx];
+    if (!list.length) return `${DAYS[dayIdx]} günü şu an boş görünüyor.`;
+    const lines = list.map(t => `${t.done ? '✅' : '⬜'} ${t.title} (${formatMins(t.duration)})`).join('\n');
+    const total = list.reduce((s, t) => s + Number(t.duration || 0), 0);
+    return `📅 ${DAYS[dayIdx]} Programın (${formatMins(total)}):\n${lines}`;
+  }
+
+  // 7. STATS QUERY
+  if (/(kac saat|istatistik|ne kadar calistim|gecmis)/.test(norm)) {
+    const todayStr = toLocalDateStr(new Date());
+    const todayMin = state.logs.filter(l => l.dateStr === todayStr).reduce((s, l) => s + l.minutes, 0);
+    const totalMin = state.logs.reduce((s, l) => s + l.minutes, 0);
+    return `📊 Bugün toplam ${formatMins(todayMin)}, tüm zamanlarda ${formatMins(totalMin)} (${state.logs.length} oturum) kaydettin!`;
+  }
+
+  // 8. CONVERSATIONAL ANIME COMPANION CHAT
+  if (/^(selam|merhaba|slm|hey|gunaydin|iyi aksamlar|iyi geceler|naber|nasilsin)/.test(norm)) {
+    setCompanionMood('happy', 3500);
+    if (p === 'tsundere') return 'S-selam! Nihayet masanın başına geçebildin demek. Bugün hangi dersten başlıyoruz?';
+    if (p === 'sensei') return 'Hoş geldin 🍵 Zihnin dinç görünüyor. Bugünkü hedeflerini tek tek eritmeye hazır mısın?';
+    return `Selam! Ben ${state.companion.name} 🌸 Bugün birlikte harika bir tempo yakalayalım! İstersen sohbet edelim, istersen programına ders ekleyeyim.`;
+  }
+
+  if (/(yoruldum|sikildim|bunald|stres|yetismiyor|yapamiyorum|motivasyon|moral)/.test(norm)) {
+    setCompanionMood('happy', 4200);
+    if (p === 'tsundere') return 'Hey, hemen pes etmek yok! 10 dakika mola ver, suyunu iç, sonra sadece 25 dakikalık tek bir blok yap. Bunu yapabilecek güçtesin, biliyorum! 💢💖';
+    if (p === 'sensei') return 'Derin bir nefes al. Bütün dağı bir günde tırmanmak zorunda değilsin; sadece bugünkü bir bloğu bitirmen yeter. İstikrar hızdan önemlidir 🍵';
+    return 'Yorulmak çok normal, robot değilsin ki! 💛 Kendine 10 dk mola ver, esne, sonra sadece 25 dakikalık mini bir hedefle dön. Ben hep buradayım!';
+  }
+
+  if (/(tatlisin|guzelsin|seviyorum|tesekkur|sag ol|eyvallah|harikasin)/.test(norm)) {
+    setCompanionMood('shy', 4000);
+    if (p === 'tsundere') return 'N-ne diyorsun birden öyle?! 😳 Sadece işimi yapıyorum... ama teşekkürler.';
+    return 'Ay utandım şimdi! 🥰 Seninle çalışmak benim için de çok keyifli 💖';
+  }
+
+  if (/(yardim|komut|neler yapabilirsin|ne yapabiliyorsun)/.test(norm)) {
+    return `Bana şunları yazabilirsin:\n• "Pazartesi programına 45 dk Fizik ekle"\n• "Salıdan Kimya sil"\n• "Pazartesi fiziği çarşambaya taşı"\n• "Bugün Paragrafı tamamla"\n• "Yarın ne var?"\n• "40 dk zamanlayıcı başlat"\n• "Tema kyoto yap"\n• Ya da sadece sohbet et! 🌸`;
+  }
+
+  if (/(yks|sinav|mat|fizik|geometri|deneme)/.test(norm)) {
+    setCompanionMood('focus', 3500);
+    return 'YKS bir maraton! Her gün 1 rutin + 1 mat + 1 fen bloğunu aksatmadan götürdüğünde netlerin farkında bile olmadan fırlayacak. Hangi konudasın şu an? 🔥';
+  }
+
+  // Friendly fallback
+  const fallbacks = p === 'tsundere'
+    ? ['Anladım, anladım... Peki şimdi derse dönecek miyiz yoksa sohbet mi edeceğiz? 💢', 'Hımm ilginçmiş. Programa bir şey eklememi istersen söylemen yeter!']
+    : p === 'sensei'
+    ? ['Seni dinliyorum 🍵 Programında bir düzenleme veya yeni bir sayaç istersen bana yazman yeterli.', 'Güzel düşünce. Çalışma düzenini kolaylaştırmak için buradayım.']
+    : ['Seni dinliyorum! 🌸 İstersen sohbet etmeye devam edelim, istersen "Pazartesiye X ekle" gibi komutlarla programını düzenleyeyim.', 'Haha çok iyi! Bu arada programa yeni bir şey eklemek ya da sayaç başlatmak istersen tek cümle yazman yeter ✨'];
+  return fallbacks[Math.floor(Math.random() * fallbacks.length)];
+}
+
+function toggleChat(forceOpen = null) {
+  const drawer = document.getElementById('chatDrawer');
+  const next = forceOpen !== null ? forceOpen : !drawer.classList.contains('open');
+  drawer.classList.toggle('open', next);
+  if (next) {
+    document.getElementById('companionBubble').classList.remove('show');
+    renderChatMessages();
+    setTimeout(() => document.getElementById('chatInput').focus(), 100);
+  }
+}
+
+function renderChatMessages() {
+  const box = document.getElementById('chatMessages');
+  if (state.chatHistory.length === 0) {
+    state.chatHistory.push({
+      sender: 'bot',
+      text: `Merhaba! Ben ${state.companion.name} 🌸\nSeninle sohbet edebilirim, ayrıca "Pazartesi programına 50 dk Fizik ekle" veya "40 dk zamanlayıcı başlat" dersen anında yaparım!`
+    });
+    saveState();
+  }
+  box.innerHTML = state.chatHistory.map(m =>
+    `<div class="msg ${m.sender === 'user' ? 'msg-user' : 'msg-bot'}">${esc(m.text)}</div>`
+  ).join('');
+  box.scrollTop = box.scrollHeight;
+}
+
+function handleChatSubmit(e) {
+  e.preventDefault();
+  const inp = document.getElementById('chatInput');
+  const text = inp.value.trim();
+  if (!text) return;
+  inp.value = '';
+  sendQuickChat(text);
+}
+
+async function sendQuickChat(text) {
+  state.chatHistory.push({ sender: 'user', text });
+  if (state.chatHistory.length > 60) state.chatHistory = state.chatHistory.slice(-60);
+  saveState();
+  renderChatMessages();
+
+  // === [BASLA: GEMINI_BAGLANTI_NOKTASI] ===
+  // Asama 3'te js/gemini.js aktif oldugunda cevap Gemini'den gelecek;
+  // kapaliysa veya internet yoksa asagidaki cevrimdisi bot aninda devreye girer.
+  if (typeof isGeminiReady === 'function' && isGeminiReady()) {
+    const aiReply = await askGeminiAssistant(text);
+    if (aiReply) {
+      state.chatHistory.push({ sender: 'bot', text: aiReply });
+      if (state.chatHistory.length > 60) state.chatHistory = state.chatHistory.slice(-60);
+      saveState();
+      renderChatMessages();
+      return;
+    }
+  }
+  // === [BITIS: GEMINI_BAGLANTI_NOKTASI] ===
+
+  const reply = processBotMessage(text);
+  state.chatHistory.push({ sender: 'bot', text: reply });
+  if (state.chatHistory.length > 60) state.chatHistory = state.chatHistory.slice(-60);
+  saveState();
+  renderChatMessages();
+}
