@@ -283,13 +283,15 @@ function buildSystemPrompt(hasImage = false) {
     .filter(l => l.dateStr === todayStr)
     .reduce((sum, l) => sum + (Number(l.minutes) || 0), 0);
 
-  const imageExtra = hasImage
-    ? `\nFOTOĞRAF / SORU ANALİZİ:
-- Kullanıcı bir soru fotoğrafı gönderdi. Soruyu dikkatle oku, adım adım ve sade Türkçe ile çöz.
-- Sondaki [[CMD:...]] içine mutlaka "question_meta" alanını ekle:
-  "question_meta":{"exam":"TYT|AYT","subject":"Matematik|Geometri|Fizik|Kimya|Biyoloji|Türkçe|Diğer","topic":"Kısa Konu Adı","difficulty":"Kolay|Orta|Zor","summary":"1 cümlelik kritik çözüm püf noktası"}
-- Kullanıcı ayrıca "hata defterine kaydet / ekle" dediyse actions içine {"type":"save_mistake"} ekle.`
+    const imageExtra = hasImage
+    ? `\nFOTOĞRAF ANALİZİ:
+- Kullanıcı sana bir fotoğraf gönderdi. Önce fotoğrafın ne olduğunu anla:
+  1) Eğer bu bir YKS/ders sorusu, test veya çözüm gerektiren bir ders görseliyse: soruyu dikkatle oku, adım adım ve sade Türkçe ile çöz; sondaki [[CMD:...]] içine "question_meta" ekle:
+     "question_meta":{"exam":"TYT|AYT","subject":"Matematik|Geometri|Fizik|Kimya|Biyoloji|Türkçe|Diğer","topic":"Kısa Konu Adı","difficulty":"Kolay|Orta|Zor","summary":"1 cümlelik kritik çözüm püf noktası"}
+     Kullanıcı "hata defterine kaydet / ekle" dediyse actions içine {"type":"save_mistake"} ekle.
+  2) Eğer bu bir ders sorusu DEĞİLSE (kendi karakter resmin, çalışma masası, sohbet görseli, ekran görüntüsü, gündelik bir fotoğraf vb.): görsel hakkında tamamen doğal, samimi sohbet et ve "question_meta" EKLEME.`
     : '';
+
 
   return `Sen YKS öğrencisinin uygulamasındaki "${name}" adlı anime asistanısın.
 Ton: ${personaDesc}
@@ -655,10 +657,9 @@ async function askGeminiAssistant(userText, imagePayload = null) {
     const { visible, cmd } = splitVisibleAndCmd(rawFull);
     const replyText = visible.trim() || 'İşlemi tamamladım! ✨';
 
-    const questionMeta = (cmd && cmd.question_meta)
+    const questionMeta = (cmd && cmd.question_meta && typeof cmd.question_meta === 'object' && cmd.question_meta.subject)
       ? cmd.question_meta
-      : (imagePayload ? { exam: 'TYT', subject: 'Genel', topic: 'Soru', difficulty: 'Orta', summary: '' } : null);
-
+      : null;
     let autoSaved = false;
     if (cmd && Array.isArray(cmd.actions)) {
       const actRes = await executeGeminiActions(cmd.actions, {
