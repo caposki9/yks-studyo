@@ -296,8 +296,8 @@ function processBotMessage(rawText) {
   const fallbacks = p === 'tsundere'
     ? ['Anladım, anladım... Peki şimdi derse dönecek miyiz yoksa sohbet mi edeceğiz? 💢', 'Hımm ilginçmiş. Programa bir şey eklememi istersen söylemen yeter!']
     : p === 'sensei'
-    ? ['Seni dinliyorum 🍵 Programında bir düzenleme veya yeni bir sayaç istersen bana yazman yeterli.', 'Güzel düşünce. Çalışma düzenini kolaylaştırmak için buradayım.']
-    : ['Seni dinliyorum! 🌸 İstersen sohbet etmeye devam edelim, istersen "Pazartesiye X ekle" gibi komutlarla programını düzenleyeyim.', 'Haha çok iyi! Bu arada programa yeni bir şey eklemek ya da sayaç başlatmak istersen tek cümle yazman yeter ✨'];
+      ? ['Seni dinliyorum 🍵 Programında bir düzenleme veya yeni bir sayaç istersen bana yazman yeterli.', 'Güzel düşünce. Çalışma düzenini kolaylaştırmak için buradayım.']
+      : ['Seni dinliyorum! 🌸 İstersen sohbet etmeye devam edelim, istersen "Pazartesiye X ekle" gibi komutlarla programını düzenleyeyim.', 'Haha çok iyi! Bu arada programa yeni bir şey eklemek ya da sayaç başlatmak istersen tek cümle yazman yeter ✨'];
   return fallbacks[Math.floor(Math.random() * fallbacks.length)];
 }
 
@@ -363,10 +363,13 @@ async function attachImageFileToChat(file) {
     const thumb = document.getElementById('chatImgPreviewThumb');
     const infoStrong = prev ? prev.querySelector('strong') : null;
     const infoSpan = prev ? prev.querySelector('span') : null;
-    if (thumb) thumb.src = pendingChatImage.thumbDataUrl;
-    if (infoStrong) infoStrong.textContent = '📷 Fotoğraf hazır';
-    if (infoSpan) infoSpan.textContent = 'Gönder veya üzerine mesaj yaz (PC\'de Ctrl+V çalışır)';
-    if (prev) prev.classList.add('show');
+    if (thumb) thumb.src = pendingChatImage.fullDataUrl;
+    if (infoStrong) infoStrong.textContent = '📷 Fotoğraf hazır (önizleme)';
+    if (infoSpan) infoSpan.textContent = 'Büyütmek için görsele veya 🔍 tuşuna bas';
+    if (prev) { prev.classList.add('show'); prev.style.display = 'flex'; }
+    const msgBox = document.getElementById('chatMessages');
+    if (msgBox) msgBox.scrollTop = msgBox.scrollHeight;
+
     showToast('Fotoğraf eklendi! Gönderebilirsin 📷');
   } catch (e) {
     showToast('Fotoğraf işlenemedi, başka bir görsel dene.');
@@ -383,7 +386,8 @@ function clearPendingChatImage() {
   pendingChatImage = null;
   const prev = document.getElementById('chatImgPreview');
   const thumb = document.getElementById('chatImgPreviewThumb');
-  if (prev) prev.classList.remove('show');
+  if (prev) { prev.classList.remove('show'); prev.style.display = 'none'; }
+
   if (thumb) thumb.removeAttribute('src');
 }
 
@@ -454,7 +458,12 @@ function renderChatMessages() {
         </div>
       `;
     }
-    return `<div class="msg ${m.sender === 'user' ? 'msg-user' : 'msg-bot'}">${imgHtml}${esc(m.text)}${metaHtml}</div>`;
+    const actHtml = (m.sender === 'bot' && Array.isArray(m.actionLogs) && m.actionLogs.length > 0)
+      ? `<div class="msg-action-log">⚡ Uygulandı: ${esc(m.actionLogs.join(' • '))}</div>`
+      : '';
+
+    return `<div class="msg ${m.sender === 'user' ? 'msg-user' : 'msg-bot'}">${imgHtml}${esc(m.text)}${actHtml}${metaHtml}</div>`;
+
   }).join('');
   box.scrollTop = box.scrollHeight;
 }
@@ -518,6 +527,10 @@ async function sendQuickChat(text, imagePayload = null) {
     if (aiResult) {
       const botText = typeof aiResult === 'string' ? aiResult : safeChatText(aiResult.text);
       const botEntry = { id: uid(), sender: 'bot', text: botText || 'İşlemi tamamladım! ✨' };
+      if (typeof aiResult === 'object' && Array.isArray(aiResult.actionLogs) && aiResult.actionLogs.length > 0) {
+        botEntry.actionLogs = aiResult.actionLogs;
+      }
+
       if (typeof aiResult === 'object' && aiResult.questionMeta) {
         botEntry.questionMeta = aiResult.questionMeta;
         botEntry.sourceImgId = userMsgId;
@@ -552,3 +565,86 @@ async function sendQuickChat(text, imagePayload = null) {
   renderChatMessages();
 }
 // === [BITIS: SOHBET_FOTOGRAF_VE_MESAJLAR] ===
+// === [BASLA: SOHBET_BOYUT_VE_ONIZLEME] ===
+const CHAT_SIZE_KEY = 'yks_studyo_chat_size_v1';
+let chatSizeMode = localStorage.getItem(CHAT_SIZE_KEY) || 'normal';
+
+function applyChatSizeMode() {
+  const drawer = document.getElementById('chatDrawer');
+  const btn = document.getElementById('chatSizeBtn');
+  if (!drawer) return;
+
+  drawer.style.width = '';
+  drawer.style.height = '';
+  drawer.classList.toggle('size-large', chatSizeMode === 'large');
+  drawer.classList.toggle('size-full', chatSizeMode === 'full');
+
+  if (btn) {
+    btn.textContent = chatSizeMode === 'full' ? '🗗' : (chatSizeMode === 'large' ? '⛶' : '⤢');
+    btn.title = chatSizeMode === 'full'
+      ? 'Normal boyuta dön'
+      : (chatSizeMode === 'large' ? 'Tam ekran yap' : 'Genişlet');
+  }
+}
+
+function cycleChatSize() {
+  const order = ['normal', 'large', 'full'];
+  const idx = order.indexOf(chatSizeMode);
+  chatSizeMode = order[(idx + 1) % order.length];
+  try { localStorage.setItem(CHAT_SIZE_KEY, chatSizeMode); } catch (e) {}
+  applyChatSizeMode();
+}
+
+function initChatResizeHandle() {
+  applyChatSizeMode();
+  const handle = document.getElementById('chatResizeHandle');
+  const drawer = document.getElementById('chatDrawer');
+  if (!handle || !drawer || handle.dataset.bound) return;
+  handle.dataset.bound = '1';
+
+  let startX = 0, startY = 0, startW = 0, startH = 0, dragging = false;
+
+  handle.addEventListener('pointerdown', e => {
+    if (chatSizeMode === 'full') return;
+    e.preventDefault();
+    dragging = true;
+    const rect = drawer.getBoundingClientRect();
+    startX = e.clientX;
+    startY = e.clientY;
+    startW = rect.width;
+    startH = rect.height;
+    drawer.classList.add('is-resizing');
+    try { handle.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+
+  handle.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    e.preventDefault();
+    const dx = startX - e.clientX;
+    const dy = startY - e.clientY;
+    const maxW = window.innerWidth - 32;
+    const maxH = window.innerHeight - 32;
+    drawer.style.width = `${Math.round(Math.max(310, Math.min(maxW, startW + dx)))}px`;
+    drawer.style.height = `${Math.round(Math.max(360, Math.min(maxH, startH + dy)))}px`;
+  });
+
+  const stopDrag = () => {
+    if (!dragging) return;
+    dragging = false;
+    drawer.classList.remove('is-resizing');
+  };
+  handle.addEventListener('pointerup', stopDrag);
+  handle.addEventListener('pointercancel', stopDrag);
+}
+
+function previewPendingChatImage() {
+  if (!pendingChatImage || !pendingChatImage.fullDataUrl) return;
+  const win = window.open('', '_blank');
+  if (win) {
+    win.document.write(`<!DOCTYPE html><html><head><title>Fotoğraf Önizleme</title></head><body style="margin:0;background:#111;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:12px;"><img src="${pendingChatImage.fullDataUrl}" style="max-width:100%;max-height:96vh;border-radius:10px;"></body></html>`);
+    win.document.close();
+  }
+}
+
+initChatResizeHandle();
+// === [BITIS: SOHBET_BOYUT_VE_ONIZLEME] ===

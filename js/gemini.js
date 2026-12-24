@@ -1,5 +1,5 @@
 // =========================================================
-// MODUL: gemini.js — Gemini AI (Canlı Akış + Soru Fotoğrafı + Oto Kategorileme)
+// MODUL: gemini.js — Gemini AI (Canlı Akış + Oto-Yedek + Soru Çözücü + Süper Asistan)
 // Unity karşılığı: AIService
 // =========================================================
 
@@ -48,10 +48,9 @@ function curateGeminiModels(rawList) {
   clean = clean.filter(m => !(/-preview$/i.test(m.id) && stableIds.has(m.id.replace(/-preview$/i, ''))));
 
   const byVerDesc = (a, b) => getModelVersionNum(b.id) - getModelVersionNum(a.id) || b.id.localeCompare(a.id);
-
   const flashes = clean.filter(m => /flash/i.test(m.id) && !/lite/i.test(m.id)).sort(byVerDesc);
-  const lites = clean.filter(m => /lite/i.test(m.id)).sort(byVerDesc);
-  const pros = clean.filter(m => /\bpro\b|-pro/i.test(m.id)).sort(byVerDesc);
+  const lites   = clean.filter(m => /lite/i.test(m.id)).sort(byVerDesc);
+  const pros    = clean.filter(m => /\bpro\b|-pro/i.test(m.id)).sort(byVerDesc);
   const special = clean.filter(m => !flashes.includes(m) && !lites.includes(m) && !pros.includes(m)).sort(byVerDesc);
 
   const picked = [];
@@ -176,7 +175,7 @@ async function saveGeminiConfig(showFeedback = false) {
         cachedModels = listRes.models;
         model = populateModelSelects(cachedModels, model);
       }
-    } catch (e) { }
+    } catch (e) {}
   } else if (cachedModels.length > 0) {
     model = populateModelSelects(cachedModels, model);
   }
@@ -228,7 +227,7 @@ function updateGeminiStatusUI() {
   }
   if (moodSub) {
     moodSub.textContent = active
-      ? '✨ Gemini AI Bağlı • Sohbet, Soru & Program'
+      ? '✨ Süper Asistan Aktif • Tam Yetki'
       : 'Çalışma Arkadaşın & Çevrimdışı Bot';
   }
 }
@@ -256,10 +255,181 @@ function initGeminiUI() {
         writeGeminiConfig({ ...loadGeminiConfig(), model: chosen, cachedModels: listRes.models });
         updateGeminiStatusUI();
       }
-    }).catch(() => { });
+    }).catch(() => {});
   }
 }
 
+// =========================================================
+// OTOMATİK YEDEK MODEL MOTORU (503 / 429 / 404 KORUMASI)
+// =========================================================
+async function getGeminiFallbackCandidates(preferredModel = '') {
+  const cfg = loadGeminiConfig();
+  const clean = s => String(s || '').replace(/^models\//, '').trim();
+  const list = [];
+  const pushUnique = id => {
+    const c = clean(id);
+    if (c && !list.includes(c)) list.push(c);
+  };
+
+  if (preferredModel && preferredModel !== 'AUTO') pushUnique(preferredModel);
+  pushUnique(cfg.model);
+
+  let cached = Array.isArray(cfg.cachedModels) ? cfg.cachedModels : [];
+  if (cached.length === 0 && cfg.apiKey && typeof fetchAvailableGeminiModels === 'function') {
+    try {
+      const lr = await fetchAvailableGeminiModels(cfg.apiKey);
+      if (lr.ok && lr.models.length > 0) {
+        cached = lr.models;
+        writeGeminiConfig({ ...cfg, cachedModels: cached, model: cfg.model || cached[0].id });
+      }
+    } catch (e) {}
+  }
+  for (const m of cached) pushUnique(m.id);
+  return list.slice(0, 5);
+}
+
+function isRetryableGeminiError(status, errMsg = '') {
+  if (status === 503 || status === 429 || status === 404 || status === 500) return true;
+  return /high demand|overloaded|unavailable|rate limit|quota|resource exhausted|try again/i.test(String(errMsg || ''));
+}
+
+async function geminiGenerateJsonWithFallback(parts, opts = {}) {
+  const cfg = loadGeminiConfig();
+  if (!cfg || !cfg.apiKey) {
+    throw new Error('Temalar & Ayarlar sekmesinden Gemini API anahtarını aktif etmelisin.');
+  }
+  const candidates = await getGeminiFallbackCandidates(opts.preferredModel || '');
+  if (candidates.length === 0) {
+    throw new Error('Aktif Gemini modeli bulunamadı. Ayarlardan bağlantıyı test et.');
+  }
+
+  let lastError = 'Gemini yanıt veremedi.';
+  for (let i = 0; i < candidates.length; i++) {
+    const modelId = candidates[i];
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts }],
+        generationConfig: {
+          temperature: opts.temperature ?? 0.1,
+          responseMimeType: 'application/json'
+        }
+      })
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      const outParts = data?.candidates?.[0]?.content?.parts || [];
+      const txtPart = outParts.find(p => !p.thought && typeof p.text === 'string') || outParts.find(p => typeof p.text === 'string');
+      if (txtPart && txtPart.text) {
+        return { text: txtPart.text, modelUsed: modelId, switched: i > 0 };
+      }
+      lastError = 'Boş yanıt döndü.';
+      continue;
+    }
+
+    const errJson = await res.json().catch(() => ({}));
+    const errMsg = errJson?.error?.message || `HTTP ${res.status}`;
+    lastError = `${modelId}: ${errMsg}`;
+
+    if (isRetryableGeminiError(res.status, errMsg) && i < candidates.length - 1) {
+      const nextModel = candidates[i + 1];
+      if (typeof opts.onFallback === 'function') opts.onFallback(modelId, nextModel, res.status);
+      continue;
+    }
+    throw new Error(errMsg);
+  }
+  throw new Error(lastError);
+}
+
+// =========================================================
+// AI SORU ÇÖZÜCÜ (HATA DEFTERİ, ÇÖZÜM EKRANI & OPTİK ARŞİV)
+// =========================================================
+async function solveQuestionWithGemini(q, onStatus = null) {
+  if (!q) throw new Error('Soru bulunamadı.');
+  const parts = [];
+  if (q.imageDataUrl && String(q.imageDataUrl).includes(',')) {
+    const b64 = String(q.imageDataUrl).split(',')[1];
+    if (b64) parts.push({ inline_data: { mime_type: 'image/jpeg', data: b64 } });
+  }
+
+  const contextInfo = `${q.exam || 'TYT'} ${q.subject || 'Genel'} — ${q.topic || 'Konu'}`;
+  const fallbackText = !parts.length ? `\nSoru metni/notu: ${q.summary || q.note || ''}` : '';
+
+  parts.push({
+    text: `Sen deneyimli bir YKS (${contextInfo}) öğretmenisin.
+Bu soruyu dikkatle incele ve öğrencinin tek okuyuşta anlayacağı şekilde adım adım, net ve doğru Türkçe ile çöz.${fallbackText}
+
+Kurallar:
+- Çözümü kısa, anlaşılır adımlarla yaz (gereksiz uzatma yapma, retorik soru sorma).
+- "summary" alanına öğrencinin bu soruda aklında tutması gereken 1 cümlelik gerçek püf noktasını yaz (kitap adı veya sayfa numarası yazma).
+- "correctAnswer" alanına sorunun doğru şıkkını sadece tek harf olarak ("A", "B", "C", "D" veya "E") yaz; şık yoksa "" bırak.
+
+SADECE geçerli JSON döndür:
+{"solution":"1) ...\\n2) ...\\nDoğru cevap: C","summary":"Tek cümlelik çözüm püf noktası","correctAnswer":"C"}`
+  });
+
+  if (typeof onStatus === 'function') onStatus('🤖 AI soruyu inceliyor ve çözüyor...');
+
+  const aiRes = await geminiGenerateJsonWithFallback(parts, {
+    temperature: 0.2,
+    onFallback: (fromM, toM) => {
+      if (typeof onStatus === 'function') onStatus(`⚡ ${fromM} yoğun — ${toM} ile çözülüyor...`);
+    }
+  });
+
+  let cleaned = String(aiRes.text || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
+  const fb = cleaned.indexOf('{');
+  const lb = cleaned.lastIndexOf('}');
+  if (fb !== -1 && lb > fb) cleaned = cleaned.slice(fb, lb + 1);
+
+  let parsed;
+  try { parsed = JSON.parse(cleaned); }
+  catch (e) { parsed = { solution: aiRes.text.trim(), summary: '', correctAnswer: '' }; }
+
+  const solution = String(parsed.solution || aiRes.text || '').trim();
+  const summary = String(parsed.summary || '').trim();
+  let ans = String(parsed.correctAnswer || '').toUpperCase().trim();
+  if (!/^[A-E]$/.test(ans) && typeof extractAnswerKeyFromText === 'function') {
+    ans = extractAnswerKeyFromText(solution);
+  }
+  if (!/^[A-E]$/.test(ans)) ans = '';
+
+  q.solution = solution;
+  if (summary) q.summary = summary;
+  if (ans) q.correctAnswer = ans;
+
+  if (typeof ensureMistakesLoaded === 'function' && typeof dbPutMistake === 'function') {
+    await ensureMistakesLoaded();
+    const mRec = mistakesCache.find(x => x.id === q.id);
+    if (mRec) {
+      mRec.solution = solution;
+      if (summary) mRec.summary = summary;
+      if (ans) mRec.correctAnswer = ans;
+      await dbPutMistake(mRec);
+    }
+  }
+
+  if (q.source === 'pdf' && typeof pdfDbGet === 'function' && typeof pdfDbPut === 'function') {
+    try {
+      const cRec = await pdfDbGet(PDF_STORE_CROPS, q.id);
+      if (cRec) {
+        cRec.solution = solution;
+        if (summary) cRec.summary = summary;
+        if (ans) cRec.correctAnswer = ans;
+        await pdfDbPut(PDF_STORE_CROPS, cRec);
+      }
+    } catch (e) {}
+  }
+
+  return { solution, summary, correctAnswer: ans, modelUsed: aiRes.modelUsed };
+}
+
+// =========================================================
+// SÜPER ASİSTAN SİSTEM PROMPTU & CANLI SOHBET AKIŞI
+// =========================================================
 function buildSystemPrompt(hasImage = false) {
   const name = state.companion.name || 'Hana';
   const personaMap = {
@@ -279,15 +449,14 @@ function buildSystemPrompt(hasImage = false) {
 
   const todayIdx = getTodayIndex();
   const todayStr = toLocalDateStr(new Date());
-
   const todayStudy = state.logs
     .filter(l => l.dateStr === todayStr)
     .reduce((sum, l) => sum + (Number(l.minutes) || 0), 0);
 
   const weakInfo = typeof getWeakTopicsPromptSummary === 'function' ? getWeakTopicsPromptSummary() : '';
   const currInfo = typeof getCurriculumPromptSummary === 'function' ? getCurriculumPromptSummary() : '';
-
-
+  const pdfInfo  = typeof getPdfBooksPromptSummary === 'function' ? getPdfBooksPromptSummary() : '';
+  const actionsSpec = typeof getAssistantActionsPromptSpec === 'function' ? getAssistantActionsPromptSpec() : '';
 
   const imageExtra = hasImage
     ? `\nFOTOĞRAF ANALİZİ:
@@ -295,47 +464,29 @@ function buildSystemPrompt(hasImage = false) {
   1) Eğer bu bir YKS/ders sorusu, test veya çözüm gerektiren bir ders görseliyse: soruyu dikkatle oku, adım adım ve sade Türkçe ile çöz; sondaki [[CMD:...]] içine "question_meta" ekle:
      "question_meta":{"exam":"TYT|AYT","subject":"Matematik|Geometri|Fizik|Kimya|Biyoloji|Türkçe|Diğer","topic":"Kısa Konu Adı","difficulty":"Kolay|Orta|Zor","correct_answer":"A|B|C|D|E|","summary":"1 cümlelik kritik çözüm püf noktası"}
      Kullanıcı "hata defterine kaydet / ekle" dediyse actions içine {"type":"save_mistake"} ekle.
-  2) Eğer bu bir ders sorusu DEĞİLSE (kendi karakter resmin, çalışma masası, sohbet görseli, ekran görüntüsü, gündelik bir fotoğraf vb.): görsel hakkında tamamen doğal, samimi sohbet et ve "question_meta" EKLEME.`
+  2) Eğer bu bir ders sorusu DEĞİLSE (kendi karakter resmin, çalışma masası, gündelik fotoğraf vb.): görsel hakkında doğal sohbet et ve "question_meta" EKLEME.`
     : '';
 
-
-  return `Sen YKS öğrencisinin uygulamasındaki "${name}" adlı anime asistanısın.
+  return `Sen YKS öğrencisinin kişisel çalışma uygulamasındaki "${name}" adlı süper yetkili anime asistanısın.
 Ton: ${personaDesc}
-Kurallar:
+
+TEMEL KURALLAR:
 - Doğal Türkçe yaz. YKS sorularını/konularını net, sade ve doğrudan anlat; retorik soru sorma.
 - Cevabını normal metin olarak yaz (JSON içine sarma).
 - Yalnızca cevabın EN SONUNA tek satır olarak gizli durum/komut etiketi ekle:
   [[CMD:{"mood":"happy","actions":[]}]]
 - Geçerli mood: "normal","happy","excited","focus","shy","sleepy".
-- Kullanıcı program/sayaç/tema değişikliği istemediyse actions boş [] kalsın.${imageExtra}
+- Kullanıcı bir değişiklik veya işlem istediğinde bunu HEMEN "actions" dizisine yaz ve yaptığını söyle.${imageExtra}
 
-Güncel Bağlam:
-Bugün: ${DAYS[todayIdx]} (day=${todayIdx}), Bugünkü çalışma: ${todayStudy} dk
+GÜNCEL UYGULAMA BAĞLAMI:
+Bugün: ${DAYS[todayIdx]} (day=${todayIdx}), Bugünkü çalışma: ${todayStudy} dk, Hedef YKS Tarihi: ${state.targetDate}
 Program:
 ${scheduleSummary}
 ${weakInfo ? '\nDeneme & Konu Eksik Analizi:\n' + weakInfo : ''}
 ${currInfo ? '\nMüfredat & Kaynak Durumu:\n' + currInfo : ''}
+${pdfInfo ? '\nYüklü PDF Soru Bankaları:\n' + pdfInfo : ''}
 
-
-
-Kullanabileceğin action türleri (day: 0=Pzt..6=Paz; category: Rutin|Matematik|Fen|Deneme|Diğer):
-- {"type":"add_task","day":0,"title":"Fizik","duration":45,"category":"Fen","note":""}
-- {"type":"delete_task","day":0,"title":"Fizik"}
-- {"type":"move_task","from_day":0,"to_day":2,"title":"Fizik"}
-- {"type":"complete_task","day":0,"title":"Paragraf"}
-- {"type":"start_timer","minutes":40,"title":"Paragraf","category":"Rutin"}
-- {"type":"start_stopwatch","title":"Çalışma"}
-- {"type":"stop_timer"}
-- {"type":"set_theme","theme":"sakura|kyoto|matcha|lavanta|okyanus|lofi|siber|minimal"}
-- {"type":"save_mistake"}`;
-  - { "type": "curr_add_resource", "subject": "TYT Matematik", "resource": "345 TYT Mat", "topic": "" }
-    - { "type": "curr_remove_resource", "subject": "TYT Matematik", "resource": "1. Kaynak", "topic": "" }
-    - { "type": "curr_toggle_resource", "subject": "TYT Matematik", "topic": "Üslü Sayılar", "resource": "345 TYT Mat", "done": true }
-    - { "type": "curr_set_importance", "subject": "TYT Matematik", "topic": "Problemler", "importance": "critical", "osymFreq": "Yılda 10-12 soru" }
-    - { "type": "curr_log_stats", "subject": "TYT Matematik", "topic": "Köklü Sayılar", "correct": 18, "wrong": 2, "mode": "add" }
-    - { "type": "curr_add_topic", "subject": "TYT Matematik", "topic": "Yeni Konu", "importance": "high", "osymFreq": "" }
-    - { "type": "curr_delete_topic", "subject": "TYT Matematik", "topic": "Konu Adı" }
-
+${actionsSpec}`;
 }
 
 function buildGeminiContents(currentUserText, imagePayload = null) {
@@ -411,7 +562,7 @@ function splitVisibleAndCmd(fullText) {
       const fb = cmdRaw.indexOf('{');
       const lb = cmdRaw.lastIndexOf('}');
       if (fb !== -1 && lb > fb) {
-        try { cmd = JSON.parse(cmdRaw.slice(fb, lb + 1)); } catch (e2) { }
+        try { cmd = JSON.parse(cmdRaw.slice(fb, lb + 1)); } catch (e2) {}
       }
     }
     return { visible, cmd };
@@ -421,103 +572,10 @@ function splitVisibleAndCmd(fullText) {
 }
 
 async function executeGeminiActions(actions, context = {}) {
-  if (!Array.isArray(actions) || actions.length === 0) return { autoSaved: false };
-  let scheduleChanged = false;
-  let autoSaved = false;
-
-  for (const act of actions) {
-    if (!act || !act.type) continue;
-    if (act.type.startsWith('curr_') && typeof executeCurriculumAction === 'function') {
-      executeCurriculumAction(act);
-      continue;
-    }
-
-
-    if (act.type === 'add_task') {
-      const dayIdx = Number.isInteger(act.day) && act.day >= 0 && act.day <= 6 ? act.day : selectedDayIndex;
-      const title = String(act.title || '').trim();
-      if (!title) continue;
-      const duration = Math.max(5, Math.min(360, Number(act.duration) || 45));
-      const cat = CAT_COLORS[act.category] ? act.category : detectCategory(trNorm(title));
-      const note = String(act.note || 'Asistan ile eklendi').trim();
-      state.schedule[dayIdx].push({ id: uid(), title, duration, category: cat, note, done: false });
-      selectedDayIndex = dayIdx;
-      scheduleChanged = true;
-    } else if (act.type === 'delete_task') {
-      const dayIdx = Number.isInteger(act.day) && act.day >= 0 && act.day <= 6 ? act.day : selectedDayIndex;
-      const q = trNorm(act.title || '');
-      const list = state.schedule[dayIdx];
-      const idx = list.findIndex(t => matchTaskFuzzy(t.title, q));
-      if (idx !== -1) {
-        list.splice(idx, 1);
-        selectedDayIndex = dayIdx;
-        scheduleChanged = true;
-      }
-    } else if (act.type === 'move_task') {
-      const fromIdx = Number.isInteger(act.from_day) && act.from_day >= 0 && act.from_day <= 6 ? act.from_day : selectedDayIndex;
-      const toIdx = Number.isInteger(act.to_day) && act.to_day >= 0 && act.to_day <= 6 ? act.to_day : selectedDayIndex;
-      const q = trNorm(act.title || '');
-      const fromList = state.schedule[fromIdx];
-      const idx = fromList.findIndex(t => matchTaskFuzzy(t.title, q));
-      if (idx !== -1 && fromIdx !== toIdx) {
-        const [moved] = fromList.splice(idx, 1);
-        state.schedule[toIdx].push(moved);
-        selectedDayIndex = toIdx;
-        scheduleChanged = true;
-      }
-    } else if (act.type === 'complete_task') {
-      const dayIdx = Number.isInteger(act.day) && act.day >= 0 && act.day <= 6 ? act.day : getTodayIndex();
-      const q = trNorm(act.title || '');
-      const list = state.schedule[dayIdx];
-      const t = q ? list.find(x => matchTaskFuzzy(x.title, q)) : list.find(x => !x.done);
-      if (t) {
-        t.done = true;
-        selectedDayIndex = dayIdx;
-        scheduleChanged = true;
-      }
-    } else if (act.type === 'start_timer') {
-      const mins = Math.max(1, Math.min(360, Number(act.minutes) || 40));
-      stopClockInternal();
-      setClockMode('countdown');
-      setCountdownPreset(mins);
-      if (act.title) document.getElementById('sessionTitleInput').value = String(act.title);
-      if (act.category && CAT_COLORS[act.category]) document.getElementById('sessionCatInput').value = act.category;
-      switchTab('focus');
-      toggleClockRun();
-    } else if (act.type === 'start_stopwatch') {
-      stopClockInternal();
-      setClockMode('stopwatch');
-      if (act.title) document.getElementById('sessionTitleInput').value = String(act.title);
-      switchTab('focus');
-      toggleClockRun();
-    } else if (act.type === 'stop_timer') {
-      if (clock.running) toggleClockRun();
-    } else if (act.type === 'set_theme') {
-      const th = THEMES.find(t => t.id === act.theme);
-      if (th) applyTheme(th.id);
-    } else if (act.type === 'save_mistake') {
-      if (typeof saveMistakeEntry === 'function') {
-        const qm = context.questionMeta || act;
-        const ok = await saveMistakeEntry({
-          exam: qm.exam || 'TYT',
-          subject: qm.subject || 'Matematik',
-          topic: qm.topic || 'Genel',
-          difficulty: qm.difficulty || 'Orta',
-          summary: qm.summary || '',
-          solution: context.replyText || '',
-          correctAnswer: qm.correct_answer || qm.correctAnswer || '',
-          imageDataUrl: context.imageDataUrl || ''
-        });
-        if (ok) autoSaved = true;
-      }
-    }
+  if (typeof executeAssistantActionsBatch === 'function') {
+    return executeAssistantActionsBatch(actions, context);
   }
-
-  if (scheduleChanged) {
-    saveState();
-    renderProgram();
-  }
-  return { autoSaved };
+  return { autoSaved: false, logs: [] };
 }
 
 function setChatLoadingUI(loading) {
@@ -565,7 +623,7 @@ async function openGeminiStream(apiKey, modelId, userText, thinkingLevel, useThi
   const cleanModel = String(modelId || '').replace(/^models\//, '').trim();
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cleanModel)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
 
-  const generationConfig = { temperature: imagePayload ? 0.4 : 0.7 };
+  const generationConfig = { temperature: imagePayload ? 0.35 : 0.65 };
   if (useThinking) {
     const tc = buildThinkingConfig(cleanModel, thinkingLevel);
     if (tc) generationConfig.thinkingConfig = tc;
@@ -610,7 +668,7 @@ async function readGeminiSSE(res) {
             updateLiveStreamBubble(visible);
           }
         }
-      } catch (e) { }
+      } catch (e) {}
     }
   }
   return fullText;
@@ -678,8 +736,7 @@ async function askGeminiAssistant(userText, imagePayload = null) {
 
     if (!res.ok) {
       let errMsg = '';
-      try { errMsg = (await res.json())?.error?.message || ''; } catch (e) { }
-
+      try { errMsg = (await res.json())?.error?.message || ''; } catch (e) {}
       if (res.status === 400 || res.status === 403) {
         return `⚠️ İstek veya API anahtarı hatası (${res.status}).${errMsg ? '\nDetay: ' + errMsg : ''}`;
       }
@@ -699,21 +756,24 @@ async function askGeminiAssistant(userText, imagePayload = null) {
     const questionMeta = (cmd && cmd.question_meta && typeof cmd.question_meta === 'object' && cmd.question_meta.subject)
       ? cmd.question_meta
       : null;
+
     let autoSaved = false;
-    if (cmd && Array.isArray(cmd.actions)) {
+    let actionLogs = [];
+    if (cmd && Array.isArray(cmd.actions) && cmd.actions.length > 0) {
       const actRes = await executeGeminiActions(cmd.actions, {
         questionMeta,
         replyText,
         imageDataUrl: imagePayload ? imagePayload.fullDataUrl : ''
       });
       autoSaved = !!actRes.autoSaved;
+      actionLogs = Array.isArray(actRes.logs) ? actRes.logs : [];
     }
 
     const validMoods = ['normal', 'happy', 'excited', 'focus', 'shy', 'sleepy'];
     const nextMood = cmd && validMoods.includes(cmd.mood) ? cmd.mood : 'happy';
     setCompanionMood(nextMood, 4500);
 
-    return { text: replyText, questionMeta, autoSaved };
+    return { text: replyText, questionMeta, autoSaved, actionLogs };
   } catch (err) {
     showToast('Bağlantı kurulamadı — çevrimdışı komut modu devrede.');
     setCompanionMood('normal', 2000);
@@ -760,7 +820,7 @@ async function testGeminiConnection() {
       writeGeminiConfig({ ...prev, apiKey, model: chosenModel, enabled: true, cachedModels: listRes.models });
       updateGeminiStatusUI();
       showToast(`Bağlandı! En iyi ${listRes.models.length} model sohbete eklendi (${chosenModel}) 🎉`);
-      reactCompanion('excited', 'Bağlandım! Artık sohbetin altından model ve düşünme hızını değiştirebilir, soru fotoğrafı atabilirsin ✨');
+      reactCompanion('excited', 'Bağlandım! Artık programdan müfredata, denemeden temaya kadar her şeyi tek mesajla yaptırabilirsin ✨');
     } else {
       const err = await res.json().catch(() => ({}));
       writeGeminiConfig({ ...prev, apiKey, model: chosenModel, enabled: false, cachedModels: listRes.models });
@@ -771,177 +831,6 @@ async function testGeminiConnection() {
     showToast('Ağ hatası: İnternet bağlantını kontrol et.');
   }
 }
-// === [BASLA: GEMINI_AUTO_FALLBACK] ===
-async function getGeminiFallbackCandidates(preferredModel = '') {
-  const cfg = loadGeminiConfig();
-  const clean = s => String(s || '').replace(/^models\//, '').trim();
-  const list = [];
-  const pushUnique = id => {
-    const c = clean(id);
-    if (c && !list.includes(c)) list.push(c);
-  };
-
-  if (preferredModel && preferredModel !== 'AUTO') pushUnique(preferredModel);
-  pushUnique(cfg.model);
-
-  let cached = Array.isArray(cfg.cachedModels) ? cfg.cachedModels : [];
-  if (cached.length === 0 && cfg.apiKey && typeof fetchAvailableGeminiModels === 'function') {
-    try {
-      const lr = await fetchAvailableGeminiModels(cfg.apiKey);
-      if (lr.ok && lr.models.length > 0) {
-        cached = lr.models;
-        writeGeminiConfig({ ...cfg, cachedModels: cached, model: cfg.model || cached[0].id });
-      }
-    } catch (e) { }
-  }
-  for (const m of cached) pushUnique(m.id);
-  return list.slice(0, 5);
-}
-
-function isRetryableGeminiError(status, errMsg = '') {
-  if (status === 503 || status === 429 || status === 404 || status === 500) return true;
-  return /high demand|overloaded|unavailable|rate limit|quota|resource exhausted|try again/i.test(String(errMsg || ''));
-}
-
-async function geminiGenerateJsonWithFallback(parts, opts = {}) {
-  const cfg = loadGeminiConfig();
-  if (!cfg || !cfg.apiKey) {
-    throw new Error('Temalar & Ayarlar sekmesinden Gemini API anahtarını aktif etmelisin.');
-  }
-  const candidates = await getGeminiFallbackCandidates(opts.preferredModel || '');
-  if (candidates.length === 0) {
-    throw new Error('Aktif Gemini modeli bulunamadı. Ayarlardan bağlantıyı test et.');
-  }
-
-  let lastError = 'Gemini yanıt veremedi.';
-  for (let i = 0; i < candidates.length; i++) {
-    const modelId = candidates[i];
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts }],
-        generationConfig: {
-          temperature: opts.temperature ?? 0.1,
-          responseMimeType: 'application/json'
-        }
-      })
-    });
-
-    if (res.ok) {
-      const data = await res.json();
-      const outParts = data?.candidates?.[0]?.content?.parts || [];
-      const txtPart = outParts.find(p => !p.thought && typeof p.text === 'string') || outParts.find(p => typeof p.text === 'string');
-      if (txtPart && txtPart.text) {
-        return { text: txtPart.text, modelUsed: modelId, switched: i > 0 };
-      }
-      lastError = 'Boş yanıt döndü.';
-      continue;
-    }
-
-    const errJson = await res.json().catch(() => ({}));
-    const errMsg = errJson?.error?.message || `HTTP ${res.status}`;
-    lastError = `${modelId}: ${errMsg}`;
-
-    if (isRetryableGeminiError(res.status, errMsg) && i < candidates.length - 1) {
-      const nextModel = candidates[i + 1];
-      if (typeof opts.onFallback === 'function') opts.onFallback(modelId, nextModel, res.status);
-      continue;
-    }
-    throw new Error(errMsg);
-  }
-  throw new Error(lastError);
-}
-// === [BITIS: GEMINI_AUTO_FALLBACK] ===
-
-// === [BASLA: AI_SORU_COZUCU] ===
-async function solveQuestionWithGemini(q, onStatus = null) {
-  if (!q) throw new Error('Soru bulunamadı.');
-  const parts = [];
-  if (q.imageDataUrl && String(q.imageDataUrl).includes(',')) {
-    const b64 = String(q.imageDataUrl).split(',')[1];
-    if (b64) {
-      parts.push({ inline_data: { mime_type: 'image/jpeg', data: b64 } });
-    }
-  }
-
-  const contextInfo = `${q.exam || 'TYT'} ${q.subject || 'Genel'} — ${q.topic || 'Konu'}`;
-  const fallbackText = !parts.length ? `\nSoru metni/notu: ${q.summary || q.note || ''}` : '';
-
-  parts.push({
-    text: `Sen deneyimli bir YKS (${contextInfo}) öğretmenisin.
-Bu soruyu dikkatle incele ve öğrencinin tek okuyuşta anlayacağı şekilde adım adım, net ve doğru Türkçe ile çöz.${fallbackText}
-
-Kurallar:
-- Çözümü kısa, anlaşılır adımlarla yaz (gereksiz uzatma yapma, retorik soru sorma).
-- "summary" alanına öğrencinin bu soruda aklında tutması gereken 1 cümlelik gerçek püf noktasını yaz (kitap adı veya sayfa numarası yazma).
-- "correctAnswer" alanına sorunun doğru şıkkını sadece tek harf olarak ("A", "B", "C", "D" veya "E") yaz; şık yoksa "" bırak.
-
-SADECE geçerli JSON döndür:
-{"solution":"1) ...\\n2) ...\\nDoğru cevap: C","summary":"Tek cümlelik çözüm püf noktası","correctAnswer":"C"}`
-  });
-
-  if (typeof onStatus === 'function') onStatus('🤖 AI soruyu inceliyor ve çözüyor...');
-
-  const aiRes = await geminiGenerateJsonWithFallback(parts, {
-    temperature: 0.2,
-    onFallback: (fromM, toM) => {
-      if (typeof onStatus === 'function') onStatus(`⚡ ${fromM} yoğun — ${toM} ile çözülüyor...`);
-    }
-  });
-
-  let cleaned = String(aiRes.text || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
-  const fb = cleaned.indexOf('{');
-  const lb = cleaned.lastIndexOf('}');
-  if (fb !== -1 && lb > fb) cleaned = cleaned.slice(fb, lb + 1);
-
-  let parsed;
-  try {
-    parsed = JSON.parse(cleaned);
-  } catch (e) {
-    parsed = { solution: aiRes.text.trim(), summary: '', correctAnswer: '' };
-  }
-
-  const solution = String(parsed.solution || aiRes.text || '').trim();
-  const summary = String(parsed.summary || '').trim();
-  let ans = String(parsed.correctAnswer || '').toUpperCase().trim();
-  if (!/^[A-E]$/.test(ans) && typeof extractAnswerKeyFromText === 'function') {
-    ans = extractAnswerKeyFromText(solution);
-  }
-  if (!/^[A-E]$/.test(ans)) ans = '';
-
-  q.solution = solution;
-  if (summary) q.summary = summary;
-  if (ans) q.correctAnswer = ans;
-
-  if (typeof ensureMistakesLoaded === 'function' && typeof dbPutMistake === 'function') {
-    await ensureMistakesLoaded();
-    const mRec = mistakesCache.find(x => x.id === q.id);
-    if (mRec) {
-      mRec.solution = solution;
-      if (summary) mRec.summary = summary;
-      if (ans) mRec.correctAnswer = ans;
-      await dbPutMistake(mRec);
-    }
-  }
-
-  if (q.source === 'pdf' && typeof pdfDbGet === 'function' && typeof pdfDbPut === 'function') {
-    try {
-      const cRec = await pdfDbGet(PDF_STORE_CROPS, q.id);
-      if (cRec) {
-        cRec.solution = solution;
-        if (summary) cRec.summary = summary;
-        if (ans) cRec.correctAnswer = ans;
-        await pdfDbPut(PDF_STORE_CROPS, cRec);
-      }
-    } catch (e) { }
-  }
-
-  return { solution, summary, correctAnswer: ans, modelUsed: aiRes.modelUsed };
-}
-// === [BITIS: AI_SORU_COZUCU] ===
-
 
 initGeminiUI();
 // === [BITIS: GEMINI_MODULU] ===

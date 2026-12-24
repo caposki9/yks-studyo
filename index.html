@@ -647,6 +647,8 @@
 
     <!-- CHAT & BOT DRAWER -->
     <div class="chat-drawer" id="chatDrawer">
+        <div class="chat-resize-handle" id="chatResizeHandle" title="Boyutlandırmak için sol üst köşeden sürükle"></div>
+
         <div class="chat-header">
             <div class="chat-head-left">
                 <div class="chat-avatar-sm" id="chatHeaderAvatar"></div>
@@ -658,6 +660,9 @@
             </div>
             <div style="display:flex; gap:6px;">
                 <button class="btn btn-icon btn-soft" onclick="openStudio()" title="Görünüşü Özelleştir">✨</button>
+                <button type="button" class="btn btn-icon" id="chatSizeBtn" onclick="cycleChatSize()"
+                    title="Sohbet boyutunu değiştir">⤢</button>
+
                 <button class="btn btn-icon" onclick="toggleChat(false)" title="Kapat">✕</button>
             </div>
         </div>
@@ -683,6 +688,20 @@
                 <option value="high">🔬 Derin</option>
             </select>
         </div>
+
+        <div class="chat-img-preview" id="chatImgPreview">
+            <img id="chatImgPreviewThumb" alt="Seçilen fotoğraf" onclick="previewPendingChatImage()"
+                title="Büyütmek için tıkla">
+            <div class="chat-img-preview-info">
+                <strong style="color:var(--text-main); display:block;">📷 Fotoğraf hazır</strong>
+                <span>Büyütmek için görsele tıkla veya mesaj yazıp gönder</span>
+            </div>
+            <button type="button" class="btn btn-icon btn-soft" onclick="previewPendingChatImage()"
+                title="Fotoğrafı büyük gör">🔍</button>
+            <button type="button" class="btn btn-icon btn-danger" onclick="clearPendingChatImage()"
+                title="Fotoğrafı kaldır">✕</button>
+        </div>
+
 
         <form class="chat-input-bar" onsubmit="handleChatSubmit(event)">
             <input type="text" id="chatInput" class="input" placeholder="Mesaj yaz veya 'pazartesiye X ekle' de..."
@@ -1844,119 +1863,126 @@
     </div>
 
     <!-- MODAL: MUFREDAT KAYNAK EKLEME -->
-<div class="modal-backdrop" id="currResourceModal">
-  <div class="modal-box" style="max-width:420px;">
-    <div class="modal-head">
-      <h3 class="modal-title" id="currResModalTitle">📘 Derse Kaynak Ekle</h3>
-      <button type="button" class="btn btn-icon" onclick="closeModal('currResourceModal')">✕</button>
+    <div class="modal-backdrop" id="currResourceModal">
+        <div class="modal-box" style="max-width:420px;">
+            <div class="modal-head">
+                <h3 class="modal-title" id="currResModalTitle">📘 Derse Kaynak Ekle</h3>
+                <button type="button" class="btn btn-icon" onclick="closeModal('currResourceModal')">✕</button>
+            </div>
+            <form onsubmit="saveCurrResourceForm(event)">
+                <input type="hidden" id="currResSubjId">
+                <div class="field-group">
+                    <label class="field-label">Kaynak / Kitap Adı</label>
+                    <input type="text" id="currResNameInput" class="input"
+                        placeholder="Örn: 345 TYT Mat, Bilgi Sarmal, Orijinal" required>
+                </div>
+                <div style="font-size:12px; color:var(--text-muted); margin-bottom:14px;">
+                    Bu kaynak seçili dersteki tüm konulara tiklenebilir kutu olarak eklenir.
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:8px;">
+                    <button type="button" class="btn" onclick="closeModal('currResourceModal')">İptal</button>
+                    <button type="submit" class="btn btn-primary">Ekle</button>
+                </div>
+            </form>
+        </div>
     </div>
-    <form onsubmit="saveCurrResourceForm(event)">
-      <input type="hidden" id="currResSubjId">
-      <div class="field-group">
-        <label class="field-label">Kaynak / Kitap Adı</label>
-        <input type="text" id="currResNameInput" class="input" placeholder="Örn: 345 TYT Mat, Bilgi Sarmal, Orijinal" required>
-      </div>
-      <div style="font-size:12px; color:var(--text-muted); margin-bottom:14px;">
-        Bu kaynak seçili dersteki tüm konulara tiklenebilir kutu olarak eklenir.
-      </div>
-      <div style="display:flex; justify-content:flex-end; gap:8px;">
-        <button type="button" class="btn" onclick="closeModal('currResourceModal')">İptal</button>
-        <button type="submit" class="btn btn-primary">Ekle</button>
-      </div>
-    </form>
-  </div>
-</div>
 
-<!-- MODAL: MUFREDAT HIZLI D/Y GIRISI -->
-<div class="modal-backdrop" id="currDYModal">
-  <div class="modal-box" style="max-width:440px;">
-    <div class="modal-head">
-      <div>
-        <h3 class="modal-title" id="currDYTitle">Doğru / Yanlış Ekle</h3>
-        <div id="currDYCurrent" style="font-size:12px; color:var(--text-muted); margin-top:3px;"></div>
-      </div>
-      <button type="button" class="btn btn-icon" onclick="closeModal('currDYModal')">✕</button>
+    <!-- MODAL: MUFREDAT HIZLI D/Y GIRISI -->
+    <div class="modal-backdrop" id="currDYModal">
+        <div class="modal-box" style="max-width:440px;">
+            <div class="modal-head">
+                <div>
+                    <h3 class="modal-title" id="currDYTitle">Doğru / Yanlış Ekle</h3>
+                    <div id="currDYCurrent" style="font-size:12px; color:var(--text-muted); margin-top:3px;"></div>
+                </div>
+                <button type="button" class="btn btn-icon" onclick="closeModal('currDYModal')">✕</button>
+            </div>
+            <form onsubmit="saveCurrDYForm(event)">
+                <input type="hidden" id="currDYSubjId">
+                <input type="hidden" id="currDYTopicId">
+
+                <div class="exam-mode-tabs" style="margin-bottom:12px;">
+                    <button type="button" id="currDYModeAddBtn" class="active" onclick="setCurrDYMode('add')">➕ Üstüne
+                        Ekle (Yeni Test)</button>
+                    <button type="button" id="currDYModeSetBtn" onclick="setCurrDYMode('set')">✎ Toplamı
+                        Düzenle</button>
+                </div>
+
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;">
+                    <div class="field-group" style="margin-bottom:0;">
+                        <label class="field-label" style="color:var(--success)">✅ Doğru</label>
+                        <input type="number" id="currDYCorrectInput" class="input" min="0" max="9999" value="0"
+                            required>
+                    </div>
+                    <div class="field-group" style="margin-bottom:0;">
+                        <label class="field-label" style="color:var(--danger)">❌ Yanlış</label>
+                        <input type="number" id="currDYWrongInput" class="input" min="0" max="9999" value="0" required>
+                    </div>
+                </div>
+
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                    <button type="button" class="btn btn-danger btn-sm" onclick="resetCurrTopicDY()">Sıfırla</button>
+                    <div style="display:flex; gap:8px;">
+                        <button type="button" class="btn" onclick="closeModal('currDYModal')">İptal</button>
+                        <button type="submit" class="btn btn-primary">Kaydet</button>
+                    </div>
+                </div>
+            </form>
+        </div>
     </div>
-    <form onsubmit="saveCurrDYForm(event)">
-      <input type="hidden" id="currDYSubjId">
-      <input type="hidden" id="currDYTopicId">
 
-      <div class="exam-mode-tabs" style="margin-bottom:12px;">
-        <button type="button" id="currDYModeAddBtn" class="active" onclick="setCurrDYMode('add')">➕ Üstüne Ekle (Yeni Test)</button>
-        <button type="button" id="currDYModeSetBtn" onclick="setCurrDYMode('set')">✎ Toplamı Düzenle</button>
-      </div>
+    <!-- MODAL: MUFREDAT KONU EKLE / DUZENLE -->
+    <div class="modal-backdrop" id="currTopicModal">
+        <div class="modal-box">
+            <div class="modal-head">
+                <h3 class="modal-title" id="currTopicModalTitle">Konuyu Düzenle</h3>
+                <button type="button" class="btn btn-icon" onclick="closeModal('currTopicModal')">✕</button>
+            </div>
+            <form onsubmit="saveCurrTopicForm(event)">
+                <input type="hidden" id="currTopicSubjId">
+                <input type="hidden" id="currTopicId">
 
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;">
-        <div class="field-group" style="margin-bottom:0;">
-          <label class="field-label" style="color:var(--success)">✅ Doğru</label>
-          <input type="number" id="currDYCorrectInput" class="input" min="0" max="9999" value="0" required>
+                <div class="field-group">
+                    <label class="field-label">Konu Adı</label>
+                    <input type="text" id="currTopicNameInput" class="input" placeholder="Örn: Köklü Sayılar" required>
+                </div>
+
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                    <div class="field-group">
+                        <label class="field-label">Önem Derecesi</label>
+                        <select id="currTopicImpInput" class="select">
+                            <option value="critical">🔥 Kritik (Çok Önemli)</option>
+                            <option value="high">⭐ Yüksek Önem</option>
+                            <option value="medium">📌 Orta Önem</option>
+                            <option value="low">⚪ Düşük Önem</option>
+                        </select>
+                    </div>
+                    <div class="field-group">
+                        <label class="field-label">ÖSYM Sıklığı / Notu</label>
+                        <input type="text" id="currTopicFreqInput" class="input" placeholder="Örn: Yılda 3-4 soru">
+                    </div>
+                </div>
+
+                <div class="field-group">
+                    <label class="field-label">Sadece Bu Konuya Özel Ekstra Kaynaklar (Virgülle ayır — İsteğe
+                        bağlı)</label>
+                    <input type="text" id="currTopicExtraResInput" class="input"
+                        placeholder="Örn: 345 Sıfır Risk Problemler, Fasikül">
+                </div>
+
+                <div class="field-group">
+                    <label class="field-label">Konu Notu</label>
+                    <input type="text" id="currTopicNoteInput" class="input"
+                        placeholder="Örn: 1. kaynaktan bitti, 2. kaynak sarmal tekrarda">
+                </div>
+
+                <div style="display:flex; justify-content:flex-end; gap:8px;">
+                    <button type="button" class="btn" onclick="closeModal('currTopicModal')">İptal</button>
+                    <button type="submit" class="btn btn-primary">Kaydet</button>
+                </div>
+            </form>
         </div>
-        <div class="field-group" style="margin-bottom:0;">
-          <label class="field-label" style="color:var(--danger)">❌ Yanlış</label>
-          <input type="number" id="currDYWrongInput" class="input" min="0" max="9999" value="0" required>
-        </div>
-      </div>
-
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-        <button type="button" class="btn btn-danger btn-sm" onclick="resetCurrTopicDY()">Sıfırla</button>
-        <div style="display:flex; gap:8px;">
-          <button type="button" class="btn" onclick="closeModal('currDYModal')">İptal</button>
-          <button type="submit" class="btn btn-primary">Kaydet</button>
-        </div>
-      </div>
-    </form>
-  </div>
-</div>
-
-<!-- MODAL: MUFREDAT KONU EKLE / DUZENLE -->
-<div class="modal-backdrop" id="currTopicModal">
-  <div class="modal-box">
-    <div class="modal-head">
-      <h3 class="modal-title" id="currTopicModalTitle">Konuyu Düzenle</h3>
-      <button type="button" class="btn btn-icon" onclick="closeModal('currTopicModal')">✕</button>
     </div>
-    <form onsubmit="saveCurrTopicForm(event)">
-      <input type="hidden" id="currTopicSubjId">
-      <input type="hidden" id="currTopicId">
-
-      <div class="field-group">
-        <label class="field-label">Konu Adı</label>
-        <input type="text" id="currTopicNameInput" class="input" placeholder="Örn: Köklü Sayılar" required>
-      </div>
-
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-        <div class="field-group">
-          <label class="field-label">Önem Derecesi</label>
-          <select id="currTopicImpInput" class="select">
-            <option value="critical">🔥 Kritik (Çok Önemli)</option>
-            <option value="high">⭐ Yüksek Önem</option>
-            <option value="medium">📌 Orta Önem</option>
-            <option value="low">⚪ Düşük Önem</option>
-          </select>
-        </div>
-        <div class="field-group">
-          <label class="field-label">ÖSYM Sıklığı / Notu</label>
-          <input type="text" id="currTopicFreqInput" class="input" placeholder="Örn: Yılda 3-4 soru">
-        </div>
-      </div>
-
-      <div class="field-group">
-        <label class="field-label">Sadece Bu Konuya Özel Ekstra Kaynaklar (Virgülle ayır — İsteğe bağlı)</label>
-        <input type="text" id="currTopicExtraResInput" class="input" placeholder="Örn: 345 Sıfır Risk Problemler, Fasikül">
-      </div>
-
-      <div class="field-group">
-        <label class="field-label">Konu Notu</label>
-        <input type="text" id="currTopicNoteInput" class="input" placeholder="Örn: 1. kaynaktan bitti, 2. kaynak sarmal tekrarda">
-      </div>
-
-      <div style="display:flex; justify-content:flex-end; gap:8px;">
-        <button type="button" class="btn" onclick="closeModal('currTopicModal')">İptal</button>
-        <button type="submit" class="btn btn-primary">Kaydet</button>
-      </div>
-    </form>
-  </div>
-</div>
 
 
     <!-- TOAST -->
@@ -1979,6 +2005,7 @@
     <script src="js/optic.js"></script>
     <script src="js/mixexam.js"></script>
     <script src="js/curriculum.js"></script>
+    <script src="js/assistant_actions.js"></script>
 
     <script src="js/main.js"></script>
 </body>

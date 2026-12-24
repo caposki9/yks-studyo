@@ -1,0 +1,559 @@
+// =========================================================
+// MODUL: assistant_actions.js — Süper Asistan Tam Yetki Motoru
+// Program, Sayaç, Geçmiş, Müfredat, Hata Defteri, Deneme, PDF, Optik, Tema & Karakter
+// Unity karşılığı: AssistantCommandRouter
+// =========================================================
+
+// === [BASLA: SUPER_ASISTAN_AKSIYONLARI] ===
+function getPdfBooksPromptSummary() {
+  if (typeof pdfBooksCache === 'undefined' || !Array.isArray(pdfBooksCache) || pdfBooksCache.length === 0) return '';
+  return pdfBooksCache.map(b => {
+    const topics = Array.isArray(b.toc) && b.toc.length > 0
+      ? b.toc.map(t => t.topic).slice(0, 14).join(', ')
+      : 'Konu haritası yok';
+    return `- "${b.title}" (${b.exam} ${b.subject}): [${topics}]`;
+  }).join('\n');
+}
+
+function getAssistantActionsPromptSpec() {
+  return `UYGULAMA ÜZERİNDE TAM YETKİN VAR!
+ÖNEMLİ KURAL: Asla "yetkim yok", "sistemden değiştiremiyorum" veya "bunu elle yapmalısın" DEME! Aşağıdaki aksiyonları [[CMD:{"mood":"...","actions":[...]}]] içine koyarak doğrudan uygula. Kullanıcı birden fazla işlem istediyse (örn. 6 farklı derse kaynak eklemek) "actions" dizisine HEPSİNİ tek seferde ekle!
+
+KULLANABİLECEĞİN TÜM AKSİYONLAR:
+1) PROGRAM (day: 0=Pzt, 1=Sal, 2=Çar, 3=Per, 4=Cum, 5=Cmt, 6=Paz; category: Rutin|Matematik|Fen|Deneme|Diğer):
+- {"type":"add_task","day":0,"title":"TYT Fizik","duration":45,"category":"Fen","note":""}
+- {"type":"edit_task","day":0,"title":"eski ad","newTitle":"yeni ad","duration":60,"category":"Fen","note":""}
+- {"type":"delete_task","day":0,"title":"Fizik"}
+- {"type":"move_task","from_day":0,"to_day":2,"title":"Fizik"}
+- {"type":"complete_task","day":0,"title":"Paragraf","done":true}
+- {"type":"reset_week_checks"}
+- {"type":"set_target_date","date":"2027-06-19"}
+
+2) ODAK SAYACI, SES & ÇALIŞMA KAYDI:
+- {"type":"start_timer","minutes":40,"title":"Paragraf","category":"Rutin"}
+- {"type":"start_stopwatch","title":"Genel Çalışma"}
+- {"type":"stop_timer"}
+- {"type":"set_ambient","sound":"rain|brown|wind|off"}
+- {"type":"add_study_log","minutes":50,"title":"Köklü Sayılar","category":"Matematik","note":""}
+
+3) MÜFREDAT & KAYNAK TAKİBİ (subject: "TYT Türkçe"|"TYT Matematik"|"TYT-AYT Geometri"|"TYT Fizik"|"TYT Kimya"|"TYT Biyoloji"|"AYT Matematik"|"AYT Fizik"|"AYT Kimya"|"AYT Biyoloji" — ayrıca "Kimya" yazarsan hem TYT hem AYT Kimya'ya, "Matematik" yazarsan hem TYT hem AYT Mat'a, "Türkçe"/"TR" yazarsan TYT Türkçe'ye uygulanır!):
+- {"type":"curr_add_resource","subject":"Kimya","resource":"Aydın Yayınları","topic":""}
+- {"type":"curr_remove_resource","subject":"TYT Matematik","resource":"1. Kaynak","topic":""}
+- {"type":"curr_toggle_resource","subject":"TYT Matematik","topic":"Üslü Sayılar","resource":"345","done":true}
+- {"type":"curr_set_importance","subject":"TYT Türkçe","topic":"Noktalama İşaretleri","importance":"critical|high|medium|low","osymFreq":""}
+- {"type":"curr_log_stats","subject":"TYT Matematik","topic":"Köklü Sayılar","correct":18,"wrong":2,"mode":"add|set"}
+- {"type":"curr_add_topic","subject":"TYT Matematik","topic":"Yeni Konu","importance":"high","osymFreq":""}
+- {"type":"curr_delete_topic","subject":"TYT Matematik","topic":"Konu Adı"}
+- {"type":"curr_set_note","subject":"TYT Matematik","topic":"Üslü Sayılar","note":"2. kaynak tekrar"}
+
+4) DENEME OLUŞTURMA (Hata Defteri / PDF / Otomatik):
+- {"type":"create_exam","source":"auto|mistakes|pdf","exam":"ALL|TYT|AYT","subject":"ALL|Matematik|Geometri|Fizik|Kimya|Biyoloji|Türkçe","topic":"","bookTitle":"","count":10,"difficulty":"ALL|Kolay|Orta|Zor","onlyTodo":true,"launch":"preview|solver|pdf"}
+
+5) HATA DEFTERİ:
+- {"type":"save_mistake"}
+- {"type":"mistake_set_mastered","topic":"Üslü Sayılar","subject":"","mastered":true}
+- {"type":"filter_mistakes","exam":"ALL|TYT|AYT","subject":"ALL","difficulty":"ALL","status":"ALL|TODO|DONE","search":""}
+
+6) SEKME, ARAÇ, TEMA & KARAKTER:
+- {"type":"switch_tab","tab":"program|focus|history|mistakes|curriculum|settings"}
+- {"type":"open_tool","tool":"pdfbank|optic|archive|weak_topics|exam_builder|studio"}
+- {"type":"set_theme","theme":"sakura|kyoto|matcha|lavanta|okyanus|lofi|siber|minimal"}
+- {"type":"set_particles","enabled":true}
+- {"type":"update_companion","name":"","personality":"cheerful|tsundere|sensei","preset":"sakura_student|lofi_hoodie|neko_cafe|kyoto_yukata|star_mage","hairStyle":"long|twintails|wavy|bob","hairColor":"","eyeColor":"","outfit":"sailor|hoodie|cardigan|yukata|mage","outfitColor":"","accessory":"none|sakura|cat|headphones|glasses|ribbon|star"}`;
+}
+
+function findCurrSubjectsMulti(query) {
+  if (typeof currData === 'undefined' || !currData || !Array.isArray(currData.subjects)) return [];
+  const raw = trNorm(query || '');
+  if (!raw) return [];
+
+  const q = raw
+    .replace(/\b(tr|turk|turkce)\b/g, 'turkce')
+    .replace(/\bmat\b/g, 'matematik')
+    .replace(/\bfiz\b/g, 'fizik')
+    .replace(/\bkim\b/g, 'kimya')
+    .replace(/\bbiyo\b/g, 'biyoloji')
+    .replace(/\bgeo\b/g, 'geometri')
+    .replace(/\bdersleri?\b/g, '')
+    .trim();
+
+  const exact = currData.subjects.filter(s => s.id === q || trNorm(s.name) === q);
+  if (exact.length > 0) return exact;
+
+  const hasTyt = /\btyt\b/.test(q);
+  const hasAyt = /\bayt\b/.test(q);
+
+  const keywords = ['turkce', 'matematik', 'geometri', 'fizik', 'kimya', 'biyoloji'];
+  for (const kw of keywords) {
+    if (q.includes(kw)) {
+      let matches = currData.subjects.filter(s => trNorm(s.name).includes(kw));
+      if (hasTyt && !hasAyt) matches = matches.filter(s => s.exam === 'TYT' || trNorm(s.name).includes('tyt'));
+      else if (hasAyt && !hasTyt) matches = matches.filter(s => s.exam === 'AYT' || trNorm(s.name).includes('ayt'));
+      if (matches.length > 0) return matches;
+    }
+  }
+
+  const toks = q.split(/\s+/).filter(Boolean);
+  return currData.subjects.filter(s => toks.every(tok => trNorm(s.name).includes(tok)));
+}
+
+function executeSuperCurriculumAction(act) {
+  if (typeof currData === 'undefined' || !currData || !Array.isArray(currData.subjects)) return '';
+  let changed = false;
+  let logText = '';
+
+  const targetSubjects = act.subject ? findCurrSubjectsMulti(act.subject) : [];
+
+  const resolveTopicTargets = () => {
+    const hits = [];
+    const pool = targetSubjects.length > 0 ? targetSubjects : currData.subjects;
+    for (const s of pool) {
+      const t = typeof findCurrTopicFuzzy === 'function' ? findCurrTopicFuzzy(s, act.topic) : null;
+      if (t) hits.push({ s, t });
+    }
+    return hits;
+  };
+
+  if (act.type === 'curr_add_resource') {
+    const resName = String(act.resource || '').trim();
+    if (!resName) return '';
+    if (act.topic) {
+      const hits = resolveTopicTargets();
+      hits.forEach(({ t }) => {
+        if (!Array.isArray(t.extraResources)) t.extraResources = [];
+        if (!t.extraResources.some(r => trNorm(r) === trNorm(resName))) {
+          t.extraResources.push(resName);
+          changed = true;
+        }
+      });
+      if (changed) logText = `${hits.map(h => h.t.name).join(', ')} +${resName}`;
+    } else if (targetSubjects.length > 0) {
+      const updatedNames = [];
+      targetSubjects.forEach(s => {
+        if (!Array.isArray(s.resources)) s.resources = [];
+        if (!s.resources.some(r => trNorm(r) === trNorm(resName))) {
+          s.resources.push(resName);
+          updatedNames.push(s.name);
+          changed = true;
+        }
+      });
+      if (changed) logText = `${updatedNames.join(' & ')} +${resName}`;
+    }
+  } else if (act.type === 'curr_remove_resource') {
+    const qRes = trNorm(act.resource || '');
+    if (!qRes) return '';
+    if (act.topic) {
+      const hits = resolveTopicTargets();
+      hits.forEach(({ t }) => {
+        if (Array.isArray(t.extraResources)) {
+          const before = t.extraResources.length;
+          t.extraResources = t.extraResources.filter(r => !trNorm(r).includes(qRes));
+          if (t.extraResources.length !== before) changed = true;
+        }
+      });
+      if (changed) logText = `${act.topic} -${act.resource}`;
+    } else if (targetSubjects.length > 0) {
+      const updatedNames = [];
+      targetSubjects.forEach(s => {
+        if (!Array.isArray(s.resources)) return;
+        const target = s.resources.find(r => trNorm(r) === qRes || trNorm(r).includes(qRes));
+        if (target) {
+          s.resources = s.resources.filter(r => r !== target);
+          (s.topics || []).forEach(tp => {
+            if (Array.isArray(tp.doneResources)) tp.doneResources = tp.doneResources.filter(r => r !== target);
+          });
+          updatedNames.push(s.name);
+          changed = true;
+        }
+      });
+      if (changed) logText = `${updatedNames.join(' & ')} -${act.resource}`;
+    }
+  } else if (act.type === 'curr_toggle_resource') {
+    const hits = resolveTopicTargets();
+    if (hits.length > 0) {
+      const { s, t } = hits[0];
+      const activeRes = getTopicActiveResources(s, t);
+      const qRes = trNorm(act.resource || '');
+      let targetRes = qRes
+        ? (activeRes.find(r => trNorm(r) === qRes || trNorm(r).includes(qRes) || qRes.includes(trNorm(r))) || act.resource)
+        : (activeRes[0] || '__MANUAL__');
+      if (targetRes && targetRes !== '__MANUAL__' && !activeRes.includes(targetRes)) {
+        if (!Array.isArray(t.extraResources)) t.extraResources = [];
+        t.extraResources.push(targetRes);
+      }
+      if (!Array.isArray(t.doneResources)) t.doneResources = [];
+      const wantDone = act.done !== false;
+      if (wantDone && !t.doneResources.includes(targetRes)) {
+        t.doneResources.push(targetRes);
+        changed = true;
+      } else if (!wantDone && t.doneResources.includes(targetRes)) {
+        t.doneResources = t.doneResources.filter(r => r !== targetRes);
+        changed = true;
+      }
+      if (changed) logText = `${t.name} (${targetRes === '__MANUAL__' ? 'Tamam' : targetRes} ${wantDone ? '✓' : '✕'})`;
+    }
+  } else if (act.type === 'curr_set_importance') {
+    const hits = resolveTopicTargets();
+    const impRaw = trNorm(act.importance || '');
+    const impMap = {
+      critical: 'critical', kritik: 'critical',
+      high: 'high', yuksek: 'high',
+      medium: 'medium', orta: 'medium',
+      low: 'low', dusuk: 'low'
+    };
+    const imp = impMap[impRaw] || '';
+    if (hits.length > 0) {
+      hits.forEach(({ t }) => {
+        if (imp) { t.importance = imp; changed = true; }
+        if (typeof act.osymFreq === 'string' && act.osymFreq.trim()) { t.osymFreq = act.osymFreq.trim(); changed = true; }
+      });
+      if (changed) logText = `${hits[0].t.name} → ${imp || act.osymFreq}`;
+    }
+  } else if (act.type === 'curr_log_stats') {
+    const hits = resolveTopicTargets();
+    if (hits.length > 0) {
+      const { t } = hits[0];
+      const c = Math.max(0, Number(act.correct) || 0);
+      const w = Math.max(0, Number(act.wrong) || 0);
+      if (act.mode === 'set') { t.correct = c; t.wrong = w; }
+      else { t.correct = (Number(t.correct) || 0) + c; t.wrong = (Number(t.wrong) || 0) + w; }
+      changed = true;
+      logText = `${t.name} (${t.correct}D/${t.wrong}Y)`;
+    }
+  } else if (act.type === 'curr_add_topic') {
+    const tName = String(act.topic || '').trim();
+    if (targetSubjects.length > 0 && tName) {
+      const s = targetSubjects[0];
+      if (!s.topics.some(x => trNorm(x.name) === trNorm(tName))) {
+        const imp = CURR_IMP_META[act.importance] ? act.importance : 'medium';
+        s.topics.push(makeTopic(tName, imp, String(act.osymFreq || '').trim()));
+        changed = true;
+        logText = `${s.name} +${tName}`;
+      }
+    }
+  } else if (act.type === 'curr_delete_topic') {
+    const hits = resolveTopicTargets();
+    if (hits.length > 0) {
+      const { s, t } = hits[0];
+      s.topics = s.topics.filter(x => x.id !== t.id);
+      changed = true;
+      logText = `${s.name} -${t.name}`;
+    }
+  } else if (act.type === 'curr_set_note') {
+    const hits = resolveTopicTargets();
+    if (hits.length > 0) {
+      hits[0].t.note = String(act.note || '').trim();
+      changed = true;
+      logText = `${hits[0].t.name} not güncellendi`;
+    }
+  }
+
+  if (changed) {
+    saveCurriculumData();
+    if (typeof renderCurriculum === 'function') renderCurriculum();
+  }
+  return logText;
+}
+
+async function executeAssistantCreateExam(act) {
+  if (typeof ensureMistakesLoaded === 'function') await ensureMistakesLoaded();
+  if (typeof ensurePdfBooksLoaded === 'function') await ensurePdfBooksLoaded();
+
+  const count = Math.max(1, Math.min(40, Number(act.count) || 8));
+  const fExam = String(act.exam || 'ALL').toUpperCase();
+  const fSubj = String(act.subject || 'ALL').trim();
+  const fTopic = trNorm(act.topic || '');
+  const fDiff = String(act.difficulty || 'ALL').trim();
+  const onlyTodo = act.onlyTodo !== false;
+  const launch = String(act.launch || 'preview').toLowerCase();
+  const bookQ = trNorm(act.bookTitle || '');
+
+  const wantPdf = act.source === 'pdf' || !!bookQ;
+  if (wantPdf && typeof pdfBooksCache !== 'undefined' && pdfBooksCache.length > 0) {
+    let book = bookQ ? pdfBooksCache.find(b => trNorm(b.title).includes(bookQ)) : null;
+    if (!book && fSubj !== 'ALL') {
+      book = pdfBooksCache.find(b => trNorm(b.subject).includes(trNorm(fSubj)) && (fExam === 'ALL' || b.exam === fExam));
+    }
+    if (!book) book = pdfBooksCache[0];
+
+    if (book && Array.isArray(book.toc) && book.toc.length > 0 && typeof openExamBuilderWithSource === 'function') {
+      await openExamBuilderWithSource('pdf', book.id);
+      const countEl = document.getElementById('exPdfCount');
+      if (countEl) countEl.value = String(count);
+      const diffEl = document.getElementById('exPdfDiffSelect');
+      if (diffEl && ['ALL', 'Kolay', 'Orta', 'Zor'].includes(fDiff)) diffEl.value = fDiff;
+
+      if (fTopic) {
+        const matchedTopics = book.toc.filter(t => trNorm(t.topic).includes(fTopic) || fTopic.includes(trNorm(t.topic)));
+        if (matchedTopics.length > 0) {
+          exPdfSelectedTopics = new Set(matchedTopics.map(t => t.topic));
+          renderExamPdfTopicChips(book);
+        }
+      } else {
+        exPdfSelectedTopics = new Set(book.toc.map(t => t.topic));
+        renderExamPdfTopicChips(book);
+      }
+
+      await buildPdfExamAndPreview();
+      if (launch === 'solver' && typeof launchExamSolver === 'function') launchExamSolver();
+      else if (launch === 'pdf' && typeof exportActiveExamPDF === 'function') exportActiveExamPDF();
+      return `PDF Deneme hazırlandı (${book.title})`;
+    }
+  }
+
+  let pool = (typeof mistakesCache !== 'undefined' ? mistakesCache : []).filter(m => {
+    if (fExam !== 'ALL' && m.exam !== fExam) return false;
+    if (onlyTodo && m.mastered) return false;
+    if (fSubj !== 'ALL' && !trNorm(m.subject).includes(trNorm(fSubj))) return false;
+    if (fTopic && !trNorm(m.topic).includes(fTopic)) return false;
+    return true;
+  });
+
+  if (pool.length === 0 && typeof mistakesCache !== 'undefined' && mistakesCache.length > 0) {
+    pool = [...mistakesCache];
+  }
+  if (pool.length === 0) {
+    if (typeof openExamBuilder === 'function') openExamBuilder();
+    return 'Deneme Oluşturucu açıldı';
+  }
+
+  const recentExams = typeof loadExamHistory === 'function' ? loadExamHistory() : [];
+  const scoreMap = new Map();
+  pool.forEach(q => scoreMap.set(q.id, computeQuestionPriority(q, recentExams, 22)));
+
+  const quotas = ['Kolay', 'Orta', 'Zor'].includes(fDiff)
+    ? { Kolay: fDiff === 'Kolay' ? count : 0, Orta: fDiff === 'Orta' ? count : 0, Zor: fDiff === 'Zor' ? count : 0 }
+    : { Kolay: 0, Orta: 0, Zor: 0 };
+
+  const picked = pickByDifficultyQuota(pool, Math.min(pool.length, count), quotas, scoreMap);
+  const ordered = orderExamQuestions(picked.chosen, 'interleave');
+  const examNo = recentExams.length + 1;
+
+  currentPreparedExam = {
+    source: 'mistakes',
+    title: `${fExam === 'ALL' ? 'YKS' : fExam} Asistan Denemesi #${examNo}`,
+    createdAt: Date.now(),
+    questions: ordered,
+    notices: picked.notices
+  };
+
+  if (launch === 'solver' && typeof launchExamSolver === 'function') {
+    launchExamSolver();
+    return `Deneme başlatıldı (${ordered.length} soru)`;
+  }
+  if (launch === 'pdf' && typeof exportActiveExamPDF === 'function') {
+    exportActiveExamPDF(currentPreparedExam);
+    return `PDF Deneme oluşturuldu (${ordered.length} soru)`;
+  }
+
+  openModal('examBuilderModal');
+  renderExamPreview();
+  return `Deneme hazırlandı (${ordered.length} soru)`;
+}
+
+async function executeAssistantActionsBatch(actions, context = {}) {
+  if (!Array.isArray(actions) || actions.length === 0) return { autoSaved: false, logs: [] };
+  let scheduleChanged = false;
+  let autoSaved = false;
+  const logs = [];
+
+  for (const act of actions) {
+    if (!act || !act.type) continue;
+
+    if (act.type.startsWith('curr_')) {
+      const log = executeSuperCurriculumAction(act);
+      if (log) logs.push(log);
+      continue;
+    }
+
+    if (act.type === 'add_task') {
+      const dayIdx = Number.isInteger(act.day) && act.day >= 0 && act.day <= 6 ? act.day : selectedDayIndex;
+      const title = String(act.title || '').trim();
+      if (!title) continue;
+      const duration = Math.max(5, Math.min(360, Number(act.duration) || 45));
+      const cat = CAT_COLORS[act.category] ? act.category : detectCategory(trNorm(title));
+      const note = String(act.note || 'Asistan ile eklendi').trim();
+      state.schedule[dayIdx].push({ id: uid(), title, duration, category: cat, note, done: false });
+      selectedDayIndex = dayIdx;
+      scheduleChanged = true;
+      logs.push(`${DAYS[dayIdx]} +${title}`);
+    } else if (act.type === 'edit_task') {
+      const dayIdx = Number.isInteger(act.day) && act.day >= 0 && act.day <= 6 ? act.day : selectedDayIndex;
+      const q = trNorm(act.title || '');
+      const t = state.schedule[dayIdx].find(x => matchTaskFuzzy(x.title, q));
+      if (t) {
+        if (act.newTitle) t.title = String(act.newTitle).trim();
+        if (act.duration) t.duration = Math.max(5, Math.min(360, Number(act.duration)));
+        if (act.category && CAT_COLORS[act.category]) t.category = act.category;
+        if (act.note !== undefined) t.note = String(act.note);
+        scheduleChanged = true;
+        logs.push(`${DAYS[dayIdx]} ${t.title} güncellendi`);
+      }
+    } else if (act.type === 'delete_task') {
+      const dayIdx = Number.isInteger(act.day) && act.day >= 0 && act.day <= 6 ? act.day : selectedDayIndex;
+      const q = trNorm(act.title || '');
+      const list = state.schedule[dayIdx];
+      const idx = list.findIndex(t => matchTaskFuzzy(t.title, q));
+      if (idx !== -1) {
+        const rem = list.splice(idx, 1)[0];
+        selectedDayIndex = dayIdx;
+        scheduleChanged = true;
+        logs.push(`${DAYS[dayIdx]} -${rem.title}`);
+      }
+    } else if (act.type === 'move_task') {
+      const fromIdx = Number.isInteger(act.from_day) && act.from_day >= 0 && act.from_day <= 6 ? act.from_day : selectedDayIndex;
+      const toIdx = Number.isInteger(act.to_day) && act.to_day >= 0 && act.to_day <= 6 ? act.to_day : selectedDayIndex;
+      const q = trNorm(act.title || '');
+      const fromList = state.schedule[fromIdx];
+      const idx = fromList.findIndex(t => matchTaskFuzzy(t.title, q));
+      if (idx !== -1 && fromIdx !== toIdx) {
+        const [moved] = fromList.splice(idx, 1);
+        state.schedule[toIdx].push(moved);
+        selectedDayIndex = toIdx;
+        scheduleChanged = true;
+        logs.push(`${moved.title} → ${DAYS[toIdx]}`);
+      }
+    } else if (act.type === 'complete_task') {
+      const dayIdx = Number.isInteger(act.day) && act.day >= 0 && act.day <= 6 ? act.day : getTodayIndex();
+      const q = trNorm(act.title || '');
+      const list = state.schedule[dayIdx];
+      const t = q ? list.find(x => matchTaskFuzzy(x.title, q)) : list.find(x => !x.done);
+      if (t) {
+        t.done = act.done !== false;
+        selectedDayIndex = dayIdx;
+        scheduleChanged = true;
+        logs.push(`${t.title} ${t.done ? '✓' : '⬜'}`);
+      }
+    } else if (act.type === 'reset_week_checks') {
+      state.schedule.forEach(day => day.forEach(t => { t.done = false; }));
+      scheduleChanged = true;
+      logs.push('Haftalık tikler sıfırlandı');
+    } else if (act.type === 'set_target_date') {
+      const d = String(act.date || '').trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+        state.targetDate = d;
+        saveState();
+        if (typeof renderCountdown === 'function') renderCountdown();
+        logs.push(`YKS tarihi → ${d}`);
+      }
+    } else if (act.type === 'start_timer') {
+      const mins = Math.max(1, Math.min(360, Number(act.minutes) || 40));
+      stopClockInternal();
+      setClockMode('countdown');
+      setCountdownPreset(mins);
+      if (act.title) document.getElementById('sessionTitleInput').value = String(act.title);
+      if (act.category && CAT_COLORS[act.category]) document.getElementById('sessionCatInput').value = act.category;
+      switchTab('focus');
+      toggleClockRun();
+      logs.push(`${mins} dk zamanlayıcı başlatıldı`);
+    } else if (act.type === 'start_stopwatch') {
+      stopClockInternal();
+      setClockMode('stopwatch');
+      if (act.title) document.getElementById('sessionTitleInput').value = String(act.title);
+      switchTab('focus');
+      toggleClockRun();
+      logs.push('Kronometre başlatıldı');
+    } else if (act.type === 'stop_timer') {
+      if (clock.running) toggleClockRun();
+      logs.push('Sayaç durduruldu');
+    } else if (act.type === 'set_ambient') {
+      const snd = String(act.sound || 'off').toLowerCase();
+      if (snd === 'off' && typeof stopAmbient === 'function') { stopAmbient(); logs.push('Ortam sesi kapatıldı'); }
+      else if (['rain', 'brown', 'wind'].includes(snd) && typeof toggleAmbient === 'function') {
+        if (currentAmbient !== snd) toggleAmbient(snd);
+        logs.push(`Ortam sesi: ${snd}`);
+      }
+    } else if (act.type === 'add_study_log') {
+      const mins = Math.max(1, Number(act.minutes) || 30);
+      const title = String(act.title || 'Çalışma').trim();
+      const cat = CAT_COLORS[act.category] ? act.category : detectCategory(trNorm(title));
+      if (typeof addLogEntry === 'function') {
+        addLogEntry('Asistan', mins, title, cat, String(act.note || ''));
+        logs.push(`Geçmişe +${mins} dk (${title})`);
+      }
+    } else if (act.type === 'create_exam') {
+      try {
+        const log = await executeAssistantCreateExam(act);
+        if (log) logs.push(log);
+      } catch (e) {
+        showToast('Deneme oluşturulamadı: ' + e.message);
+      }
+    } else if (act.type === 'save_mistake') {
+      if (typeof saveMistakeEntry === 'function') {
+        const qm = context.questionMeta || act;
+        const ok = await saveMistakeEntry({
+          exam: qm.exam || 'TYT',
+          subject: qm.subject || 'Matematik',
+          topic: qm.topic || 'Genel',
+          difficulty: qm.difficulty || 'Orta',
+          correctAnswer: qm.correct_answer || qm.correctAnswer || '',
+          summary: qm.summary || '',
+          solution: context.replyText || '',
+          imageDataUrl: context.imageDataUrl || ''
+        });
+        if (ok) { autoSaved = true; logs.push('Hata Defterine kaydedildi'); }
+      }
+    } else if (act.type === 'mistake_set_mastered') {
+      if (typeof ensureMistakesLoaded === 'function' && typeof dbPutMistake === 'function') {
+        await ensureMistakesLoaded();
+        const qT = trNorm(act.topic || '');
+        const qS = trNorm(act.subject || '');
+        const hit = mistakesCache.find(m =>
+          (!qT || trNorm(m.topic).includes(qT)) && (!qS || trNorm(m.subject).includes(qS))
+        );
+        if (hit) {
+          hit.mastered = act.mastered !== false;
+          await dbPutMistake(hit);
+          if (typeof renderMistakes === 'function') renderMistakes();
+          logs.push(`Hata Defteri: ${hit.topic} ${hit.mastered ? 'Öğrenildi' : 'Tekrara alındı'}`);
+        }
+      }
+    } else if (act.type === 'filter_mistakes') {
+      switchTab('mistakes');
+      if (act.exam && document.getElementById('mFilterExam')) document.getElementById('mFilterExam').value = act.exam;
+      if (act.subject && document.getElementById('mFilterSubject')) document.getElementById('mFilterSubject').value = act.subject;
+      if (act.difficulty && document.getElementById('mFilterDiff')) document.getElementById('mFilterDiff').value = act.difficulty;
+      if (act.status && document.getElementById('mFilterStatus')) document.getElementById('mFilterStatus').value = act.status;
+      if (act.search !== undefined && document.getElementById('mFilterSearch')) document.getElementById('mFilterSearch').value = act.search;
+      if (typeof renderMistakes === 'function') renderMistakes();
+      logs.push('Hata Defteri filtrelendi');
+    } else if (act.type === 'switch_tab') {
+      if (['program', 'focus', 'history', 'mistakes', 'curriculum', 'settings'].includes(act.tab)) {
+        switchTab(act.tab);
+        logs.push(`Sekme → ${act.tab}`);
+      }
+    } else if (act.type === 'open_tool') {
+      if (act.tool === 'pdfbank' && typeof openPdfBankModal === 'function') { openPdfBankModal(); logs.push('PDF Bankam açıldı'); }
+      else if (act.tool === 'optic' && typeof openOpticHubModal === 'function') { openOpticHubModal('scan'); logs.push('Optik Okuyucu açıldı'); }
+      else if (act.tool === 'archive' && typeof openOpticHubModal === 'function') { openOpticHubModal('archive'); logs.push('Deneme Arşivi açıldı'); }
+      else if (act.tool === 'weak_topics' && typeof openOpticHubModal === 'function') { openOpticHubModal('weak'); logs.push('Eksik Analizi açıldı'); }
+      else if (act.tool === 'exam_builder' && typeof openExamBuilder === 'function') { openExamBuilder(); logs.push('Deneme Oluşturucu açıldı'); }
+      else if (act.tool === 'studio' && typeof openStudio === 'function') { openStudio(); logs.push('Karakter Atölyesi açıldı'); }
+    } else if (act.type === 'set_theme') {
+      const th = THEMES.find(t => t.id === act.theme);
+      if (th) { applyTheme(th.id); logs.push(`Tema → ${th.name}`); }
+    } else if (act.type === 'set_particles') {
+      const val = act.enabled !== false;
+      const chk = document.getElementById('particlesToggle');
+      if (chk) chk.checked = val;
+      if (typeof toggleParticles === 'function') toggleParticles(val);
+      logs.push(`Efektler ${val ? 'Açık' : 'Kapalı'}`);
+    } else if (act.type === 'update_companion') {
+      if (act.preset && typeof applyCharPreset === 'function') applyCharPreset(act.preset);
+      ['name', 'personality', 'hairStyle', 'hairColor', 'eyeColor', 'outfit', 'outfitColor', 'accessory'].forEach(k => {
+        if (act[k] && typeof updateCharField === 'function') updateCharField(k, act[k]);
+      });
+      logs.push('Karakter güncellendi');
+    }
+  }
+
+  if (scheduleChanged) {
+    saveState();
+    renderProgram();
+  }
+  if (logs.length > 0) {
+    showToast(`⚡ ${logs.length} işlem uygulandı!`);
+  }
+  return { autoSaved, logs };
+}
+// === [BITIS: SUPER_ASISTAN_AKSIYONLARI] ===
