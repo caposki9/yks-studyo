@@ -38,6 +38,14 @@ const THEMES = [
 ];
 
 const CHAR_PRESETS = [
+  { id: 'crimson_lace',   label: '🖤 Siyah Dantel & Yakut', artStyle: 'vn', hairStyle: 'sleek_bob', hairColor: '#9e1938', eyeStyle: 'classic', eyeColor: '#e11d48', skinTone: 'porcelain', outfit: 'lace_goth', outfitColor: '#191620', accentColor: '#e11d48', legwear: 'bare', shoes: 'maryjane', accessory: 'none', eyewear: 'none', backAcc: 'none', prop: 'none' },
+  { id: 'idol_stage',     label: '⭐ İdol Sokak & Bot',     artStyle: 'vn', hairStyle: 'sleek_bob', hairColor: '#a61b3e', eyeStyle: 'sparkle', eyeColor: '#e11d48', skinTone: 'porcelain', outfit: 'idol_street', outfitColor: '#1e1e26', accentColor: '#2563eb', legwear: 'thighhigh', shoes: 'boots', accessory: 'headband', eyewear: 'none', backAcc: 'none', prop: 'none' },
+  { id: 'tokyo_bomber',   label: '🔥 Kırmızı Bomber & Crop', artStyle: 'vn', hairStyle: 'twintails', hairColor: '#d97736', eyeStyle: 'sharp', eyeColor: '#4c6ef5', skinTone: 'fair', outfit: 'bomber_crop', outfitColor: '#dc2626', accentColor: '#b91c1c', legwear: 'bare', shoes: 'boots', accessory: 'none', eyewear: 'none', backAcc: 'none', prop: 'none' },
+  { id: 'denim_chill',    label: '👖 Kot Ceket & Crop',     artStyle: 'vn', hairStyle: 'messy_bun', hairColor: '#2d2645', eyeStyle: 'cat', eyeColor: '#2ea473', skinTone: 'fair', outfit: 'denim_chic', outfitColor: '#7ca0c4', accentColor: '#38bdf8', legwear: 'bare', shoes: 'sneakers', accessory: 'none', eyewear: 'none', backAcc: 'none', prop: 'none' },
+  { id: 'plaid_rebel',    label: '🎸 Yırtmaçlı Ekose',      artStyle: 'vn', hairStyle: 'messy_bun', hairColor: '#2d2645', eyeStyle: 'sharp', eyeColor: '#2ea473', skinTone: 'porcelain', outfit: 'plaid_slit', outfitColor: '#7a1f32', accentColor: '#e11d48', legwear: 'bare', shoes: 'boots', accessory: 'choker', eyewear: 'none', backAcc: 'none', prop: 'none' },
+  { id: 'frost_knit',     label: '❄️ Açık Omuz Triko',      artStyle: 'vn', hairStyle: 'layered_short', hairColor: '#cdd9e8', eyeStyle: 'gentle', eyeColor: '#e11d48', skinTone: 'porcelain', outfit: 'offshoulder_knit', outfitColor: '#4c5f94', accentColor: '#e11d48', legwear: 'bare', shoes: 'maryjane', accessory: 'none', eyewear: 'none', backAcc: 'none', prop: 'none' },
+  { id: 'boho_chiffon',   label: '🎀 Şifon & Katlı Elbise', artStyle: 'vn', hairStyle: 'buns', hairColor: '#3b2b33', eyeStyle: 'classic', eyeColor: '#2d2645', skinTone: 'porcelain', outfit: 'boho_chiffon', outfitColor: '#ffffff', accentColor: '#8f333a', legwear: 'bare', shoes: 'maryjane', accessory: 'none', eyewear: 'none', backAcc: 'none', prop: 'none' },
+  { id: 'retro_shades',   label: '🕶️ Retro Yaz Gözlüğü',    artStyle: 'vn', hairStyle: 'sleek_bob', hairColor: '#3b4c7a', eyeStyle: 'cat', eyeColor: '#00e5c3', skinTone: 'peach', outfit: 'bomber_crop', outfitColor: '#0d8ea8', accentColor: '#00e5c3', legwear: 'bare', shoes: 'sneakers', accessory: 'head_sunglasses', eyewear: 'none', backAcc: 'none', prop: 'none' },
   { id: 'sakura_student', label: '🌸 Sakura Öğrenci', hairStyle: 'long', hairColor: '#f48fb1', eyeStyle: 'classic', eyeColor: '#c2185b', skinTone: 'fair', outfit: 'sailor', outfitColor: '#3b4c7a', accentColor: '#e15b91', legwear: 'thighhigh', shoes: 'loafers', accessory: 'sakura', eyewear: 'none', backAcc: 'none', prop: 'book' },
   { id: 'lofi_hoodie',    label: '🎧 Lo-Fi Hoodie',   hairStyle: 'bob',  hairColor: '#4a3556', eyeStyle: 'gentle', eyeColor: '#ff8e72', skinTone: 'peach', outfit: 'hoodie', outfitColor: '#7c5dfa', accentColor: '#f7b267', legwear: 'ankle', shoes: 'sneakers', accessory: 'headphones', eyewear: 'none', backAcc: 'none', prop: 'coffee' },
   { id: 'neko_cafe',      label: '🐱 Neko Maid',      hairStyle: 'twintails', hairColor: '#e6b87d', eyeStyle: 'cat', eyeColor: '#2ea473', skinTone: 'fair', outfit: 'maid', outfitColor: '#262436', accentColor: '#f48fb1', legwear: 'thighhigh', shoes: 'maryjane', accessory: 'cat', eyewear: 'none', backAcc: 'cat_tail', prop: 'boba' },
@@ -213,19 +221,20 @@ function getDefaultState() {
     logs: [],
     companion: {
       name: 'Hana',
-      artStyle: 'chibi', // 'chibi' | 'vn' (Gerçekçi Anime / Visual Novel)
+      artStyle: 'vn', // 'vn' (Gerçekçi Anime) | 'chibi' | 'custom_img' (Kendi Görselin/AI Portre)
+      customPortraitUrl: '',
       personality: 'cheerful',
-      skinTone: 'fair',
-      hairStyle: 'long',
-      hairColor: '#f48fb1',
+      skinTone: 'porcelain',
+      hairStyle: 'sleek_bob',
+      hairColor: '#9e1938',
       eyeStyle: 'classic',
-      eyeColor: '#c2185b',
-      outfit: 'sailor',
-      outfitColor: '#3b4c7a',
-      accentColor: '#e15b91',
-      legwear: 'thighhigh',
-      shoes: 'loafers',
-      accessory: 'sakura',
+      eyeColor: '#e11d48',
+      outfit: 'lace_goth',
+      outfitColor: '#191620',
+      accentColor: '#e11d48',
+      legwear: 'bare',
+      shoes: 'maryjane',
+      accessory: 'none',
       eyewear: 'none',
       backAcc: 'none',
       prop: 'none',
@@ -239,6 +248,14 @@ function getDefaultState() {
       exampleDialogue: '',      // Character.AI tarzı örnek diyalog
       memories: [],             // Uzun süreli hafıza (Replika/Kindroid tarzı)
       bondXp: 0,
+      lastInteractionAt: Date.now(),
+      voice: {
+        autoSpeak: false,
+        engine: 'gemini', // 'gemini' | 'browser'
+        voiceName: 'Aoede',
+        speed: 1.0,
+        sttLang: 'tr-TR'
+      },
       activeCustomPersonaId: '',
       customPersonas: [],
       openChatMode: true,
@@ -277,6 +294,7 @@ function loadState() {
       companion: {
         ...def.companion,
         ...(parsed.companion || {}),
+        voice: { ...def.companion.voice, ...(parsed.companion?.voice || {}) },
         customPersonas: Array.isArray(parsed.companion?.customPersonas) ? parsed.companion.customPersonas : [],
         memories: Array.isArray(parsed.companion?.memories) ? parsed.companion.memories : []
       },

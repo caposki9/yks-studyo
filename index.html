@@ -775,35 +775,67 @@
         </div>
 
 
+        <div class="chat-voice-bar" id="chatVoiceBar">
+            <button type="button" class="voice-pill" id="voiceAutoToggleBtn" onclick="toggleVoiceAutoSpeak()" title="Cevapları otomatik sesli oku">🔇 Sessiz</button>
+            <select id="voiceProfileSelect" class="voice-select" onchange="onVoiceProfileChange(this.value)" title="Asistan Sesi (Gemini Neural / Tarayıcı)">
+                <option value="gemini:Aoede">✨ Aoede (EN/TR)</option>
+                <option value="gemini:Leda">🌸 Leda (Anime)</option>
+                <option value="gemini:Kore">💎 Kore (Net)</option>
+                <option value="gemini:Zephyr">⚡ Zephyr</option>
+                <option value="gemini:Puck">😄 Puck</option>
+                <option value="gemini:Fenrir">🎙️ Fenrir (Erkek)</option>
+                <option value="browser:auto">🌐 Tarayıcı</option>
+            </select>
+            <button type="button" class="voice-pill" id="voiceSpeedBtn" onclick="cycleVoiceSpeed()" title="Konuşma hızını değiştir">1.0x</button>
+            <button type="button" class="voice-pill" id="voiceSttLangBtn" onclick="toggleVoiceSttLang()" title="Mikrofon yazıya dökme dili">🇹🇷 TR</button>
+            <button type="button" class="voice-pill voice-stop" id="voiceStopBtn" style="display:none;" onclick="stopVoiceSpeech()" title="Konuşmayı durdur">⏹️</button>
+        </div>
+
+        <div class="chat-voice-rec-pill" id="chatVoiceRecPill" style="display:none;"></div>
+
         <form class="chat-input-bar" onsubmit="handleChatSubmit(event)">
             <input type="file" id="chatPhotoInput" accept="image/*" style="display:none;" onchange="handleChatImageFile(event)">
             <button type="button" class="btn btn-icon chat-photo-btn" onclick="document.getElementById('chatPhotoInput').click()" title="Fotoğraf ekle (Ctrl+V destekli)">📷</button>
-            <input type="text" id="chatInput" class="input" placeholder="İstediğin her konuda sohbet et veya komut ver..."
+            <button type="button" class="btn btn-icon chat-photo-btn" id="chatSttBtn" onclick="toggleSttDictation()" title="Konuş → Yazıya dök & Sesli Komut">🎙️</button>
+            <button type="button" class="btn btn-icon chat-photo-btn" id="chatDirectRecBtn" onclick="toggleDirectVoiceRecord()" title="Yazısız direkt sesli mesaj gönder (Gemini gerçek sesini dinler!)">🔴</button>
+            <input type="text" id="chatInput" class="input" placeholder="Yaz, konuş veya sesli komut ver..."
                 oninput="onChatInputTyping()" autocomplete="off">
-            <button type="submit" class="btn btn-primary" style="padding:0 16px;">Gönder</button>
+            <button type="submit" class="btn btn-primary chat-send-btn">Gönder</button>
         </form>
     </div>
 
     <!-- MODAL: RP (ROLEPLAY) MODU KURULUMU -->
     <div class="modal-backdrop" id="rpSetupModal">
-        <div class="modal-box" style="max-width:520px;">
+        <div class="modal-box" style="max-width:560px;">
             <div class="modal-head">
-                <h3 class="modal-title">🎭 Roleplay (RP) Modu</h3>
+                <h3 class="modal-title">🎭 Roleplay (RP) & Karakter Stüdyosu</h3>
                 <button type="button" class="btn btn-icon" onclick="closeModal('rpSetupModal')">✕</button>
             </div>
+
+            <div class="custom-persona-box" style="margin-top:0; margin-bottom:14px;">
+                <div style="font-weight:800; font-size:13px; margin-bottom:6px;">🌟 İstediğin Herhangi Bir Karakterle Anında RP Başlat</div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+                    <input type="text" id="rpCharQuickInput" class="input" style="flex:1; min-width:170px;"
+                        placeholder="Karakter adı yaz (Örn: Reze, Asuka, Kana, Sherlock Holmes...)">
+                    <button type="button" class="btn btn-soft btn-sm" onclick="aiFillCharacterRp()" title="AI ile senaryoyu doldur">🤖 AI Doldur</button>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="startQuickCharacterRp()">✨ Hemen Başlat</button>
+                </div>
+                <div class="pill-select" id="rpCharQuickChips"></div>
+            </div>
+
             <div class="field-group">
-                <label class="field-label">Hazır Senaryolar (Tek Tıkla Başlat)</label>
+                <label class="field-label">Hazır Senaryolar (Dil Pratiği & Hikaye)</label>
                 <div class="pill-select" id="rpPresetBtns"></div>
             </div>
             <form onsubmit="startCustomRpForm(event)">
                 <div class="field-group">
                     <label class="field-label">Senaryo / Başlık</label>
-                    <input type="text" id="rpTitleInput" class="input" placeholder="Örn: Londra'da Taksi Çevirme, Ortaçağ Hanı" required>
+                    <input type="text" id="rpTitleInput" class="input" placeholder="Örn: Londra'da Taksi Çevirme, Reze ile Kafe" required>
                 </div>
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
                     <div class="field-group">
-                        <label class="field-label">Asistanın Rolü</label>
-                        <input type="text" id="rpAiRoleInput" class="input" placeholder="Örn: Londralı taksi şoförü" required>
+                        <label class="field-label">Asistanın Rolü / Karakteri</label>
+                        <input type="text" id="rpAiRoleInput" class="input" placeholder="Örn: Reze / Londralı şoför" required>
                     </div>
                     <div class="field-group">
                         <label class="field-label">Senin Rolün</label>
@@ -814,11 +846,25 @@
                     <label class="field-label">Ortam & Sahne Detayı</label>
                     <textarea id="rpSettingInput" class="textarea" rows="2" placeholder="Örn: Yağmurlu bir Londra akşamı, elinde valizle taksi durduruyorsun..."></textarea>
                 </div>
-                <div class="field-group">
-                    <label class="field-label">Dil / Kural</label>
-                    <input type="text" id="rpLangInput" class="input" placeholder="Örn: İngilizce (gerekirse parantez içi kısa Türkçe ipucu)" value="Türkçe">
+                <div style="display:grid; grid-template-columns:1.3fr 1fr; gap:10px;">
+                    <div class="field-group">
+                        <label class="field-label">Dil / Kural</label>
+                        <input type="text" id="rpLangInput" class="input" placeholder="Örn: İngilizce (gerekirse parantez içi ipucu)" value="Türkçe">
+                    </div>
+                    <div class="field-group">
+                        <label class="field-label">RP Sesi (Opsiyonel)</label>
+                        <select id="rpVoiceSelect" class="select">
+                            <option value="">Varsayılan Ses</option>
+                            <option value="Aoede">✨ Aoede (Doğal Kadın)</option>
+                            <option value="Leda">🌸 Leda (Genç Anime)</option>
+                            <option value="Kore">💎 Kore (Net & Cesur)</option>
+                            <option value="Zephyr">⚡ Zephyr (Enerjik)</option>
+                            <option value="Puck">😄 Puck (Şakacı)</option>
+                            <option value="Fenrir">🎙️ Fenrir (Erkek Ses)</option>
+                        </select>
+                    </div>
                 </div>
-                <div style="display:flex; justify-content:space-between; gap:8px;">
+                <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
                     <button type="button" class="btn btn-danger btn-sm" onclick="stopRpMode(); closeModal('rpSetupModal');">RP'yi Kapat</button>
                     <div style="display:flex; gap:8px;">
                         <button type="button" class="btn" onclick="closeModal('rpSetupModal')">İptal</button>
@@ -948,12 +994,17 @@
                     <!-- TAB 1: GORUNUS -->
                     <div class="studio-pane" id="studioPane_look">
                         <div class="field-group">
-                            <label class="field-label">🎨 Çizim Stili (Tatlı Chibi / Gerçekçi 2D Anime)</label>
+                            <label class="field-label">🎨 Çizim Stili (Gerçekçi Anime / Chibi / Özel Görsel)</label>
                             <div class="pill-select" id="artStyleOpts"></div>
+                            <div id="customPortraitControls" style="display:none; gap:8px; flex-wrap:wrap; margin-top:8px;">
+                                <input type="file" id="customPortraitFileInput" accept="image/*" style="display:none;" onchange="uploadCustomCompanionPortrait(event)">
+                                <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('customPortraitFileInput').click()">📁 Kendi Anime Görselini Yükle</button>
+                                <button type="button" class="btn btn-soft btn-sm" onclick="generateCustomCompanionPortrait()">✨ AI ile Özel Portre Çiz</button>
+                            </div>
                         </div>
 
                         <div class="field-group">
-                            <label class="field-label">Hazır Tam Kombinler (Tek Tıkla Değiştir)</label>
+                            <label class="field-label">Hazır Tam Kombinler (Referans Modeller Dahil — Tek Tıkla)</label>
                             <div class="pill-select" id="presetLooksRow"></div>
                         </div>
 
@@ -969,7 +1020,7 @@
                         </div>
 
                         <div class="field-group">
-                            <label class="field-label">Saç Stili (9 Model)</label>
+                            <label class="field-label">Saç Stili (12 Model)</label>
                             <div class="pill-select" id="hairStyleOpts"></div>
                         </div>
 
@@ -992,7 +1043,7 @@
                     <!-- TAB 2: GARDIROP -->
                     <div class="studio-pane" id="studioPane_wardrobe" style="display:none;">
                         <div class="field-group">
-                            <label class="field-label">Tam Vücut Kıyafetler (18 Stil)</label>
+                            <label class="field-label">Tam Vücut Kıyafetler (25 Stil — Referans Tasarımlar Dahil)</label>
                             <div class="pill-select" id="outfitStyleOpts"></div>
                         </div>
 
@@ -2358,21 +2409,11 @@
                         </optgroup>
                     </select>
                 </div>
-                <div style="display:grid; grid-template-columns:1.5fr 1fr; gap:10px;">
-                    <div class="field-group">
-                        <label class="field-label">Blok Başlığı</label>
-                        <input type="text" id="wsBlockTitleInput" class="input"
-                            placeholder="Örn: İngilizce Kelime Kutum" required>
-                    </div>
-                    <div class="field-group">
-                        <label class="field-label">Widget Boyutu</label>
-                        <select id="wsBlockSizeInput" class="select">
-                            <option value="1x1">📐 Küçük (S)</option>
-                            <option value="2x1" selected>📐 Orta (M)</option>
-                            <option value="2x2">📐 Büyük (L)</option>
-                            <option value="full">📐 Tam Genişlik</option>
-                        </select>
-                    </div>
+                <div class="field-group">
+                    <label class="field-label">Blok Başlığı</label>
+                    <input type="text" id="wsBlockTitleInput" class="input"
+                        placeholder="Örn: İngilizce Kelime Kutum" required>
+                    <div style="font-size:11.5px; color:var(--text-muted); margin-top:4px;">💡 İpucu: Bloğu ekledikten sonra sağ alt köşesinden mouse ile dilediğin boyuta çekebilirsin.</div>
                 </div>
                 <div id="wsTrackerFields"
                     style="display:none; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;">
@@ -2727,6 +2768,7 @@
     <script src="js/history.js"></script>
     <script src="js/gemini.js"></script>
     <script src="js/bot.js"></script>
+    <script src="js/voice.js"></script>
     <script src="js/mistakes.js"></script>
     <script src="js/exam.js"></script>
     <script src="js/solver.js"></script>

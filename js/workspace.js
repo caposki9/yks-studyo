@@ -766,7 +766,6 @@ function buildWsCardFooter() {
 }
 
 function buildWsHeader(sp, blk, titleHtml, extraBtns = '') {
-  const sizeLbl = getWsBlockSizeLabel(blk);
   return `
     <div class="ws-block-head">
       <div class="ws-block-title-wrap">
@@ -775,7 +774,6 @@ function buildWsHeader(sp, blk, titleHtml, extraBtns = '') {
       </div>
       <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
         ${extraBtns}
-        <button type="button" class="btn btn-sm ws-size-btn" onclick="cycleWsBlockSize('${sp.id}','${blk.id}')" title="Hızlı genişlik değiştir (veya sağ alt köşeden sürükle)">📐 ${sizeLbl}</button>
         <button type="button" class="btn btn-icon btn-danger" style="width:28px;height:28px;min-height:28px;" onclick="deleteWsBlock('${sp.id}','${blk.id}')" title="Bloğu sil">✕</button>
       </div>
     </div>
@@ -899,7 +897,7 @@ function renderSingleWsBlock(sp, blk) {
       </div>
       <div class="ws-mini-chart">${barsHtml}</div>
       ${!isYks ? `
-        <form onsubmit="addWsAnalyticsLogForm(event,'${sp.id}','${blk.id}')" style="display:grid; grid-template-columns:1.4fr 78px auto; gap:6px; margin:10px 0 8px;">
+        <form onsubmit="addWsAnalyticsLogForm(event,'${sp.id}','${blk.id}')" class="ws-form-grid-an">
           <input type="text" class="input" id="wsAnTitle_${blk.id}" placeholder="Ne çalıştın? (Örn: Reading)" style="padding:6px 9px; font-size:12.5px;" required>
           <input type="number" class="input" id="wsAnMin_${blk.id}" min="1" max="600" value="30" style="padding:6px 8px; font-size:12.5px;" title="Dakika" required>
           <button type="submit" class="btn btn-primary btn-sm">+ dk</button>
@@ -967,7 +965,7 @@ function renderSingleWsBlock(sp, blk) {
     return `
       ${buildWsCardOpenTag(blk)}
       ${buildWsHeader(sp, blk, `📕 ${esc(blk.title)} <span class="badge" style="color:var(--warning)">${todoCnt} tekrar</span>`, `<button type="button" class="btn btn-soft btn-sm" onclick="askAssistantAboutWsBlock('${sp.id}','${blk.id}')">💬 Tekrar Et</button>`)}
-      <form onsubmit="addWsMistakeItemForm(event,'${sp.id}','${blk.id}')" style="display:grid; grid-template-columns:1fr 1fr auto; gap:6px; margin-bottom:9px;">
+      <form onsubmit="addWsMistakeItemForm(event,'${sp.id}','${blk.id}')" class="ws-form-grid-3">
         <input type="text" class="input" id="wsMistTop_${blk.id}" placeholder="Hata / Konu (Örn: Present Perfect)" style="padding:6px 9px; font-size:12.5px;" required>
         <input type="text" class="input" id="wsMistNote_${blk.id}" placeholder="Doğrusu / Püf noktası" style="padding:6px 9px; font-size:12.5px;">
         <button type="submit" class="btn btn-primary btn-sm">+ Ekle</button>
@@ -1091,7 +1089,7 @@ function renderSingleWsBlock(sp, blk) {
     return `
       ${buildWsCardOpenTag(blk)}
       ${buildWsHeader(sp, blk, `${isVocab ? '🔤' : '🃏'} ${esc(blk.title)} <span class="badge" style="color:var(--accent)">${st.total} kart</span>${st.due > 0 ? ` <span class="badge" style="color:var(--warning)">⏰ ${st.due}</span>` : ''}`, extraBtns)}
-      <form onsubmit="addWsSrsCardForm(event,'${sp.id}','${blk.id}')" style="display:grid; grid-template-columns:1fr 1fr 1fr auto; gap:6px; margin-bottom:10px;">
+      <form onsubmit="addWsSrsCardForm(event,'${sp.id}','${blk.id}')" class="ws-form-grid-4">
         <input type="text" class="input" id="wsCardF_${blk.id}" placeholder="${isVocab ? 'Kelime (Örn: resilient)' : 'Ön Yüz / Soru'}" style="padding:7px 9px; font-size:12.5px;" required>
         <input type="text" class="input" id="wsCardB_${blk.id}" placeholder="${isVocab ? 'Anlamı (Örn: dayanıklı)' : 'Arka Yüz / Cevap'}" style="padding:7px 9px; font-size:12.5px;" required>
         <input type="text" class="input" id="wsCardE_${blk.id}" placeholder="${isVocab ? 'Örnek cümle' : 'Püf noktası'}" style="padding:7px 9px; font-size:12.5px;">
@@ -1289,7 +1287,7 @@ function renderSingleWsBlock(sp, blk) {
     return `
       ${buildWsCardOpenTag(blk)}
       ${buildWsHeader(sp, blk, `🔗 ${esc(blk.title)}`)}
-      <form onsubmit="addWsLinkForm(event,'${sp.id}','${blk.id}')" style="display:grid; grid-template-columns:1fr 1.2fr auto; gap:6px; margin-bottom:9px;">
+      <form onsubmit="addWsLinkForm(event,'${sp.id}','${blk.id}')" class="ws-form-grid-3">
         <input type="text" class="input" id="wsLinkLbl_${blk.id}" placeholder="Adı (Örn: Cambridge)" style="padding:6px 9px; font-size:12.5px;" required>
         <input type="url" class="input" id="wsLinkUrl_${blk.id}" placeholder="https://..." style="padding:6px 9px; font-size:12.5px;" required>
         <button type="submit" class="btn btn-soft btn-sm">+</button>

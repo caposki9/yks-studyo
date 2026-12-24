@@ -600,7 +600,11 @@ function renderChatMessages() {
       `;
     }
 
-    return `<div class="msg ${m.sender === 'user' ? 'msg-user' : 'msg-bot'}">${imgHtml}${esc(m.text)}${richHtml}${actHtml}${metaHtml}</div>`;
+    const speakBtn = m.sender === 'bot' && m.text
+      ? `<button type="button" class="msg-speak-btn" onclick="if(typeof replayChatMessageVoice==='function') replayChatMessageVoice(${idx})" title="Sesli dinle">🔊</button>`
+      : '';
+
+    return `<div class="msg ${m.sender === 'user' ? 'msg-user' : 'msg-bot'}">${imgHtml}${esc(m.text)}${richHtml}${actHtml}${metaHtml}${speakBtn}</div>`;
 
   }).join('');
   box.scrollTop = box.scrollHeight;
@@ -645,13 +649,14 @@ function handleChatSubmit(e) {
   sendQuickChat(text || 'Bu fotoğrafa bakar mısın?', imgPayload);
 }
 
-async function sendQuickChat(text, imagePayload = null) {
+async function sendQuickChat(text, imagePayload = null, audioPayload = null) {
   const userMsgId = uid();
   const userEntry = { id: userMsgId, sender: 'user', text };
   if (imagePayload) {
     userEntry.imgThumb = imagePayload.thumbDataUrl;
     sessionImageCache.set(userMsgId, imagePayload.fullDataUrl);
   }
+  if (audioPayload) userEntry.isVoice = true;
 
   state.chatHistory.push(userEntry);
   if (state.chatHistory.length > 60) state.chatHistory = state.chatHistory.slice(-60);
@@ -661,7 +666,7 @@ async function sendQuickChat(text, imagePayload = null) {
 
   // === [BASLA: GEMINI_BAGLANTI_NOKTASI] ===
   if (typeof isGeminiReady === 'function' && isGeminiReady()) {
-    const aiResult = await askGeminiAssistant(text, imagePayload, userMsgId);
+    const aiResult = await askGeminiAssistant(text, imagePayload, audioPayload);
     if (aiResult) {
       const botText = typeof aiResult === 'string' ? aiResult : safeChatText(aiResult.text);
       const botEntry = { id: uid(), sender: 'bot', text: botText || 'İşlemi tamamladım! ✨' };
@@ -686,9 +691,16 @@ async function sendQuickChat(text, imagePayload = null) {
       trimChatThumbnails();
       if (typeof addCompanionBondXp === 'function') addCompanionBondXp(2);
       if (typeof playCompanionMicroAnim === 'function') playCompanionMicroAnim('anim-nod', 800);
+      if (state.companion) state.companion.lastInteractionAt = Date.now();
       saveState();
       syncActiveChatSession();
       renderChatMessages();
+
+      // Otomatik sesli cevap (Auto-Speak açıksa veya kullanıcı direkt sesli mesaj gönderdiyse!)
+      const wantSpeak = (typeof getVoiceCfg === 'function' && getVoiceCfg().autoSpeak) || !!audioPayload;
+      if (wantSpeak && typeof speakTextWithVoice === 'function' && botText) {
+        speakTextWithVoice(botText);
+      }
       return;
     }
   }
@@ -970,11 +982,26 @@ function renderChatRpBanner() {
   }
 }
 
+const RP_CHAR_SUGGESTIONS = [
+  { name: 'Reze (Chainsaw Man)', setting: 'Yağmurlu bir akşam, küçük bir kafede cam kenarında karşılaşıyoruz.', voice: 'Aoede' },
+  { name: 'Asuka Langley (Evangelion)', setting: 'Tokyo-3 akşamında bir sokak kenarı kafesinde sohbet ediyoruz.', voice: 'Kore' },
+  { name: 'Kana Arima (Oshi no Ko)', setting: 'Tiyatro provası sonrası kuliste soluklanıyoruz.', voice: 'Leda' },
+  { name: 'Rei Ayanami (Evangelion)', setting: 'Sessiz bir tren istasyonunda gece trenini bekliyoruz.', voice: 'Aoede' },
+  { name: 'Gojo Satoru (Jujutsu Kaisen)', setting: 'Tokyo sokaklarında tatlıcı ararken muhabbet ediyoruz.', voice: 'Fenrir' },
+  { name: 'Sherlock Holmes', setting: '221B Baker Street, şömine başında gizemli bir vakayı çözüyoruz.', voice: 'Fenrir' }
+];
+
 function openRpSetupModal() {
   const presetsEl = document.getElementById('rpPresetBtns');
   if (presetsEl) {
     presetsEl.innerHTML = RP_PRESETS.map(p =>
       `<button type="button" class="pill-opt" onclick="applyRpPreset('${p.id}')">${p.label}</button>`
+    ).join('');
+  }
+  const charRow = document.getElementById('rpCharQuickChips');
+  if (charRow) {
+    charRow.innerHTML = RP_CHAR_SUGGESTIONS.map((c, i) =>
+      `<button type="button" class="pill-opt" onclick="pickRpCharSuggestion(${i})">✨ ${esc(c.name)}</button>`
     ).join('');
   }
   if (activeRpSession) {
@@ -983,8 +1010,82 @@ function openRpSetupModal() {
     document.getElementById('rpUserRoleInput').value = activeRpSession.userRole || 'Kendim';
     document.getElementById('rpSettingInput').value = activeRpSession.setting || '';
     document.getElementById('rpLangInput').value = activeRpSession.language || 'Türkçe';
+    const vSel = document.getElementById('rpVoiceSelect');
+    if (vSel) vSel.value = activeRpSession.voice || '';
   }
   openModal('rpSetupModal');
+}
+
+function pickRpCharSuggestion(idx) {
+  const c = RP_CHAR_SUGGESTIONS[idx];
+  if (!c) return;
+  const qInp = document.getElementById('rpCharQuickInput');
+  if (qInp) qInp.value = c.name;
+  document.getElementById('rpTitleInput').value = `${c.name} ile RP`;
+  document.getElementById('rpAiRoleInput').value = c.name;
+  document.getElementById('rpSettingInput').value = c.setting;
+  const vSel = document.getElementById('rpVoiceSelect');
+  if (vSel) vSel.value = c.voice || '';
+}
+
+function startQuickCharacterRp() {
+  const charName = document.getElementById('rpCharQuickInput')?.value.trim();
+  if (!charName) {
+    showToast('Önce RP yapmak istediğin karakterin adını yaz (ör. Reze, Asuka, Sherlock Holmes).');
+    return;
+  }
+  const customSetting = document.getElementById('rpSettingInput')?.value.trim() || `${charName} ile doğal ve sürükleyici bir karşılaşma`;
+  const lang = document.getElementById('rpLangInput')?.value.trim() || 'Türkçe';
+  const voice = document.getElementById('rpVoiceSelect')?.value || '';
+
+  const rp = {
+    title: `${charName} RP`,
+    characterName: charName,
+    aiRole: charName,
+    userRole: document.getElementById('rpUserRoleInput')?.value.trim() || 'Kendim',
+    setting: customSetting,
+    language: lang,
+    voice,
+    rules: `${charName} karakterinin orijinal kişiliği, konuşma üslubu, jestleri, dünya görüşü ve ikonik tavırlarına %100 sadık kal!`
+  };
+  closeModal('rpSetupModal');
+  toggleChat(true);
+  startRpMode(rp, true);
+  sendQuickChat(`🎭 Şimdi tamamen "${charName}" karakterine bürün! Sahneyi kısa ve sinematik şekilde kurup ${charName} olarak ilk repliğini söyle.`);
+}
+
+async function aiFillCharacterRp() {
+  const charName = document.getElementById('rpCharQuickInput')?.value.trim() || document.getElementById('rpAiRoleInput')?.value.trim();
+  if (!charName) {
+    showToast('Önce yukarıya bir karakter adı yaz!');
+    return;
+  }
+  if (typeof geminiGenerateJsonWithFallback !== 'function') {
+    pickRpCharSuggestion(0);
+    return;
+  }
+  showToast(`🤖 "${charName}" için RP profili hazırlanıyor...`);
+  try {
+    const res = await geminiGenerateJsonWithFallback([{
+      text: `"${charName}" karakteriyle sürükleyici bir Roleplay senaryosu oluştur.
+SADECE geçerli JSON döndür:
+{"title":"Kısa RP Başlığı","aiRole":"Karakterin adı ve kısa kimliği","setting":"Atmosferik 1-2 cümlelik ortam","rules":"Bu karakterin konuşma tarzı, karakteristik tavırları ve ipuçları","voice":"Aoede|Leda|Kore|Zephyr|Puck|Fenrir"}`
+    }], { temperature: 0.7 });
+    let txt = String(res.text || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
+    const fb = txt.indexOf('{'); const lb = txt.lastIndexOf('}');
+    if (fb !== -1 && lb > fb) txt = txt.slice(fb, lb + 1);
+    const p = JSON.parse(txt);
+    document.getElementById('rpTitleInput').value = p.title || `${charName} RP`;
+    document.getElementById('rpAiRoleInput').value = p.aiRole || charName;
+    document.getElementById('rpSettingInput').value = p.setting || '';
+    const vSel = document.getElementById('rpVoiceSelect');
+    if (vSel && p.voice) vSel.value = p.voice;
+    showToast(`✨ "${charName}" RP profili dolduruldu! Başlatabilirsin.`);
+  } catch (err) {
+    document.getElementById('rpTitleInput').value = `${charName} RP`;
+    document.getElementById('rpAiRoleInput').value = charName;
+    showToast('Manuel alanlar karakter adına göre dolduruldu!');
+  }
 }
 
 function applyRpPreset(presetId) {
@@ -999,11 +1100,13 @@ function applyRpPreset(presetId) {
 
 function startRpMode(rpConfig, openFreshSession = false) {
   activeRpSession = {
-    title: String(rpConfig.title || 'Roleplay').trim(),
-    aiRole: String(rpConfig.aiRole || 'Karakter').trim(),
+    title: String(rpConfig.title || (rpConfig.characterName ? `${rpConfig.characterName} RP` : 'Roleplay')).trim(),
+    characterName: String(rpConfig.characterName || '').trim(),
+    aiRole: String(rpConfig.aiRole || rpConfig.characterName || 'Karakter').trim(),
     userRole: String(rpConfig.userRole || 'Kendim').trim(),
     setting: String(rpConfig.setting || '').trim(),
     language: String(rpConfig.language || 'Türkçe').trim(),
+    voice: String(rpConfig.voice || '').trim(),
     rules: String(rpConfig.rules || '').trim()
   };
   if (openFreshSession) {
@@ -1027,10 +1130,12 @@ function startCustomRpForm(e) {
   e.preventDefault();
   const rp = {
     title: document.getElementById('rpTitleInput').value.trim(),
+    characterName: document.getElementById('rpCharQuickInput')?.value.trim() || '',
     aiRole: document.getElementById('rpAiRoleInput').value.trim(),
     userRole: document.getElementById('rpUserRoleInput').value.trim() || 'Kendim',
     setting: document.getElementById('rpSettingInput').value.trim(),
-    language: document.getElementById('rpLangInput').value.trim() || 'Türkçe'
+    language: document.getElementById('rpLangInput').value.trim() || 'Türkçe',
+    voice: document.getElementById('rpVoiceSelect')?.value || ''
   };
   if (!rp.title || !rp.aiRole) return;
   closeModal('rpSetupModal');
@@ -1041,14 +1146,18 @@ function startCustomRpForm(e) {
 
 function getActiveRpPromptBlock() {
   if (!activeRpSession || !activeRpSession.title) return '';
+  const charLine = activeRpSession.characterName
+    ? `- Canlandırdığın Karakter: ${activeRpSession.characterName} (Bu karakterin bilinen orijinal kişiliği, konuşma tarzı, beden dili, tepkileri ve evren bilgisine %100 sadık kal! Asla karakterden çıkma!)`
+    : '';
   return `🎭 AKTİF ROLEPLAY (RP) MODU — EN YÜKSEK ÖNCELİK!
 - Senaryo: ${activeRpSession.title}
+${charLine}
 - Senin Rolün: ${activeRpSession.aiRole}
 - Kullanıcının Rolü: ${activeRpSession.userRole || 'Kullanıcı'}
 - Sahne & Ortam: ${activeRpSession.setting || 'Doğal ve sürükleyici ortam'}
 - Konuşma Dili: ${activeRpSession.language || 'Türkçe'}
 ${activeRpSession.rules ? '- Ek Kurallar: ' + activeRpSession.rules : ''}
-- RP KURALLARI: %100 rolün içinde kal! Gerçekçi, sürükleyici ve akıcı diyalog kur, kullanıcıyı konuşturacak açık uçlu tepkiler ver. Eğer yabancı dil pratiği RP'siyse o dilde konuş ve yalnızca gerekiyorsa en alta kısa parantez içi ipucu ekle. Kullanıcı RP'yi bitirmek isterse {"type":"rp_stop"} kullan.`;
+- RP KURALLARI: %100 rolün içinde kal! Gerçekçi, sürükleyici ve akıcı diyalog kur, kısa *eylem/mimik* ifadeleriyle sahneyi yaşat, kullanıcıyı konuşturacak açık uçlu tepkiler ver. Eğer yabancı dil pratiği RP'siyse o dilde konuş ve yalnızca gerekiyorsa en alta kısa parantez içi ipucu ekle. Kullanıcı RP'yi bitirmek isterse {"type":"rp_stop"} kullan.`;
 }
 
 function promptQuickChatImageGen() {

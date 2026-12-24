@@ -55,15 +55,18 @@ const MOOD_META = [
 ];
 
 const HAIR_STYLE_LIST = [
-  { id: 'long',      label: 'Uzun Düz' },
-  { id: 'twintails', label: 'Çift At Kuyruğu' },
-  { id: 'wavy',      label: 'Dalgalı Uzun' },
-  { id: 'bob',       label: 'Kısa Bob' },
-  { id: 'ponytail',  label: 'At Kuyruğu' },
-  { id: 'hime',      label: 'Hime Kesim' },
-  { id: 'buns',      label: 'Çift Topuz' },
-  { id: 'wolf',      label: 'Wolf Cut' },
-  { id: 'braid',     label: 'Yan Örgü' }
+  { id: 'sleek_bob',     label: '✨ Parlak Anime Bob' },
+  { id: 'messy_bun',     label: '💫 Dağınık Ense Topuz' },
+  { id: 'layered_short', label: '❄️ Katlı Kısa Kesim' },
+  { id: 'long',          label: 'Uzun Düz' },
+  { id: 'twintails',     label: 'Çift At Kuyruğu' },
+  { id: 'wavy',          label: 'Dalgalı Uzun' },
+  { id: 'bob',           label: 'Kısa Bob' },
+  { id: 'ponytail',      label: 'At Kuyruğu' },
+  { id: 'hime',          label: 'Hime Kesim' },
+  { id: 'buns',          label: 'Çift Topuz' },
+  { id: 'wolf',          label: 'Wolf Cut' },
+  { id: 'braid',         label: 'Yan Örgü' }
 ];
 
 const EYE_STYLE_LIST = [
@@ -75,24 +78,31 @@ const EYE_STYLE_LIST = [
 ];
 
 const OUTFIT_LIST = [
-  { id: 'sailor',     label: '🎀 Okul Üniforması' },
-  { id: 'blazer',     label: '🏫 Akademi Ceket' },
-  { id: 'hoodie',     label: '🎧 Lo-Fi Hoodie' },
-  { id: 'cardigan',   label: '🧶 Örgü Hırka' },
-  { id: 'yukata',     label: '👘 Kyoto Yukata' },
-  { id: 'mage',       label: '✨ Yıldız Büyücü' },
-  { id: 'maid',       label: '🍰 Kafe Maid' },
-  { id: 'streetwear', label: '🛹 Streetwear' },
-  { id: 'gothic',     label: '🖤 Gotik Lolita' },
-  { id: 'cyber',      label: '⚡ Siber Neon' },
-  { id: 'sporty',     label: '🏃 Spor Takım' },
-  { id: 'pajama',         label: '🌙 Pijama' },
-  { id: 'sundress',       label: '🌻 Yazlık Elbise' },
-  { id: 'trench',         label: '🧥 Kışlık Trençkot' },
-  { id: 'evening_dress',  label: '💃 Gece Elbisesi' },
-  { id: 'office',         label: '👔 Şık Ofis' },
-  { id: 'leather_jacket', label: '🖤 Deri Ceket' },
-  { id: 'kimono_modern',  label: '🌺 Modern Kimono' }
+  { id: 'lace_goth',        label: '🖤 Dantel Elbise & Jartiyer' },
+  { id: 'idol_street',      label: '⭐ İdol Sokak & Bot' },
+  { id: 'bomber_crop',      label: '🔥 Bomber Ceket & Crop' },
+  { id: 'denim_chic',       label: '👖 Kot Ceket & Crop' },
+  { id: 'offshoulder_knit', label: '❄️ Açık Omuz Triko' },
+  { id: 'plaid_slit',       label: '🎸 Yırtmaçlı Ekose' },
+  { id: 'boho_chiffon',     label: '🎀 Şifon & Katlı Elbise' },
+  { id: 'evening_dress',    label: '💃 Gece Elbisesi' },
+  { id: 'office',           label: '👔 Şık Ofis' },
+  { id: 'leather_jacket',   label: '🖤 Deri Ceket' },
+  { id: 'kimono_modern',    label: '🌺 Modern Kimono' },
+  { id: 'sailor',           label: '🎀 Okul Üniforması' },
+  { id: 'blazer',           label: '🏫 Akademi Ceket' },
+  { id: 'hoodie',           label: '🎧 Lo-Fi Hoodie' },
+  { id: 'cardigan',         label: '🧶 Örgü Hırka' },
+  { id: 'yukata',           label: '👘 Kyoto Yukata' },
+  { id: 'mage',             label: '✨ Yıldız Büyücü' },
+  { id: 'maid',             label: '🍰 Kafe Maid' },
+  { id: 'streetwear',       label: '🛹 Streetwear' },
+  { id: 'gothic',           label: '🖤 Gotik Lolita' },
+  { id: 'cyber',            label: '⚡ Siber Neon' },
+  { id: 'sporty',           label: '🏃 Spor Takım' },
+  { id: 'pajama',           label: '🌙 Pijama' },
+  { id: 'sundress',         label: '🌻 Yazlık Elbise' },
+  { id: 'trench',           label: '🧥 Kışlık Trençkot' }
 ];
 
 const LEGWEAR_LIST = [
@@ -107,24 +117,28 @@ const SHOE_LIST = [
   { id: 'loafers',  label: 'Makosen' },
   { id: 'sneakers', label: 'Spor Ayakkabı' },
   { id: 'boots',    label: 'Kısa Bot' },
-  { id: 'maryjane', label: 'Tokalı' },
+  { id: 'maryjane', label: 'Topuklu / Tokalı' },
   { id: 'slippers', label: 'Terlik / Sandalet' }
 ];
 
 const ACCESSORY_LIST = [
-  { id: 'none',       label: 'Yok' },
-  { id: 'sakura',     label: '🌸 Sakura Toka' },
-  { id: 'cat',        label: '🐱 Kedi Kulağı' },
-  { id: 'fox',        label: '🦊 Tilki Kulağı' },
-  { id: 'bunny',      label: '🐰 Tavşan Kulağı' },
-  { id: 'headphones', label: '🎧 Kulaklık' },
-  { id: 'ribbon',     label: '🎀 Kurdele' },
-  { id: 'star',       label: '⭐ Yıldız Toka' },
-  { id: 'beret',      label: '🎨 Bere' },
-  { id: 'halo',       label: '😇 Melek Halesi' },
-  { id: 'horns',      label: '😈 Mini Boynuz' },
-  { id: 'witchhat',   label: '🧙‍♀️ Cadı Şapkası' },
-  { id: 'crown',      label: '👑 Mini Taç' }
+  { id: 'none',            label: 'Yok' },
+  { id: 'head_sunglasses', label: '🕶️ Başta Güneş Gözlüğü' },
+  { id: 'headband',        label: '🎀 Saç Bandı' },
+  { id: 'choker',          label: '🖤 Choker Kolye' },
+  { id: 'earrings',        label: '✨ Halka Küpe' },
+  { id: 'sakura',          label: '🌸 Sakura Toka' },
+  { id: 'cat',             label: '🐱 Kedi Kulağı' },
+  { id: 'fox',             label: '🦊 Tilki Kulağı' },
+  { id: 'bunny',           label: '🐰 Tavşan Kulağı' },
+  { id: 'headphones',      label: '🎧 Kulaklık' },
+  { id: 'ribbon',          label: '🎀 Kurdele' },
+  { id: 'star',            label: '⭐ Yıldız Toka' },
+  { id: 'beret',           label: '🎨 Bere' },
+  { id: 'halo',            label: '😇 Melek Halesi' },
+  { id: 'horns',           label: '😈 Mini Boynuz' },
+  { id: 'witchhat',        label: '🧙‍♀️ Cadı Şapkası' },
+  { id: 'crown',           label: '👑 Mini Taç' }
 ];
 
 const EYEWEAR_LIST = [
@@ -289,7 +303,29 @@ function buildArticulatedArmsSvg(mood, skin, sleeveCol, sleeveStroke, isShortSle
   };
 }
 
+function buildCustomPortraitHtml(cfg, mood = 'normal', mode = 'full') {
+  const url = cfg.customPortraitUrl || '';
+  if (!url) return '';
+  const fxMap = {
+    happy: '💖', love: '💘', affectionate: '💞', playful: '😜', laughing: '😆',
+    surprised: '❗', pouting: '💨', shy: '💕', excited: '✨', focus: '🔥',
+    sleepy: 'zZz', thinking: '💭', smug: '✨', angry: '💢', sad: '💧'
+  };
+  const fx = mode === 'full' && fxMap[mood]
+    ? `<span class="custom-port-fx">${fxMap[mood]}</span>`
+    : '';
+  return `
+    <div class="custom-port-wrap ${mode === 'portrait' ? 'is-avatar' : 'is-full'}">
+      <img src="${url}" alt="${esc(cfg.name || 'Hana')}" class="custom-port-img" draggable="false">
+      ${fx}
+    </div>
+  `;
+}
+
 function buildAnimeSVG(cfg, mood = 'normal', idPrefix = 'main', mode = 'full') {
+  if (cfg && cfg.artStyle === 'custom_img' && cfg.customPortraitUrl) {
+    return buildCustomPortraitHtml(cfg, mood, mode);
+  }
   if (cfg && cfg.artStyle === 'vn' && typeof buildVisualNovelAnimeSVG === 'function') {
     return buildVisualNovelAnimeSVG(cfg, mood, idPrefix, mode);
   }
@@ -306,7 +342,11 @@ function buildAnimeSVG(cfg, mood = 'normal', idPrefix = 'main', mode = 'full') {
   const acLight = lightenHex(ac, 36);
   const skin = getSkinPalette(cfg.skinTone);
   const eyeStyle = cfg.eyeStyle || 'classic';
-  const outfit = cfg.outfit || 'sailor';
+  const chibiOutfitFallback = {
+    lace_goth: 'gothic', idol_street: 'sailor', bomber_crop: 'leather_jacket',
+    denim_chic: 'streetwear', offshoulder_knit: 'cardigan', plaid_slit: 'office', boho_chiffon: 'sundress'
+  };
+  const outfit = chibiOutfitFallback[cfg.outfit] || cfg.outfit || 'sailor';
   const legwear = cfg.legwear || 'thighhigh';
   const shoes = cfg.shoes || 'loafers';
   const backAcc = cfg.backAcc || 'none';
@@ -1101,8 +1141,10 @@ function renderCompanion() {
 
   const isMin = !!state.companion.minimized;
   const isVn = state.companion.artStyle === 'vn';
+  const isCustomImg = state.companion.artStyle === 'custom_img' && !!state.companion.customPortraitUrl;
   stage.classList.toggle('minimized', isMin);
   stage.classList.toggle('vn-mode', isVn && !isMin);
+  stage.classList.toggle('custom-img-mode', isCustomImg && !isMin);
   applyMoodClassesToEl(stage, companionMood);
 
   const minBtn = document.getElementById('minCompBtn');
@@ -1116,6 +1158,8 @@ function renderCompanion() {
   // Live animated Hana inside PDF/Photo Reader AI Studio!
   const prStage = document.getElementById('prCompanionStage');
   if (prStage && document.getElementById('pdfReaderOverlay')?.classList.contains('open')) {
+    prStage.classList.toggle('vn-mode', isVn);
+    prStage.classList.toggle('custom-img-mode', isCustomImg);
     applyMoodClassesToEl(prStage, companionMood);
     prStage.innerHTML = buildAnimeSVG(state.companion, companionMood, 'pr_comp', 'full');
   }
@@ -1124,6 +1168,8 @@ function renderCompanion() {
   if (studioOpen) {
     const prev = document.getElementById('studioSvgPreview');
     if (prev) {
+      prev.classList.toggle('vn-mode', isVn);
+      prev.classList.toggle('custom-img-mode', isCustomImg);
       applyMoodClassesToEl(prev, companionMood);
       prev.innerHTML = buildAnimeSVG(state.companion, companionMood, 'studio', 'full');
     }
@@ -1277,11 +1323,20 @@ let petCombo = 0;
 let lastHiddenTs = 0;
 let lastTabQuipTs = 0;
 
+const ALL_MICRO_ANIMS = [
+  'anim-hop', 'anim-stretch', 'anim-twirl', 'anim-peek', 'anim-nod',
+  'anim-wave', 'anim-hair-flip', 'anim-giggle', 'anim-sway-cute', 'anim-blush-fidget', 'anim-curious-lean'
+];
+
 function playCompanionMicroAnim(animClass, ms = 1100) {
-  const targets = [document.getElementById('companionStage'), document.getElementById('prCompanionStage')];
+  const targets = [
+    document.getElementById('companionStage'),
+    document.getElementById('prCompanionStage'),
+    document.getElementById('studioSvgPreview')
+  ];
   targets.forEach(t => {
     if (!t) return;
-    t.classList.remove('anim-hop', 'anim-stretch', 'anim-twirl', 'anim-peek', 'anim-nod');
+    t.classList.remove(...ALL_MICRO_ANIMS);
     void t.offsetWidth;
     t.classList.add(animClass);
   });
@@ -1403,44 +1458,65 @@ function scheduleNaturalBlink() {
 }
 scheduleNaturalBlink();
 
-// Smooth GPU Eye + Head Parallax following pointer
-let eyeTrackRaf = 0;
+// Spring-Interpolated Smooth Eye + Head Parallax following pointer (Live2D Inertia!)
+const parallaxState = {
+  tx: 0, ty: 0, cx: 0, cy: 0, running: false
+};
 let lastPointerX = 0;
 let lastPointerY = 0;
+
+function stepSmoothParallax() {
+  const targets = [
+    document.getElementById('companionStage'),
+    document.getElementById('studioSvgPreview'),
+    document.getElementById('prCompanionStage')
+  ];
+  let anyActive = false;
+  const lerp = 0.16;
+  parallaxState.cx += (parallaxState.tx - parallaxState.cx) * lerp;
+  parallaxState.cy += (parallaxState.ty - parallaxState.cy) * lerp;
+
+  for (const el of targets) {
+    if (!el || el.offsetParent === null) continue;
+    anyActive = true;
+    const r = el.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height * 0.24;
+    const dx = parallaxState.cx - cx;
+    const dy = parallaxState.cy - cy;
+    const dist = Math.hypot(dx, dy) || 1;
+    const eyeX = Math.max(-3.6, Math.min(3.6, (dx / dist) * Math.min(3.6, dist / 58)));
+    const eyeY = Math.max(-2.4, Math.min(2.4, (dy / dist) * Math.min(2.4, dist / 72)));
+    const headX = (eyeX * 0.85).toFixed(2);
+    const headY = (eyeY * 0.68).toFixed(2);
+    const headRot = (eyeX * 1.15).toFixed(2);
+    el.style.setProperty('--eye-x', eyeX.toFixed(2) + 'px');
+    el.style.setProperty('--eye-y', eyeY.toFixed(2) + 'px');
+    el.style.setProperty('--head-x', headX + 'px');
+    el.style.setProperty('--head-y', headY + 'px');
+    el.style.setProperty('--head-rot', headRot + 'deg');
+  }
+
+  const stillMoving = Math.hypot(parallaxState.tx - parallaxState.cx, parallaxState.ty - parallaxState.cy) > 0.6;
+  if (anyActive && stillMoving) {
+    requestAnimationFrame(stepSmoothParallax);
+  } else {
+    parallaxState.running = false;
+  }
+}
+
 document.addEventListener('mousemove', e => {
   lastPointerX = e.clientX;
   lastPointerY = e.clientY;
-  if (eyeTrackRaf) return;
-  eyeTrackRaf = requestAnimationFrame(() => {
-    eyeTrackRaf = 0;
-    const targets = [
-      document.getElementById('companionStage'),
-      document.getElementById('studioSvgPreview'),
-      document.getElementById('prCompanionStage')
-    ];
-    for (const el of targets) {
-      if (!el || el.offsetParent === null) continue;
-      const r = el.getBoundingClientRect();
-      const cx = r.left + r.width / 2;
-      const cy = r.top + r.height * 0.28;
-      const dx = lastPointerX - cx;
-      const dy = lastPointerY - cy;
-      const dist = Math.hypot(dx, dy) || 1;
-      const eyeX = Math.max(-3.4, Math.min(3.4, (dx / dist) * Math.min(3.4, dist / 60)));
-      const eyeY = Math.max(-2.2, Math.min(2.2, (dy / dist) * Math.min(2.2, dist / 75)));
-      const headX = (eyeX * 0.75).toFixed(2);
-      const headY = (eyeY * 0.65).toFixed(2);
-      const headRot = (eyeX * 0.95).toFixed(2);
-      el.style.setProperty('--eye-x', eyeX.toFixed(2) + 'px');
-      el.style.setProperty('--eye-y', eyeY.toFixed(2) + 'px');
-      el.style.setProperty('--head-x', headX + 'px');
-      el.style.setProperty('--head-y', headY + 'px');
-      el.style.setProperty('--head-rot', headRot + 'deg');
-    }
-  });
+  parallaxState.tx = e.clientX;
+  parallaxState.ty = e.clientY;
+  if (!parallaxState.running) {
+    parallaxState.running = true;
+    requestAnimationFrame(stepSmoothParallax);
+  }
 });
 
-// Autonomous idle micro-life + micro-animations + tab & welcome-back awareness
+// Autonomous idle micro-life + expressive animations (wave, hair-flip, giggle, sway, stretch, blush-fidget)
 function startCompanionIdleLife() {
   clearInterval(idleLifeTimer);
   idleLifeTimer = setInterval(() => {
@@ -1453,26 +1529,99 @@ function startCompanionIdleLife() {
 
     const hr = new Date().getHours();
     const r = Math.random();
-    if ((hr >= 23 || hr < 5) && r < 0.45) {
+    if ((hr >= 23 || hr < 5) && r < 0.42) {
       setCompanionMood('sleepy', 3600);
-      playCompanionMicroAnim('anim-stretch', 1200);
-    } else if (r < 0.24) {
+      playCompanionMicroAnim('anim-stretch', 1300);
+    } else if (r < 0.16) {
       setCompanionMood('thinking', 2800);
-      playCompanionMicroAnim('anim-peek', 1000);
-    } else if (r < 0.46) {
+      playCompanionMicroAnim('anim-curious-lean', 1200);
+    } else if (r < 0.32) {
       setCompanionMood('happy', 2600);
-      playCompanionMicroAnim('anim-hop', 1100);
-    } else if (r < 0.65) {
+      playCompanionMicroAnim('anim-wave', 1250);
+    } else if (r < 0.48) {
+      setCompanionMood('smug', 2500);
+      playCompanionMicroAnim('anim-hair-flip', 1150);
+    } else if (r < 0.64) {
       setCompanionMood('playful', 2500);
-      playCompanionMicroAnim('anim-twirl', 1000);
-    } else if (r < 0.80) {
-      setCompanionMood('smug', 2400);
+      playCompanionMicroAnim('anim-sway-cute', 1300);
+    } else if (r < 0.78) {
+      setCompanionMood('laughing', 2200);
+      playCompanionMicroAnim('anim-giggle', 1100);
+    } else if (r < 0.90) {
+      setCompanionMood('shy', 2400);
+      playCompanionMicroAnim('anim-blush-fidget', 1250);
     } else {
-      playCompanionMicroAnim('anim-stretch', 1100);
+      playCompanionMicroAnim('anim-stretch', 1200);
     }
-  }, 26000);
+  }, 22000);
 }
 startCompanionIdleLife();
+
+// Real-time presence & circadian rhythm context for psychological realism!
+function getCompanionPresenceContext() {
+  const now = new Date();
+  const hr = now.getHours();
+  let timeVibe = 'gündüz, zinde ve aktif';
+  if (hr >= 5 && hr < 11) timeVibe = 'sabah, yeni uyanmış ve ferah';
+  else if (hr >= 11 && hr < 17) timeVibe = 'öğleden sonra, enerjik';
+  else if (hr >= 17 && hr < 22) timeVibe = 'akşam, rahat ve samimi';
+  else timeVibe = 'gece yarısı, loş, derin ve daha içten/yumuşak';
+
+  const lastAt = Number(state?.companion?.lastInteractionAt) || Date.now();
+  const minsAgo = Math.max(0, Math.round((Date.now() - lastAt) / 60000));
+  let gapDesc = 'şu an aktif sohbettesiniz';
+  if (minsAgo >= 360) gapDesc = `${Math.round(minsAgo / 60)} saattir konuşmuyordunuz (özlemiş veya doğalca "nerelerdeydin" hissi verebilirsin)`;
+  else if (minsAgo >= 45) gapDesc = `${minsAgo} dakika sonra tekrar yazdı`;
+
+  return `Anlık Zaman & Ruh Hali Bağlamı: Saat ${String(hr).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} (${timeVibe}) | Etkileşim aralığı: ${gapDesc} | Şu anki ruh halin: ${companionMood}.`;
+}
+
+function uploadCustomCompanionPortrait(event) {
+  const file = event?.target?.files?.[0];
+  if (event?.target) event.target.value = '';
+  if (!file) return;
+  const finish = dataUrl => {
+    state.companion.customPortraitUrl = dataUrl;
+    state.companion.artStyle = 'custom_img';
+    saveState();
+    renderStudioControls();
+    renderCompanion();
+    showToast('Özel karakter görselin yüklendi! 🖼️✨');
+  };
+  if (typeof compressImageFile === 'function') {
+    compressImageFile(file, 720, 0.86).then(r => finish(r.fullDataUrl)).catch(() => showToast('Görsel yüklenemedi.'));
+  } else {
+    const reader = new FileReader();
+    reader.onload = () => finish(reader.result);
+    reader.readAsDataURL(file);
+  }
+}
+
+async function generateCustomCompanionPortrait() {
+  if (typeof generateVisualWithGemini !== 'function') {
+    showToast('Önce Gemini API anahtarını aktif etmelisin.');
+    return;
+  }
+  const c = state.companion;
+  const desc = prompt('AI ile nasıl bir anime karakter portresi oluştursun?', `Modern high-detail anime girl illustration, ${c.hairColor} ${c.hairStyle} hair, ${c.eyeColor} jewel eyes, stylish ${c.outfit} outfit, Oshi no Ko / Chainsaw Man clean cel-shaded art style, charming confident smile, clean soft studio background`);
+  if (!desc || !desc.trim()) return;
+  try {
+    showToast('✨ Özel anime karakter portren çiziliyor...');
+    const vis = await generateVisualWithGemini(desc.trim(), { title: c.name || 'Hana', style: 'photo' });
+    if (vis && vis.kind === 'image' && vis.dataUrl) {
+      state.companion.customPortraitUrl = vis.dataUrl;
+      state.companion.artStyle = 'custom_img';
+      saveState();
+      renderStudioControls();
+      renderCompanion();
+      showToast('AI karakter portren hazır ve uygulandı! ✨🎨');
+    } else {
+      showToast('AI görsel üretemedi, istersen kendi görselini yükleyebilirsin.');
+    }
+  } catch (err) {
+    showToast('Portre üretilemedi: ' + err.message);
+  }
+}
 
 function notifyCompanionTabChange(tabId) {
   if (!state?.companion || state.companion.hidden || state.companion.idleLife === false) return;
@@ -1525,6 +1674,7 @@ function onChatInputTyping() {
   }
   if (companionMood === 'normal' || companionMood === 'sleepy') {
     setCompanionMood('thinking', 2200);
+    playCompanionMicroAnim('anim-curious-lean', 1050);
   } else {
     clearTimeout(typingMoodTimer);
     typingMoodTimer = setTimeout(() => {
@@ -1630,9 +1780,14 @@ function renderStudioControls() {
   const artRow = document.getElementById('artStyleOpts');
   if (artRow) {
     artRow.innerHTML = [
-      { id: 'chibi', label: '🌸 Tatlı Chibi' },
-      { id: 'vn',    label: '✨ Gerçekçi Anime (Visual Novel)' }
-    ].map(a => `<button type="button" class="pill-opt ${(c.artStyle || 'chibi') === a.id ? 'active' : ''}" onclick="updateCharField('artStyle','${a.id}')">${a.label}</button>`).join('');
+      { id: 'vn',         label: '✨ Gerçekçi Anime (VN)' },
+      { id: 'chibi',      label: '🌸 Tatlı Chibi' },
+      { id: 'custom_img', label: '🖼️ Kendi Görselin / AI Portre' }
+    ].map(a => `<button type="button" class="pill-opt ${(c.artStyle || 'vn') === a.id ? 'active' : ''}" onclick="updateCharField('artStyle','${a.id}')">${a.label}</button>`).join('');
+  }
+  const customPortBox = document.getElementById('customPortraitControls');
+  if (customPortBox) {
+    customPortBox.style.display = (c.artStyle === 'custom_img') ? 'flex' : 'none';
   }
 
   const moodRow = document.getElementById('studioMoodBtns');
