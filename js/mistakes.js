@@ -301,6 +301,9 @@ function openMistakeDetail(id) {
     solBox.textContent = m.solution || 'Bu soru için kayıtlı çözüm metni yok.';
     solBox.style.display = 'none';
     solBtn.textContent = '👁️ Çözümü Göster';
+    const aiBtn = document.getElementById('mDetAiSolveBtn');
+    if (aiBtn) aiBtn.textContent = m.solution ? '🔄 AI ile Yeniden Çöz' : '🤖 AI ile Çözüm Çıkar';
+
 
     document.getElementById('mDetReviewCount').textContent = String(m.reviewCount || 0);
     document.getElementById('mDetMasterBtn').textContent = m.mastered ? '↩️ Tekrara Al' : '✅ Öğrenildi İşaretle';
@@ -308,6 +311,45 @@ function openMistakeDetail(id) {
 
     openModal('mistakeDetailModal');
 }
+async function generateAiSolutionForMistake() {
+  const m = mistakesCache.find(x => x.id === activeMistakeId);
+  if (!m || typeof solveQuestionWithGemini !== 'function') return;
+
+  const btn = document.getElementById('mDetAiSolveBtn');
+  const solBox = document.getElementById('mDetSolutionBox');
+  const solToggle = document.getElementById('mDetToggleSolBtn');
+
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Çözülüyor...'; }
+  if (solBox) {
+    solBox.style.display = 'block';
+    solBox.textContent = '🤖 AI soruyu inceliyor ve adım adım çözüm hazırlıyor...';
+  }
+  if (solToggle) solToggle.textContent = '🙈 Çözümü Gizle';
+
+  try {
+    const res = await solveQuestionWithGemini(m, statusTxt => {
+      if (solBox) solBox.textContent = statusTxt;
+    });
+    openMistakeDetail(m.id);
+    const boxAfter = document.getElementById('mDetSolutionBox');
+    const togAfter = document.getElementById('mDetToggleSolBtn');
+    if (boxAfter) boxAfter.style.display = 'block';
+    if (togAfter) togAfter.textContent = '🙈 Çözümü Gizle';
+    renderMistakes();
+    showToast(`Çözüm kaydedildi${res.correctAnswer ? ' (Cevap: ' + res.correctAnswer + ')' : ''}! ✨`);
+    reactCompanion('happy', `${m.topic} sorusunun çözümünü çıkardım ve kaydettim ✨`);
+  } catch (err) {
+    if (solBox) solBox.textContent = '⚠️ Çözüm çıkarılamadı: ' + (err.message || 'Tekrar dene.');
+    showToast('AI çözüm hatası: ' + err.message);
+  } finally {
+    const btnAfter = document.getElementById('mDetAiSolveBtn');
+    if (btnAfter) {
+      btnAfter.disabled = false;
+      btnAfter.textContent = m.solution ? '🔄 AI ile Yeniden Çöz' : '🤖 AI ile Çözüm Çıkar';
+    }
+  }
+}
+
 
 function toggleMistakeSolution() {
     const solBox = document.getElementById('mDetSolutionBox');

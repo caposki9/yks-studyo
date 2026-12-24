@@ -217,6 +217,9 @@ function renderSolverQuestion() {
     sumEl.style.display = 'none';
   }
   document.getElementById('solverSolBody').textContent = q.solution || 'Bu soru için kayıtlı çözüm metni bulunmuyor.';
+  const sAiBtn = document.getElementById('solverAiSolveBtn');
+  if (sAiBtn) sAiBtn.textContent = q.solution ? '🔄 AI ile Yeniden Çöz' : '🤖 AI ile Çözüm Çıkar';
+
 
   const curChoice = solverChoices[solverIndex];
   document.querySelectorAll('#solverChoices .choice-btn').forEach(b => {
@@ -254,6 +257,47 @@ function setSolverChoice(letter) {
   });
   renderSolverNavStrip();
 }
+async function generateAiSolutionForSolver() {
+  if (!solverExam) return;
+  const q = solverExam.questions[solverIndex];
+  if (!q || typeof solveQuestionWithGemini !== 'function') return;
+
+  const btn = document.getElementById('solverAiSolveBtn');
+  const card = document.getElementById('solverSolutionCard');
+  const body = document.getElementById('solverSolBody');
+  const sumEl = document.getElementById('solverSolSummary');
+  const toggleBtn = document.getElementById('solverSolToggleBtn');
+
+  card.classList.add('open');
+  if (toggleBtn) toggleBtn.textContent = '🙈 Çözümü Gizle';
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Çözülüyor...'; }
+  if (body) body.textContent = '🤖 AI soruyu inceliyor ve adım adım çözüm hazırlıyor...';
+
+  try {
+    const res = await solveQuestionWithGemini(q, statusTxt => {
+      if (body) body.textContent = statusTxt;
+    });
+    if (res.correctAnswer) {
+      solverAnswerKeys[solverIndex] = res.correctAnswer;
+    }
+    if (sumEl) {
+      const keyTxt = solverAnswerKeys[solverIndex] ? ` (Doğru Şık: ${solverAnswerKeys[solverIndex]})` : '';
+      sumEl.textContent = (res.summary ? '💡 Püf Noktası: ' + res.summary : '🔑 Cevap Anahtarı') + keyTxt;
+      sumEl.style.display = 'block';
+    }
+    if (body) body.textContent = res.solution;
+    showToast(`Çözüm hazır ve kaydedildi${res.correctAnswer ? ' (Cevap: ' + res.correctAnswer + ')' : ''}! ✨`);
+  } catch (err) {
+    if (body) body.textContent = '⚠️ Çözüm çıkarılamadı: ' + (err.message || 'Tekrar dene.');
+    showToast('AI çözüm hatası: ' + err.message);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = q.solution ? '🔄 AI ile Yeniden Çöz' : '🤖 AI ile Çözüm Çıkar';
+    }
+  }
+}
+
 
 function toggleSolverSolution(forceState = null) {
   const card = document.getElementById('solverSolutionCard');

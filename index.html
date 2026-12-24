@@ -820,8 +820,11 @@
             </div>
 
             <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
-                <button type="button" class="btn btn-soft btn-sm" id="mDetToggleSolBtn"
-                    onclick="toggleMistakeSolution()">👁️ Çözümü Göster</button>
+                <button type="button" class="btn btn-soft btn-sm" id="mDetToggleSolBtn" <button type="button"
+                    class="btn btn-primary btn-sm" id="mDetAiSolveBtn" onclick="generateAiSolutionForMistake()">🤖 AI
+                    ile Çözüm Çıkar</button>
+
+                onclick="toggleMistakeSolution()">👁️ Çözümü Göster</button>
                 <button type="button" class="btn btn-sm" onclick="incrementMistakeReview()">🔁 Tekrar Ettim (<span
                         id="mDetReviewCount">0</span>)</button>
                 <button type="button" class="btn btn-sm" id="mDetMasterBtn" onclick="toggleMistakeMastered()">✅
@@ -1155,7 +1158,7 @@
             </div>
 
             <div id="examPreviewStep" style="display:none;">
-                <div style="display:grid; grid-template-columns: 1.4fr 1fr; gap:10px; margin-bottom:10px;">
+                <div style="display:grid; grid-template-columns: 1.3fr 1fr 1fr; gap:10px; margin-bottom:10px;">
                     <div class="field-group" style="margin-bottom:0;">
                         <label class="field-label">Deneme Başlığı</label>
                         <input type="text" id="exPreviewTitle" class="input" value="YKS Kişisel Tekrar Denemesi">
@@ -1164,17 +1167,36 @@
                         <label class="field-label">PDF Düzeni</label>
                         <select id="exPdfLayout" class="select">
                             <option value="2col">2 Sütun (ÖSYM Kitapçık)</option>
-                            <option value="1col">1 Sütun (Tablet / Geniş Çözüm Alanı)</option>
+                            <option value="1col">1 Sütun (Geniş / Tablet)</option>
+                        </select>
+                    </div>
+                    <div class="field-group" style="margin-bottom:0;">
+                        <label class="field-label">Çözüm Alanı Boşluğu</label>
+                        <select id="exPdfSpace" class="select">
+                            <option value="0">Yok (Sıkışık)</option>
+                            <option value="45">Küçük (~4.5 cm)</option>
+                            <option value="80" selected>Normal (~8 cm)</option>
+                            <option value="125">Geniş (~12.5 cm)</option>
+                            <option value="175">Çok Geniş (Bol Boşluk)</option>
                         </select>
                     </div>
                 </div>
 
-                <label
-                    style="display:inline-flex; align-items:center; gap:8px; font-size:12.5px; font-weight:700; cursor:pointer; margin-bottom:10px;">
-                    <input type="checkbox" id="exPdfIncludeSol" checked
-                        style="width:16px; height:16px; accent-color:var(--accent);">
-                    PDF'in son sayfasına Çözüm & Püf Noktası Rehberi ekle
-                </label>
+                <div style="display:flex; flex-wrap:wrap; gap:14px; margin-bottom:10px;">
+                    <label
+                        style="display:inline-flex; align-items:center; gap:8px; font-size:12.5px; font-weight:700; cursor:pointer;">
+                        <input type="checkbox" id="exPdfIncludeOptic" checked
+                            style="width:16px; height:16px; accent-color:var(--accent);">
+                        🎯 Kodlu Optik Form Sayfası Ekle (Okutulabilir)
+                    </label>
+                    <label
+                        style="display:inline-flex; align-items:center; gap:8px; font-size:12.5px; font-weight:700; cursor:pointer;">
+                        <input type="checkbox" id="exPdfIncludeSol"
+                            style="width:16px; height:16px; accent-color:var(--accent);">
+                        🔑 Cevap Anahtarı & Dolu Çözümleri Ekle
+                    </label>
+                </div>
+
 
                 <div id="exPreviewNotice" class="exam-notice-box" style="display:none;"></div>
                 <div id="exPreviewStats" style="font-size:13px; font-weight:700; color:var(--text-muted);"></div>
@@ -1288,6 +1310,11 @@
                 <div id="solverSolSummary" style="font-size:13px; font-weight:700; margin-bottom:6px; display:none;">
                 </div>
                 <div id="solverSolBody" style="font-size:13.5px; line-height:1.55; white-space:pre-line;"></div>
+                <div style="margin-top:10px; display:flex; justify-content:flex-end;">
+                    <button type="button" class="btn btn-primary btn-sm" id="solverAiSolveBtn"
+                        onclick="generateAiSolutionForSolver()">🤖 AI ile Çözüm Çıkar</button>
+                </div>
+
             </div>
         </div>
 

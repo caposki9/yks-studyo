@@ -832,6 +832,93 @@ async function geminiGenerateJsonWithFallback(parts, opts = {}) {
 }
 // === [BITIS: GEMINI_AUTO_FALLBACK] ===
 
+// === [BASLA: AI_SORU_COZUCU] ===
+async function solveQuestionWithGemini(q, onStatus = null) {
+  if (!q) throw new Error('Soru bulunamadı.');
+  const parts = [];
+  if (q.imageDataUrl && String(q.imageDataUrl).includes(',')) {
+    const b64 = String(q.imageDataUrl).split(',')[1];
+    if (b64) {
+      parts.push({ inline_data: { mime_type: 'image/jpeg', data: b64 } });
+    }
+  }
+
+  const contextInfo = `${q.exam || 'TYT'} ${q.subject || 'Genel'} — ${q.topic || 'Konu'}`;
+  const fallbackText = !parts.length ? `\nSoru metni/notu: ${q.summary || q.note || ''}` : '';
+
+  parts.push({
+    text: `Sen deneyimli bir YKS (${contextInfo}) öğretmenisin.
+Bu soruyu dikkatle incele ve öğrencinin tek okuyuşta anlayacağı şekilde adım adım, net ve doğru Türkçe ile çöz.${fallbackText}
+
+Kurallar:
+- Çözümü kısa, anlaşılır adımlarla yaz (gereksiz uzatma yapma, retorik soru sorma).
+- "summary" alanına öğrencinin bu soruda aklında tutması gereken 1 cümlelik gerçek püf noktasını yaz (kitap adı veya sayfa numarası yazma).
+- "correctAnswer" alanına sorunun doğru şıkkını sadece tek harf olarak ("A", "B", "C", "D" veya "E") yaz; şık yoksa "" bırak.
+
+SADECE geçerli JSON döndür:
+{"solution":"1) ...\\n2) ...\\nDoğru cevap: C","summary":"Tek cümlelik çözüm püf noktası","correctAnswer":"C"}`
+  });
+
+  if (typeof onStatus === 'function') onStatus('🤖 AI soruyu inceliyor ve çözüyor...');
+
+  const aiRes = await geminiGenerateJsonWithFallback(parts, {
+    temperature: 0.2,
+    onFallback: (fromM, toM) => {
+      if (typeof onStatus === 'function') onStatus(`⚡ ${fromM} yoğun — ${toM} ile çözülüyor...`);
+    }
+  });
+
+  let cleaned = String(aiRes.text || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
+  const fb = cleaned.indexOf('{');
+  const lb = cleaned.lastIndexOf('}');
+  if (fb !== -1 && lb > fb) cleaned = cleaned.slice(fb, lb + 1);
+
+  let parsed;
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch (e) {
+    parsed = { solution: aiRes.text.trim(), summary: '', correctAnswer: '' };
+  }
+
+  const solution = String(parsed.solution || aiRes.text || '').trim();
+  const summary = String(parsed.summary || '').trim();
+  let ans = String(parsed.correctAnswer || '').toUpperCase().trim();
+  if (!/^[A-E]$/.test(ans) && typeof extractAnswerKeyFromText === 'function') {
+    ans = extractAnswerKeyFromText(solution);
+  }
+  if (!/^[A-E]$/.test(ans)) ans = '';
+
+  q.solution = solution;
+  if (summary) q.summary = summary;
+  if (ans) q.correctAnswer = ans;
+
+  if (typeof ensureMistakesLoaded === 'function' && typeof dbPutMistake === 'function') {
+    await ensureMistakesLoaded();
+    const mRec = mistakesCache.find(x => x.id === q.id);
+    if (mRec) {
+      mRec.solution = solution;
+      if (summary) mRec.summary = summary;
+      if (ans) mRec.correctAnswer = ans;
+      await dbPutMistake(mRec);
+    }
+  }
+
+  if (q.source === 'pdf' && typeof pdfDbGet === 'function' && typeof pdfDbPut === 'function') {
+    try {
+      const cRec = await pdfDbGet(PDF_STORE_CROPS, q.id);
+      if (cRec) {
+        cRec.solution = solution;
+        if (summary) cRec.summary = summary;
+        if (ans) cRec.correctAnswer = ans;
+        await pdfDbPut(PDF_STORE_CROPS, cRec);
+      }
+    } catch (e) {}
+  }
+
+  return { solution, summary, correctAnswer: ans, modelUsed: aiRes.modelUsed };
+}
+// === [BITIS: AI_SORU_COZUCU] ===
+
 
 initGeminiUI();
 // === [BITIS: GEMINI_MODULU] ===
