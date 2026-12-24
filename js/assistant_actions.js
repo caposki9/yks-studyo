@@ -59,7 +59,33 @@ KULLANABİLECEĞİN TÜM AKSİYONLAR:
 - {"type":"open_tool","tool":"pdfbank|optic|archive|weak_topics|exam_builder|studio"}
 - {"type":"set_theme","theme":"sakura|kyoto|matcha|lavanta|okyanus|lofi|siber|minimal"}
 - {"type":"set_particles","enabled":true}
-- {"type":"update_companion","name":"","personality":"cheerful|tsundere|sensei","preset":"sakura_student|lofi_hoodie|neko_cafe|kyoto_yukata|star_mage","hairStyle":"long|twintails|wavy|bob","hairColor":"","eyeColor":"","outfit":"sailor|hoodie|cardigan|yukata|mage","outfitColor":"","accessory":"none|sakura|cat|headphones|glasses|ribbon|star"}`;
+- {"type":"update_companion","name":"","personality":"cheerful|tsundere|sensei","preset":"sakura_student|lofi_hoodie|neko_cafe|kyoto_yukata|star_mage","hairStyle":"long|twintails|wavy|bob","hairColor":"","eyeColor":"","outfit":"sailor|hoodie|cardigan|yukata|mage","outfitColor":"","accessory":"none|sakura|cat|headphones|glasses|ribbon|star"}
+
+7) DİNAMİK ÖZEL ALANLAR (GELİŞTİRİCİ / ALAN YETKİSİ — hem sabitli hem "Diğer Alanlar" altında gizli alanlar dahil; blok türleri: roadmap|pdf_shelf|checklist|notes|tracker):
+- Yeni alan + blokları tek seferde kurma (blocks dizisinde her blok için "type": "roadmap|pdf_shelf|checklist|notes|tracker" kullan; roadmap için phases:[{title,items:[...]}], checklist için items:[...], notes için notes:[{title,body}], tracker için target,unit; open:false vermezsen alan ekranda açılır):
+  {"type":"ws_create_space","icon":"🇬🇧","title":"İngilizce","subtitle":"B2 hedefi ve kaynaklar","pinned":true,"open":true,"blocks":[{"type":"roadmap","title":"Dil Yol Haritası","phases":[{"title":"1. Aşama — Temel","items":["A2 Gramer","Günlük 20 kelime"]}]},{"type":"pdf_shelf","title":"PDF Kitaplarım"},{"type":"notes","title":"Kelime & Kalıp Notları"},{"type":"tracker","title":"Kelime Hedefi","target":500,"unit":"kelime"}]}
+- Mevcut alana yeni blok ekleme (blockType: roadmap|pdf_shelf|checklist|notes|tracker):
+  {"type":"ws_add_block","space":"İngilizce","blockType":"tracker","title":"Günlük Okuma","target":30,"unit":"sayfa"}
+- Liste veya yol haritasına madde ekleme (tek madde için "text", birden fazla için "items":[...]; roadmap için isteğe bağlı "phase"):
+  {"type":"ws_add_item","space":"Alışveriş Listesi","block":"","phase":"","text":"Süt","items":[]}
+- Liste veya yol haritasındaki maddeyi tikleme / geri alma (done: true|false; verilmezse tersine çevirir):
+  {"type":"ws_toggle_item","space":"Alışveriş Listesi","block":"","text":"Süt","done":true}
+- Liste veya yol haritasından madde silme:
+  {"type":"ws_delete_item","space":"Alışveriş Listesi","block":"","text":"Süt"}
+- Not bloğuna not ekleme:
+  {"type":"ws_add_note","space":"İngilizce","block":"","title":"Phrasal Verbs","body":"give up = vazgeçmek"}
+- Hedef sayacını artırma / güncelleme (delta ile artır/azalt veya value ile doğrudan değer ata; isteğe bağlı target, unit):
+  {"type":"ws_step_tracker","space":"İngilizce","block":"Kelime Hedefi","delta":20,"value":null,"target":null,"unit":""}
+- Alanı sol menüye sabitleme (pinned:true) veya "Diğer Alanlar" altına gizleme (pinned:false):
+  {"type":"ws_set_pin","space":"Alışveriş Listesi","pinned":false}
+- İstenen özel alanı ekranda açma:
+  {"type":"ws_open_space","space":"İngilizce"}
+- Üstteki Canlı Saat & Hava Durumu şeridini açma/kapatma ve şehir değiştirme:
+  {"type":"ws_set_live_bar","enabled":true,"city":"İstanbul"}
+ÖZEL ALAN KURALLARI:
+- Kullanıcı gizli bir alanı ("Alışveriş Listesi", "Günlük To-Do" vb.) sorarsa yukarıdaki "Özel Alanlar" özetinden okuyup cevapla.
+- Kullanıcı "alışveriş listeme X ekle", "to-do'dan Y'yi tikle/sil" dediğinde alanı zorla ekranda açmadan doğrudan ilgili ws_ aksiyonunu uygula (sadece kullanıcı açmanı isterse ws_open_space ekle).
+- Kullanıcı ders dışı yeni bir çalışma/takip alanı (İngilizce, Almanca, Spor, Kitap, Alışveriş vb.) kurmanı isterse ws_create_space ile uygun blokları (roadmap/pdf_shelf/checklist/notes/tracker) tek seferde hazırla.`;
 }
 
 function findCurrSubjectsMulti(query) {
@@ -351,6 +377,363 @@ async function executeAssistantCreateExam(act) {
   return `Deneme hazırlandı (${ordered.length} soru)`;
 }
 
+function findWorkspaceFuzzy(query) {
+  if (typeof wsData === 'undefined' || !wsData || !Array.isArray(wsData.spaces)) return null;
+  const raw = String(query || '').trim();
+  if (!raw) {
+    if (typeof activeWorkspaceId !== 'undefined' && activeWorkspaceId) {
+      return wsData.spaces.find(s => s.id === activeWorkspaceId) || null;
+    }
+    return null;
+  }
+
+  const byId = wsData.spaces.find(s => s.id === raw);
+  if (byId) return byId;
+
+  const q = trNorm(raw)
+    .replace(/\b(alani|alanim|alanini|alanina|listesi|listem|listemi|listeme|listemden|panosu)\b/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const qFull = trNorm(raw);
+
+  let hit = wsData.spaces.find(s => trNorm(s.title) === qFull || (q && trNorm(s.title) === q));
+  if (hit) return hit;
+
+  hit = wsData.spaces.find(s => {
+    const tn = trNorm(s.title);
+    return (qFull && (tn.includes(qFull) || qFull.includes(tn))) || (q && (tn.includes(q) || q.includes(tn)));
+  });
+  if (hit) return hit;
+
+  if (/\b(todo|to-do|yapilacak|yapilacaklar|gunluk)\b/.test(qFull)) {
+    const todoSp = wsData.spaces.find(s => s.id === 'ws_todo' || /to-?do|yapilacak/.test(trNorm(s.title)));
+    if (todoSp) return todoSp;
+  }
+  if (/\b(alisveris|market|alinacak)\b/.test(qFull)) {
+    const shopSp = wsData.spaces.find(s => s.id === 'ws_shop' || /alisveris|market/.test(trNorm(s.title)));
+    if (shopSp) return shopSp;
+  }
+
+  const toks = (q || qFull).split(/\s+/).filter(w => w.length >= 2);
+  if (toks.length > 0) {
+    hit = wsData.spaces.find(s => toks.every(tok => trNorm(s.title).includes(tok)));
+    if (hit) return hit;
+    hit = wsData.spaces.find(s => toks.some(tok => trNorm(s.title).includes(tok)));
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function findWsBlockFuzzy(sp, blockQuery, allowedTypes = []) {
+  if (!sp || !Array.isArray(sp.blocks)) return null;
+  const pool = Array.isArray(allowedTypes) && allowedTypes.length > 0
+    ? sp.blocks.filter(b => allowedTypes.includes(b.type))
+    : sp.blocks;
+  if (pool.length === 0) return null;
+
+  const raw = String(blockQuery || '').trim();
+  if (!raw) return pool[0];
+
+  const byId = pool.find(b => b.id === raw);
+  if (byId) return byId;
+
+  const q = trNorm(raw);
+  return pool.find(b => trNorm(b.title) === q)
+    || pool.find(b => trNorm(b.title).includes(q) || q.includes(trNorm(b.title)))
+    || pool[0];
+}
+
+function matchWsItemFuzzy(itemText, queryRaw) {
+  const q = trNorm(queryRaw || '');
+  if (!q) return false;
+  if (typeof matchTaskFuzzy === 'function') return matchTaskFuzzy(itemText, q);
+  const t = trNorm(itemText || '');
+  return t.includes(q) || q.includes(t);
+}
+
+function executeSuperWorkspaceAction(act) {
+  if (typeof wsData === 'undefined' || !wsData || !Array.isArray(wsData.spaces)) return '';
+
+  const refreshWsUI = (spaceId) => {
+    if (typeof saveWorkspaceData === 'function') saveWorkspaceData();
+    if (typeof renderWorkspaceSidebar === 'function') renderWorkspaceSidebar();
+    if (typeof activeWorkspaceId !== 'undefined' && activeWorkspaceId === spaceId && typeof renderActiveWorkspace === 'function') {
+      renderActiveWorkspace();
+    }
+  };
+
+  if (act.type === 'ws_set_live_bar') {
+    if (typeof wsUiPrefs === 'undefined') return '';
+    const logs = [];
+    if (typeof act.city === 'string' && act.city.trim()) {
+      wsUiPrefs.city = act.city.trim();
+      logs.push(`Şehir → ${wsUiPrefs.city}`);
+    }
+    if (typeof act.enabled === 'boolean') {
+      wsUiPrefs.liveBar = act.enabled;
+      logs.push(act.enabled ? 'Saat/Hava şeridi açıldı' : 'Saat/Hava şeridi gizlendi');
+    } else if (typeof act.show === 'boolean') {
+      wsUiPrefs.liveBar = act.show;
+      logs.push(act.show ? 'Saat/Hava şeridi açıldı' : 'Saat/Hava şeridi gizlendi');
+    }
+    if (typeof saveWsUiPrefs === 'function') saveWsUiPrefs();
+    const chk = document.getElementById('wsLiveBarToggleChk');
+    if (chk) chk.checked = !!wsUiPrefs.liveBar;
+    if (typeof applyLiveWidgetBarState === 'function') applyLiveWidgetBarState();
+    else if (wsUiPrefs.liveBar && typeof fetchLiveWeather === 'function') fetchLiveWeather(wsUiPrefs.city);
+    if (typeof renderWorkspaceSidebar === 'function') renderWorkspaceSidebar();
+    return logs.join(', ') || 'Canlı şerit güncellendi';
+  }
+
+  if (act.type === 'ws_create_space') {
+    const title = String(act.title || '').trim();
+    if (!title || typeof createWorkspaceObject !== 'function') return '';
+    const sp = createWorkspaceObject({
+      icon: act.icon || '🧩',
+      title,
+      subtitle: act.subtitle || '',
+      pinned: !!act.pinned,
+      template: act.template || (Array.isArray(act.blocks) ? 'empty' : 'checklist'),
+      blocks: Array.isArray(act.blocks) ? act.blocks : null
+    });
+    if (act.open !== false && typeof openWorkspace === 'function') {
+      openWorkspace(sp.id);
+    }
+    return `Yeni alan: ${sp.icon} ${sp.title} (${sp.blocks.length} blok)`;
+  }
+
+  const spaceRef = act.space || act.spaceId || act.spaceTitle || '';
+  const sp = findWorkspaceFuzzy(spaceRef);
+  if (!sp) return '';
+
+  if (act.type === 'ws_open_space') {
+    if (typeof openWorkspace === 'function') openWorkspace(sp.id);
+    return `Alan açıldı: ${sp.title}`;
+  }
+
+  if (act.type === 'ws_set_pin') {
+    sp.pinned = typeof act.pinned === 'boolean' ? act.pinned : !sp.pinned;
+    refreshWsUI(sp.id);
+    return sp.pinned ? `"${sp.title}" menüye sabitlendi` : `"${sp.title}" Diğer Alanlar altına gizlendi`;
+  }
+
+  if (act.type === 'ws_add_block') {
+    if (typeof addBlockToWorkspace !== 'function') return '';
+    const bType = String(act.blockType || act.kind || 'checklist').trim().toLowerCase();
+    const defaultTitles = {
+      checklist: 'Yapılacaklar',
+      roadmap: 'Yol Haritası',
+      pdf_shelf: 'PDF Kaynaklarım',
+      notes: 'Notlar',
+      tracker: 'Hedef Sayacı'
+    };
+    const bTitle = String(act.title || defaultTitles[bType] || 'Yeni Blok').trim();
+    const blk = addBlockToWorkspace(sp.id, {
+      type: bType,
+      title: bTitle,
+      target: act.target,
+      current: act.current,
+      unit: act.unit,
+      items: Array.isArray(act.items) ? act.items : [],
+      phases: Array.isArray(act.phases) ? act.phases : [],
+      notes: Array.isArray(act.notes) ? act.notes : [],
+      phase: act.phase || ''
+    });
+    return blk ? `${sp.title} +blok: ${blk.title}` : '';
+  }
+
+  if (act.type === 'ws_add_item') {
+    const rawList = [];
+    if (Array.isArray(act.items)) {
+      act.items.forEach(x => {
+        const s = typeof x === 'string' ? x.trim() : String((x && (x.text || x.title)) || '').trim();
+        if (s) rawList.push(s);
+      });
+    }
+    const singleTxt = String(act.text || act.item || '').trim();
+    if (singleTxt && !rawList.some(x => trNorm(x) === trNorm(singleTxt))) {
+      rawList.push(singleTxt);
+    }
+    if (rawList.length === 0) return '';
+
+    const hasPhase = !!(act.phase && String(act.phase).trim());
+    let blk = null;
+    if (act.block) {
+      blk = findWsBlockFuzzy(sp, act.block, ['checklist', 'roadmap']);
+    } else if (hasPhase) {
+      blk = findWsBlockFuzzy(sp, '', ['roadmap']) || findWsBlockFuzzy(sp, '', ['checklist']);
+    } else {
+      blk = findWsBlockFuzzy(sp, '', ['checklist', 'roadmap']);
+    }
+
+    if (!blk && typeof addBlockToWorkspace === 'function') {
+      blk = addBlockToWorkspace(sp.id, {
+        type: hasPhase ? 'roadmap' : 'checklist',
+        title: String(act.block || (hasPhase ? 'Yol Haritası' : sp.title)).trim()
+      });
+    }
+    if (!blk) return '';
+
+    const added = [];
+    if (blk.type === 'checklist') {
+      if (!Array.isArray(blk.items)) blk.items = [];
+      for (const txt of rawList) {
+        if (!blk.items.some(it => trNorm(it.text) === trNorm(txt))) {
+          blk.items.push({ id: 'ci_' + uid(), text: txt, done: !!act.done });
+          added.push(txt);
+        }
+      }
+    } else if (blk.type === 'roadmap') {
+      if (!Array.isArray(blk.phases)) blk.phases = [];
+      let ph = null;
+      if (hasPhase) {
+        const pq = trNorm(act.phase);
+        ph = blk.phases.find(p => trNorm(p.title) === pq || trNorm(p.title).includes(pq) || pq.includes(trNorm(p.title)));
+        if (!ph) {
+          ph = { id: 'ph_' + uid(), title: String(act.phase).trim(), collapsed: false, items: [] };
+          blk.phases.push(ph);
+        }
+      } else {
+        if (blk.phases.length === 0) {
+          blk.phases.push({ id: 'ph_' + uid(), title: '1. Aşama', collapsed: false, items: [] });
+        }
+        ph = blk.phases[0];
+      }
+      if (!Array.isArray(ph.items)) ph.items = [];
+      for (const txt of rawList) {
+        if (!ph.items.some(it => trNorm(it.text) === trNorm(txt))) {
+          ph.items.push({ id: 'ri_' + uid(), text: txt, done: !!act.done });
+          added.push(txt);
+        }
+      }
+    }
+
+    if (added.length > 0) {
+      refreshWsUI(sp.id);
+      return `${sp.title} +${added.join(', ')}`;
+    }
+    return '';
+  }
+
+  if (act.type === 'ws_toggle_item' || act.type === 'ws_delete_item') {
+    const qText = String(act.text || act.item || '').trim();
+    const candidateBlocks = act.block
+      ? [findWsBlockFuzzy(sp, act.block, ['checklist', 'roadmap'])].filter(Boolean)
+      : (sp.blocks || []).filter(b => b.type === 'checklist' || b.type === 'roadmap');
+
+    if (act.type === 'ws_delete_item' && act.clearDone === true && !qText) {
+      let cleared = 0;
+      for (const blk of candidateBlocks) {
+        if (blk.type === 'checklist' && Array.isArray(blk.items)) {
+          const before = blk.items.length;
+          blk.items = blk.items.filter(it => !it.done);
+          cleared += before - blk.items.length;
+        }
+      }
+      if (cleared > 0) {
+        refreshWsUI(sp.id);
+        return `${sp.title}: ${cleared} tamamlanan silindi`;
+      }
+      return '';
+    }
+
+    if (!qText) return '';
+
+    for (const blk of candidateBlocks) {
+      if (blk.type === 'checklist' && Array.isArray(blk.items)) {
+        const idx = blk.items.findIndex(it => matchWsItemFuzzy(it.text, qText));
+        if (idx !== -1) {
+          const hit = blk.items[idx];
+          if (act.type === 'ws_toggle_item') {
+            hit.done = typeof act.done === 'boolean' ? act.done : !hit.done;
+            refreshWsUI(sp.id);
+            return `${sp.title}: ${hit.text} ${hit.done ? '✓' : '⬜'}`;
+          } else {
+            blk.items.splice(idx, 1);
+            refreshWsUI(sp.id);
+            return `${sp.title} -${hit.text}`;
+          }
+        }
+      } else if (blk.type === 'roadmap' && Array.isArray(blk.phases)) {
+        const phaseFilter = act.phase ? trNorm(act.phase) : '';
+        const phasesToScan = phaseFilter
+          ? blk.phases.filter(p => trNorm(p.title).includes(phaseFilter) || phaseFilter.includes(trNorm(p.title)))
+          : blk.phases;
+        const scanList = phasesToScan.length > 0 ? phasesToScan : blk.phases;
+
+        for (const ph of scanList) {
+          if (!Array.isArray(ph.items)) continue;
+          const idx = ph.items.findIndex(it => matchWsItemFuzzy(it.text, qText));
+          if (idx !== -1) {
+            const hit = ph.items[idx];
+            if (act.type === 'ws_toggle_item') {
+              hit.done = typeof act.done === 'boolean' ? act.done : !hit.done;
+              refreshWsUI(sp.id);
+              return `${sp.title}: ${hit.text} ${hit.done ? '✓' : '⬜'}`;
+            } else {
+              ph.items.splice(idx, 1);
+              refreshWsUI(sp.id);
+              return `${sp.title} -${hit.text}`;
+            }
+          }
+        }
+      }
+    }
+    return '';
+  }
+
+  if (act.type === 'ws_add_note') {
+    const body = String(act.body || act.text || act.content || '').trim();
+    if (!body) return '';
+    const noteTitle = String(act.title || 'Not').trim();
+    let blk = findWsBlockFuzzy(sp, act.block, ['notes']);
+    if (!blk && typeof addBlockToWorkspace === 'function') {
+      blk = addBlockToWorkspace(sp.id, { type: 'notes', title: String(act.block || 'Notlar').trim() });
+    }
+    if (!blk) return '';
+    if (!Array.isArray(blk.notes)) blk.notes = [];
+    blk.notes.unshift({ id: 'wn_' + uid(), title: noteTitle, body, at: Date.now() });
+    refreshWsUI(sp.id);
+    return `${sp.title} +not: ${noteTitle}`;
+  }
+
+  if (act.type === 'ws_step_tracker') {
+    let blk = findWsBlockFuzzy(sp, act.block, ['tracker']);
+    if (!blk && typeof addBlockToWorkspace === 'function') {
+      blk = addBlockToWorkspace(sp.id, {
+        type: 'tracker',
+        title: String(act.block || 'Hedef Sayacı').trim(),
+        target: Number(act.target) > 0 ? Number(act.target) : 100,
+        unit: act.unit || 'adet'
+      });
+    }
+    if (!blk) return '';
+
+    if (act.target !== null && act.target !== undefined && Number(act.target) > 0) {
+      blk.target = Math.max(1, Number(act.target));
+    }
+    if (typeof act.unit === 'string' && act.unit.trim()) {
+      blk.unit = act.unit.trim();
+    }
+
+    const hasAbs = (act.value !== null && act.value !== undefined && act.value !== '')
+      || (act.set !== null && act.set !== undefined && act.set !== '');
+    if (hasAbs) {
+      const absVal = Number(act.value !== null && act.value !== undefined && act.value !== '' ? act.value : act.set);
+      if (!Number.isNaN(absVal)) blk.current = Math.max(0, absVal);
+    } else {
+      const delta = Number(act.delta);
+      const step = Number.isNaN(delta) ? 1 : delta;
+      blk.current = Math.max(0, (Number(blk.current) || 0) + step);
+    }
+
+    refreshWsUI(sp.id);
+    return `${sp.title} (${blk.title}): ${blk.current}/${blk.target} ${blk.unit || 'adet'}`;
+  }
+
+  return '';
+}
+
 async function executeAssistantActionsBatch(actions, context = {}) {
   if (!Array.isArray(actions) || actions.length === 0) return { autoSaved: false, logs: [] };
   let scheduleChanged = false;
@@ -359,6 +742,12 @@ async function executeAssistantActionsBatch(actions, context = {}) {
 
   for (const act of actions) {
     if (!act || !act.type) continue;
+
+    if (act.type.startsWith('ws_')) {
+      const log = executeSuperWorkspaceAction(act);
+      if (log) logs.push(log);
+      continue;
+    }
 
     if (act.type.startsWith('curr_')) {
       const log = executeSuperCurriculumAction(act);

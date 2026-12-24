@@ -456,6 +456,7 @@ function buildSystemPrompt(hasImage = false) {
   const weakInfo = typeof getWeakTopicsPromptSummary === 'function' ? getWeakTopicsPromptSummary() : '';
   const currInfo = typeof getCurriculumPromptSummary === 'function' ? getCurriculumPromptSummary() : '';
   const pdfInfo  = typeof getPdfBooksPromptSummary === 'function' ? getPdfBooksPromptSummary() : '';
+  const wsInfo   = typeof getWorkspacesPromptSummary === 'function' ? getWorkspacesPromptSummary() : '';
   const actionsSpec = typeof getAssistantActionsPromptSpec === 'function' ? getAssistantActionsPromptSpec() : '';
 
   const imageExtra = hasImage
@@ -485,6 +486,7 @@ ${scheduleSummary}
 ${weakInfo ? '\nDeneme & Konu Eksik Analizi:\n' + weakInfo : ''}
 ${currInfo ? '\nMüfredat & Kaynak Durumu:\n' + currInfo : ''}
 ${pdfInfo ? '\nYüklü PDF Soru Bankaları:\n' + pdfInfo : ''}
+${wsInfo ? '\nÖzel Alanlar (Sabitli & Diğer Alanlar / Arka Plan Listeleri):\n' + wsInfo : ''}
 
 ${actionsSpec}`;
 }

@@ -428,22 +428,83 @@ function openWsCreateModal() {
   setTimeout(() => document.getElementById('wsNewTitle').focus(), 80);
 }
 
+function normalizeWorkspaceBlock(raw = {}) {
+  const validTypes = ['checklist', 'roadmap', 'pdf_shelf', 'notes', 'tracker'];
+  const rawType = String(raw.type || raw.blockType || raw.kind || 'checklist').trim().toLowerCase();
+  const type = validTypes.includes(rawType) ? rawType : 'checklist';
+  const blk = {
+    id: raw.id || ('blk_' + uid()),
+    type,
+    title: String(raw.title || 'Yeni Blok').trim()
+  };
+
+  if (type === 'checklist') {
+    const srcItems = Array.isArray(raw.items) ? raw.items : [];
+    blk.items = srcItems
+      .map(x => typeof x === 'string'
+        ? { id: 'ci_' + uid(), text: x.trim(), done: false }
+        : { id: (x && x.id) || ('ci_' + uid()), text: String((x && (x.text || x.title)) || '').trim(), done: !!(x && x.done) })
+      .filter(x => x.text);
+  } else if (type === 'roadmap') {
+    const srcPhases = Array.isArray(raw.phases) ? raw.phases : [];
+    if (srcPhases.length > 0) {
+      blk.phases = srcPhases.map((p, idx) => ({
+        id: (p && p.id) || ('ph_' + uid()),
+        title: String((p && p.title) || `${idx + 1}. Aşama`).trim(),
+        collapsed: !!(p && p.collapsed),
+        items: (Array.isArray(p && p.items) ? p.items : [])
+          .map(it => typeof it === 'string'
+            ? { id: 'ri_' + uid(), text: it.trim(), done: false }
+            : { id: (it && it.id) || ('ri_' + uid()), text: String((it && (it.text || it.title)) || '').trim(), done: !!(it && it.done) })
+          .filter(it => it.text)
+      }));
+    } else if (Array.isArray(raw.items) && raw.items.length > 0) {
+      blk.phases = [{
+        id: 'ph_' + uid(),
+        title: String(raw.phase || '1. Aşama').trim(),
+        collapsed: false,
+        items: raw.items
+          .map(it => typeof it === 'string'
+            ? { id: 'ri_' + uid(), text: it.trim(), done: false }
+            : { id: (it && it.id) || ('ri_' + uid()), text: String((it && (it.text || it.title)) || '').trim(), done: !!(it && it.done) })
+          .filter(it => it.text)
+      }];
+    } else {
+      blk.phases = [{ id: 'ph_' + uid(), title: '1. Aşama', collapsed: false, items: [] }];
+    }
+  } else if (type === 'pdf_shelf') {
+    blk.files = Array.isArray(raw.files) ? raw.files : [];
+  } else if (type === 'notes') {
+    const srcNotes = Array.isArray(raw.notes) ? raw.notes : [];
+    blk.notes = srcNotes
+      .map(n => typeof n === 'string'
+        ? { id: 'wn_' + uid(), title: 'Not', body: n.trim(), at: Date.now() }
+        : { id: (n && n.id) || ('wn_' + uid()), title: String((n && n.title) || 'Not').trim(), body: String((n && (n.body || n.text || n.content)) || '').trim(), at: (n && n.at) || Date.now() })
+      .filter(n => n.body);
+  } else if (type === 'tracker') {
+    blk.current = Math.max(0, Number(raw.current) || 0);
+    blk.target = Math.max(1, Number(raw.target) || 100);
+    blk.unit = String(raw.unit || 'adet').trim() || 'adet';
+  }
+  return blk;
+}
+
 function createWorkspaceObject({ icon = '🧩', title = 'Yeni Alan', subtitle = '', pinned = false, template = 'checklist', blocks = null }) {
   const id = 'ws_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
-  let initBlocks = Array.isArray(blocks) ? blocks : [];
+  let initBlocks = [];
 
-  if (!Array.isArray(blocks)) {
-    if (template === 'checklist') {
-      initBlocks = [{ id: 'blk_' + uid(), type: 'checklist', title: title, items: [] }];
-    } else if (template === 'study') {
-      initBlocks = [
-        { id: 'blk_' + uid(), type: 'roadmap', title: 'Müfredat & Yol Haritası', phases: [{ id: 'ph_' + uid(), title: '1. Aşama — Başlangıç', collapsed: false, items: [] }] },
-        { id: 'blk_' + uid(), type: 'pdf_shelf', title: 'Kaynaklarım (PDF)', files: [] },
-        { id: 'blk_' + uid(), type: 'notes', title: 'Notlar & Özetler', notes: [] }
-      ];
-    } else if (template === 'notes') {
-      initBlocks = [{ id: 'blk_' + uid(), type: 'notes', title: 'Notlarım', notes: [] }];
-    }
+  if (Array.isArray(blocks)) {
+    initBlocks = blocks.map(b => normalizeWorkspaceBlock(b));
+  } else if (template === 'checklist') {
+    initBlocks = [normalizeWorkspaceBlock({ type: 'checklist', title: title, items: [] })];
+  } else if (template === 'study') {
+    initBlocks = [
+      normalizeWorkspaceBlock({ type: 'roadmap', title: 'Müfredat & Yol Haritası', phases: [{ title: '1. Aşama — Başlangıç', collapsed: false, items: [] }] }),
+      normalizeWorkspaceBlock({ type: 'pdf_shelf', title: 'Kaynaklarım (PDF)', files: [] }),
+      normalizeWorkspaceBlock({ type: 'notes', title: 'Notlar & Özetler', notes: [] })
+    ];
+  } else if (template === 'notes') {
+    initBlocks = [normalizeWorkspaceBlock({ type: 'notes', title: 'Notlarım', notes: [] })];
   }
 
   const sp = {
@@ -528,33 +589,12 @@ function onWsBlockTypeChange() {
   if (tf) tf.style.display = type === 'tracker' ? 'grid' : 'none';
 }
 
-function addBlockToWorkspace(spaceId, { type = 'checklist', title = 'Yeni Blok', target = 100, unit = 'adet', items = [], phases = [] }) {
+function addBlockToWorkspace(spaceId, { type = 'checklist', title = 'Yeni Blok', target = 100, current = 0, unit = 'adet', items = [], phases = [], notes = [], phase = '' }) {
   const sp = wsData.spaces.find(s => s.id === spaceId);
   if (!sp) return null;
   if (!Array.isArray(sp.blocks)) sp.blocks = [];
 
-  const blk = { id: 'blk_' + uid(), type, title: String(title || 'Yeni Blok').trim() };
-  if (type === 'checklist') {
-    blk.items = (Array.isArray(items) ? items : []).map(x => typeof x === 'string' ? { id: 'ci_' + uid(), text: x, done: false } : x);
-  } else if (type === 'roadmap') {
-    blk.phases = Array.isArray(phases) && phases.length > 0
-      ? phases.map(p => ({
-          id: p.id || 'ph_' + uid(),
-          title: String(p.title || 'Aşama').trim(),
-          collapsed: !!p.collapsed,
-          items: (Array.isArray(p.items) ? p.items : []).map(it => typeof it === 'string' ? { id: 'ri_' + uid(), text: it, done: false } : it)
-        }))
-      : [{ id: 'ph_' + uid(), title: '1. Aşama', collapsed: false, items: [] }];
-  } else if (type === 'pdf_shelf') {
-    blk.files = [];
-  } else if (type === 'notes') {
-    blk.notes = [];
-  } else if (type === 'tracker') {
-    blk.current = 0;
-    blk.target = Math.max(1, Number(target) || 100);
-    blk.unit = String(unit || 'adet').trim();
-  }
-
+  const blk = normalizeWorkspaceBlock({ type, title, target, current, unit, items, phases, notes, phase });
   sp.blocks.push(blk);
   saveWorkspaceData();
   if (activeWorkspaceId === spaceId) renderActiveWorkspace();
@@ -762,11 +802,83 @@ function askAssistantAboutActiveWorkspace() {
 }
 
 // =========================================================
+// 4B. ASİSTAN İÇİN ÖZEL ALANLAR ÖZETİ (SABİTLİ + GİZLİ)
+// =========================================================
+function getWorkspacesPromptSummary() {
+  if (!wsData || !Array.isArray(wsData.spaces)) return '';
+  const liveLine = `Üst Canlı Saat & Hava Şeridi: ${wsUiPrefs.liveBar ? 'Açık' : 'Kapalı'} (Şehir: ${wsUiPrefs.city || 'Ankara'})`;
+  if (wsData.spaces.length === 0) {
+    return `${liveLine}\nÖzel alan yok.`;
+  }
+
+  const lines = [liveLine];
+  for (const sp of wsData.spaces) {
+    const pinLabel = sp.pinned ? 'Sabitli' : 'Diğer Alanlar/Gizli';
+    const activeMark = activeWorkspaceId === sp.id ? ', Şu an açık' : '';
+    const subStr = sp.subtitle ? ` — ${sp.subtitle}` : '';
+    lines.push(`• ${sp.icon || '🧩'} "${sp.title}" [${pinLabel}${activeMark}]${subStr}`);
+
+    const blocks = Array.isArray(sp.blocks) ? sp.blocks : [];
+    if (blocks.length === 0) {
+      lines.push('  (Blok yok)');
+      continue;
+    }
+
+    for (const blk of blocks) {
+      if (blk.type === 'checklist') {
+        const items = Array.isArray(blk.items) ? blk.items : [];
+        const txt = items.length > 0
+          ? items.slice(0, 30).map(it => `${it.done ? '[OK]' : '[ ]'} ${it.text}`).join('; ')
+          : 'boş';
+        lines.push(`  - Liste "${blk.title}": ${txt}`);
+      } else if (blk.type === 'roadmap') {
+        const phases = Array.isArray(blk.phases) ? blk.phases : [];
+        let tot = 0, done = 0;
+        phases.forEach(ph => (ph.items || []).forEach(it => { tot++; if (it.done) done++; }));
+        const pct = tot > 0 ? Math.round((done / tot) * 100) : 0;
+        const phDesc = phases.map(ph => {
+          const pItems = Array.isArray(ph.items) ? ph.items : [];
+          const itTxt = pItems.length > 0
+            ? pItems.slice(0, 20).map(it => `${it.done ? '[OK]' : '[ ]'} ${it.text}`).join(', ')
+            : 'boş';
+          return `${ph.title}: [${itTxt}]`;
+        }).join(' | ');
+        lines.push(`  - Yol Haritası "${blk.title}" (%${pct}, ${done}/${tot}): ${phDesc || 'boş'}`);
+      } else if (blk.type === 'pdf_shelf') {
+        const files = Array.isArray(blk.files) ? blk.files : [];
+        const fTxt = files.length > 0
+          ? files.slice(0, 15).map(f => f.name).join(', ')
+          : 'boş';
+        lines.push(`  - PDF Rafı "${blk.title}" (${files.length}): ${fTxt}`);
+      } else if (blk.type === 'notes') {
+        const notes = Array.isArray(blk.notes) ? blk.notes : [];
+        const nTxt = notes.length > 0
+          ? notes.slice(0, 15).map(n => {
+              const body = String(n.body || '').replace(/\s+/g, ' ').trim();
+              const shortBody = body.length > 120 ? body.slice(0, 117) + '...' : body;
+              return `${n.title || 'Not'}: ${shortBody}`;
+            }).join(' | ')
+          : 'boş';
+        lines.push(`  - Notlar "${blk.title}": ${nTxt}`);
+      } else if (blk.type === 'tracker') {
+        const cur = Number(blk.current) || 0;
+        const tgt = Math.max(1, Number(blk.target) || 100);
+        const pct = Math.min(100, Math.round((cur / tgt) * 100));
+        lines.push(`  - Sayaç "${blk.title}": ${cur}/${tgt} ${blk.unit || 'adet'} (%${pct})`);
+      }
+    }
+  }
+  return lines.join('\n');
+}
+
+// =========================================================
 // 5. OPSİYONEL CANLI SAAT & HAVA DURUMU (OPEN-METEO — ÜCRETSİZ)
 // =========================================================
 function toggleLiveWidgetBar(show) {
   wsUiPrefs.liveBar = !!show;
   saveWsUiPrefs();
+  const chk = document.getElementById('wsLiveBarToggleChk');
+  if (chk) chk.checked = !!wsUiPrefs.liveBar;
   applyLiveWidgetBarState();
   renderWorkspaceSidebar();
 }
@@ -806,7 +918,11 @@ function weatherCodeToText(code) {
 
 async function fetchLiveWeather(cityName) {
   const el = document.getElementById('liveWeatherText');
-  if (!el || !navigator.onLine) return;
+  if (!el) return;
+  if (!navigator.onLine) {
+    el.textContent = `🌤️ ${cityName} (Çevrimdışı)`;
+    return;
+  }
   try {
     const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cityName)}&count=1&language=tr&format=json`);
     const geo = await geoRes.json();
@@ -838,13 +954,13 @@ function enhanceProgramTaskCollapsible() {
   const progTab = document.getElementById('tab-program');
   if (!progTab) return;
 
-  const taskContainer = progTab.querySelector('#taskList, .task-list, #programTaskList');
+  const taskContainer = progTab.querySelector('#dayTaskList, #taskList, .task-list, #programTaskList');
   if (!taskContainer) return;
 
   const card = taskContainer.closest('.card') || taskContainer.parentElement;
   if (!card) return;
 
-  let head = card.querySelector('.card-head, .section-head, .day-header');
+  let head = card.querySelector('.day-header-row, .card-head, .section-head, .day-header');
   if (!head) {
     head = document.createElement('div');
     head.className = 'card-head';
@@ -852,7 +968,20 @@ function enhanceProgramTaskCollapsible() {
     card.insertBefore(head, taskContainer);
   }
 
-  let btn = head.querySelector('#progCollapseToggleBtn');
+  let mountTarget = head;
+  if (head.classList.contains('day-header-row')) {
+    let actionsWrap = head.querySelector('.day-header-actions');
+    if (!actionsWrap) {
+      actionsWrap = document.createElement('div');
+      actionsWrap.className = 'day-header-actions';
+      const existingBtns = Array.from(head.children).filter(el => el.tagName === 'BUTTON');
+      head.appendChild(actionsWrap);
+      existingBtns.forEach(b => actionsWrap.appendChild(b));
+    }
+    mountTarget = actionsWrap;
+  }
+
+  let btn = card.querySelector('#progCollapseToggleBtn');
   if (!btn) {
     btn = document.createElement('button');
     btn.type = 'button';
@@ -863,7 +992,7 @@ function enhanceProgramTaskCollapsible() {
       saveWsUiPrefs();
       applyProgramCollapseState();
     };
-    head.appendChild(btn);
+    mountTarget.insertBefore(btn, mountTarget.firstChild);
   }
   applyProgramCollapseState();
 }
@@ -871,13 +1000,13 @@ function enhanceProgramTaskCollapsible() {
 function applyProgramCollapseState() {
   const progTab = document.getElementById('tab-program');
   if (!progTab) return;
-  const taskContainer = progTab.querySelector('#taskList, .task-list, #programTaskList');
+  const taskContainer = progTab.querySelector('#dayTaskList, #taskList, .task-list, #programTaskList');
   const btn = document.getElementById('progCollapseToggleBtn');
   if (!taskContainer || !btn) return;
 
   const isCollapsed = !!wsUiPrefs.progCollapsed;
   taskContainer.classList.toggle('prog-tasks-collapsed', isCollapsed);
-  const count = taskContainer.children.length;
+  const count = taskContainer.querySelectorAll('.task-item').length;
   btn.textContent = isCollapsed ? `▸ Görevleri Göster (${count})` : '▾ Görevleri Gizle';
 }
 
@@ -896,6 +1025,12 @@ function initWorkspaceSystem() {
     const origSwitchTab = window.switchTab;
     window.switchTab = function (tabId, ...args) {
       const r = origSwitchTab.apply(this, [tabId, ...args]);
+      if (tabId === 'workspace') {
+        if (!activeWorkspaceId && wsData.spaces.length > 0) {
+          activeWorkspaceId = wsData.spaces[0].id;
+        }
+        if (activeWorkspaceId) renderActiveWorkspace();
+      }
       renderWorkspaceSidebar();
       if (tabId === 'program') enhanceProgramTaskCollapsible();
       return r;

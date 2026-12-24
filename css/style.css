@@ -55,6 +55,8 @@ button { cursor: pointer; }
   position: sticky;
   top: 0;
   height: 100vh;
+  overflow-y: auto;
+  scrollbar-width: thin;
   z-index: 20;
 }
 
@@ -325,6 +327,12 @@ button { cursor: pointer; }
   margin-bottom: 16px;
   flex-wrap: wrap;
   gap: 10px;
+}
+.day-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .task-list { display: flex; flex-direction: column; gap: 11px; }
