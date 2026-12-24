@@ -305,75 +305,38 @@ function buildArticulatedArmsSvg(mood, skin, sleeveCol, sleeveStroke, isShortSle
 
 function getActiveStudioSpriteModel(cfg) {
   const list = typeof STUDIO_SPRITE_MODELS !== 'undefined' ? STUDIO_SPRITE_MODELS : [];
-  return list.find(m => m.id === (cfg?.studioModel || 'hana_anime')) || list[0] || {
-    id: 'hana_anime', name: 'Hana', tag: 'Anime', src: 'assets/characters/hana_anime.png', facePos: '50% 10%'
+  return list.find(m => m.id === (cfg?.studioModel || 'claire_3d')) || list[0] || {
+    id: 'claire_3d', category: 'praktika_3d', name: 'Claire', tag: 'Praktika 3D', src: 'assets/characters/claire_3d.png', facePos: '50% 26%'
   };
 }
 
 function buildStudioSpriteHtml(cfg, mood = 'normal', mode = 'full') {
   const model = getActiveStudioSpriteModel(cfg);
-  const fxMap = {
-    happy: '💖', love: '💘', affectionate: '💞', playful: '😜', laughing: '😆',
-    surprised: '❗', pouting: '💨', shy: '💕', excited: '✨', focus: '🔥',
-    sleepy: 'zZz', thinking: '💭', smug: '✨', angry: '💢', sad: '💧'
-  };
-  const fx = mode === 'full' && fxMap[mood]
-    ? `<span class="studio-sprite-fx">${fxMap[mood]}</span>`
-    : '';
-  const blushOverlay = (mode === 'full' && ['shy', 'love', 'affectionate', 'pouting'].includes(mood))
-    ? `<div class="studio-sprite-aura"></div>`
-    : '';
-
   if (mode === 'portrait') {
     return `
       <div class="studio-sprite-avatar">
-        <img src="${model.src}" alt="${esc(cfg.name || model.name)}" style="object-position:${model.facePos || '50% 10%'};" draggable="false">
+        <img src="${model.src}" alt="${esc(cfg?.name || model.name)}" style="object-position:${model.facePos || '50% 26%'};" draggable="false">
       </div>
     `;
   }
   return `
     <div class="studio-sprite-stage">
-      ${blushOverlay}
       <div class="studio-sprite-parallax">
         <div class="studio-sprite-rig">
-          <img src="${model.src}" alt="${esc(cfg.name || model.name)}" class="studio-sprite-img" draggable="false">
+          <img src="${model.src}" alt="${esc(cfg?.name || model.name)}" class="studio-sprite-img" draggable="false">
         </div>
       </div>
       <div class="studio-sprite-shadow"></div>
-      ${fx}
-    </div>
-  `;
-}
-
-function buildCustomPortraitHtml(cfg, mood = 'normal', mode = 'full') {
-  const url = cfg.customPortraitUrl || '';
-  if (!url) return '';
-  const fxMap = {
-    happy: '💖', love: '💘', affectionate: '💞', playful: '😜', laughing: '😆',
-    surprised: '❗', pouting: '💨', shy: '💕', excited: '✨', focus: '🔥',
-    sleepy: 'zZz', thinking: '💭', smug: '✨', angry: '💢', sad: '💧'
-  };
-  const fx = mode === 'full' && fxMap[mood]
-    ? `<span class="custom-port-fx">${fxMap[mood]}</span>`
-    : '';
-  return `
-    <div class="custom-port-wrap ${mode === 'portrait' ? 'is-avatar' : 'is-full'}">
-      <img src="${url}" alt="${esc(cfg.name || 'Hana')}" class="custom-port-img" draggable="false">
-      ${fx}
     </div>
   `;
 }
 
 function buildAnimeSVG(cfg, mood = 'normal', idPrefix = 'main', mode = 'full') {
-  if (cfg && cfg.artStyle === 'studio_sprite') {
-    return buildStudioSpriteHtml(cfg, mood, mode);
-  }
-  if (cfg && cfg.artStyle === 'custom_img' && cfg.customPortraitUrl) {
-    return buildCustomPortraitHtml(cfg, mood, mode);
-  }
-  if (cfg && cfg.artStyle === 'vn' && typeof buildVisualNovelAnimeSVG === 'function') {
-    return buildVisualNovelAnimeSVG(cfg, mood, idPrefix, mode);
-  }
+  // Tüm karakterler yeni 60 FPS Live 2.5D Praktika 3D / Modern Anime motorunu kullanır!
+  return buildStudioSpriteHtml(cfg || state.companion, mood, mode);
+}
+
+function _legacySvgPlaceholderUnused(cfg, mood = 'normal', idPrefix = 'main', mode = 'full') {
   const hc = cfg.hairColor || '#f48fb1';
   const hcDark = darkenHex(hc, 38);
   const hcLight = lightenHex(hc, 42);
@@ -1185,45 +1148,62 @@ function renderCompanion() {
   initCompanionDrag();
 
   const isMin = !!state.companion.minimized;
-  const isStudioSprite = state.companion.artStyle === 'studio_sprite';
-  const isVn = state.companion.artStyle === 'vn';
-  const isCustomImg = state.companion.artStyle === 'custom_img' && !!state.companion.customPortraitUrl;
+  const model = getActiveStudioSpriteModel(state.companion);
   stage.classList.toggle('minimized', isMin);
-  stage.classList.toggle('studio-sprite-mode', isStudioSprite && !isMin);
-  stage.classList.toggle('vn-mode', isVn && !isMin);
-  stage.classList.toggle('custom-img-mode', isCustomImg && !isMin);
+  stage.classList.toggle('studio-sprite-mode', !isMin);
+  stage.classList.remove('vn-mode', 'custom-img-mode');
   applyMoodClassesToEl(stage, companionMood);
 
   const minBtn = document.getElementById('minCompBtn');
   if (minBtn) minBtn.textContent = isMin ? '+' : '_';
 
-  const dockMode = isMin ? 'portrait' : 'full';
-  document.getElementById('companionSvgMount').innerHTML = buildAnimeSVG(state.companion, companionMood, 'dock', dockMode);
-  document.getElementById('chatHeaderAvatar').innerHTML = buildAnimeSVG(state.companion, companionMood, 'head', 'portrait');
-  document.getElementById('chatHeaderName').textContent = state.companion.name || 'Hana';
+  const mountEl = document.getElementById('companionSvgMount');
+  if (mountEl) {
+    if (isMin) {
+      if (typeof AvatarEngine !== 'undefined') AvatarEngine.unmount('companionSvgMount');
+      mountEl.innerHTML = buildStudioSpriteHtml(state.companion, companionMood, 'portrait');
+    } else if (typeof AvatarEngine !== 'undefined') {
+      AvatarEngine.mount(mountEl, model.id, { mood: companionMood });
+    } else {
+      mountEl.innerHTML = buildStudioSpriteHtml(state.companion, companionMood, 'full');
+    }
+  }
 
-  // Live animated Hana inside PDF/Photo Reader AI Studio!
+  const headAvatar = document.getElementById('chatHeaderAvatar');
+  if (headAvatar) headAvatar.innerHTML = buildStudioSpriteHtml(state.companion, companionMood, 'portrait');
+  const headName = document.getElementById('chatHeaderName');
+  if (headName) headName.textContent = state.companion.name || model.name || 'Claire';
+
+  // Live 60 FPS animated avatar inside PDF/Photo Reader AI Studio!
   const prStage = document.getElementById('prCompanionStage');
   if (prStage && document.getElementById('pdfReaderOverlay')?.classList.contains('open')) {
-    prStage.classList.toggle('studio-sprite-mode', isStudioSprite);
-    prStage.classList.toggle('vn-mode', isVn);
-    prStage.classList.toggle('custom-img-mode', isCustomImg);
+    prStage.classList.add('studio-sprite-mode');
+    prStage.classList.remove('vn-mode', 'custom-img-mode');
     applyMoodClassesToEl(prStage, companionMood);
-    prStage.innerHTML = buildAnimeSVG(state.companion, companionMood, 'pr_comp', 'full');
+    if (typeof AvatarEngine !== 'undefined') {
+      AvatarEngine.mount(prStage, model.id, { mood: companionMood });
+    } else {
+      prStage.innerHTML = buildStudioSpriteHtml(state.companion, companionMood, 'full');
+    }
+  } else if (typeof AvatarEngine !== 'undefined') {
+    AvatarEngine.unmount('prCompanionStage');
   }
 
   const studioOpen = document.getElementById('studioModal')?.classList.contains('open');
   if (studioOpen) {
     const prev = document.getElementById('studioSvgPreview');
     if (prev) {
-      prev.classList.toggle('studio-sprite-mode', isStudioSprite);
-      prev.classList.toggle('vn-mode', isVn);
-      prev.classList.toggle('custom-img-mode', isCustomImg);
+      prev.classList.add('studio-sprite-mode');
+      prev.classList.remove('vn-mode', 'custom-img-mode');
       applyMoodClassesToEl(prev, companionMood);
-      prev.innerHTML = buildAnimeSVG(state.companion, companionMood, 'studio', 'full');
+      if (typeof AvatarEngine !== 'undefined') {
+        AvatarEngine.mount(prev, model.id, { mood: companionMood });
+      } else {
+        prev.innerHTML = buildStudioSpriteHtml(state.companion, companionMood, 'full');
+      }
     }
     const namePrev = document.getElementById('studioNamePreview');
-    if (namePrev) namePrev.textContent = state.companion.name || 'Hana';
+    if (namePrev) namePrev.textContent = state.companion.name || model.name || 'Claire';
     const subPrev = document.getElementById('studioPersonaBadge');
     if (subPrev) subPrev.textContent = getActivePersonaInfo().label;
   }
@@ -1231,11 +1211,20 @@ function renderCompanion() {
 
 function setCompanionMood(mood, revertMs = 4500) {
   companionMood = VALID_COMPANION_MOODS.includes(mood) ? mood : 'normal';
+  if (typeof AvatarEngine !== 'undefined') {
+    AvatarEngine.setMood(companionMood);
+    if (companionMood === 'thinking') AvatarEngine.setContextState('thinking');
+    else AvatarEngine.setContextState('idle');
+  }
   renderCompanion();
   clearTimeout(moodTimer);
   if (revertMs > 0) {
     moodTimer = setTimeout(() => {
       companionMood = (typeof clock !== 'undefined' && clock.running) ? 'focus' : 'normal';
+      if (typeof AvatarEngine !== 'undefined') {
+        AvatarEngine.setMood(companionMood);
+        AvatarEngine.setContextState('idle');
+      }
       renderCompanion();
     }, revertMs);
   }
@@ -1329,12 +1318,14 @@ function reactCompanion(mood, text) {
 
 function onCompanionClick() {
   if (companionDragMoved) return;
+  if (typeof AvatarEngine !== 'undefined') AvatarEngine.triggerTapReaction('companionSvgMount');
   toggleChat();
 }
 
 function onCompanionDblClick(e) {
   if (e) e.stopPropagation();
   if (companionDragMoved) return;
+  if (typeof AvatarEngine !== 'undefined') AvatarEngine.triggerTapReaction('companionSvgMount');
   pokeCompanion();
 }
 
@@ -1396,6 +1387,7 @@ function playCompanionMicroAnim(animClass, ms = 1100) {
 
 function petCompanion() {
   petCount++;
+  if (typeof AvatarEngine !== 'undefined') AvatarEngine.triggerTapReaction();
   const now = Date.now();
   petCombo = (now - lastPetTs < 4800) ? (petCombo + 1) : 1;
   lastPetTs = now;
@@ -1627,53 +1619,6 @@ function getCompanionPresenceContext() {
   return `Anlık Zaman & Ruh Hali Bağlamı: Saat ${String(hr).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} (${timeVibe}) | Etkileşim aralığı: ${gapDesc} | Şu anki ruh halin: ${companionMood}.`;
 }
 
-function uploadCustomCompanionPortrait(event) {
-  const file = event?.target?.files?.[0];
-  if (event?.target) event.target.value = '';
-  if (!file) return;
-  const finish = dataUrl => {
-    state.companion.customPortraitUrl = dataUrl;
-    state.companion.artStyle = 'custom_img';
-    saveState();
-    renderStudioControls();
-    renderCompanion();
-    showToast('Özel karakter görselin yüklendi! 🖼️✨');
-  };
-  if (typeof compressImageFile === 'function') {
-    compressImageFile(file, 720, 0.86).then(r => finish(r.fullDataUrl)).catch(() => showToast('Görsel yüklenemedi.'));
-  } else {
-    const reader = new FileReader();
-    reader.onload = () => finish(reader.result);
-    reader.readAsDataURL(file);
-  }
-}
-
-async function generateCustomCompanionPortrait() {
-  if (typeof generateVisualWithGemini !== 'function') {
-    showToast('Önce Gemini API anahtarını aktif etmelisin.');
-    return;
-  }
-  const c = state.companion;
-  const desc = prompt('AI ile nasıl bir anime karakter portresi oluştursun?', `Modern high-detail anime girl illustration, ${c.hairColor} ${c.hairStyle} hair, ${c.eyeColor} jewel eyes, stylish ${c.outfit} outfit, Oshi no Ko / Chainsaw Man clean cel-shaded art style, charming confident smile, clean soft studio background`);
-  if (!desc || !desc.trim()) return;
-  try {
-    showToast('✨ Özel anime karakter portren çiziliyor...');
-    const vis = await generateVisualWithGemini(desc.trim(), { title: c.name || 'Hana', style: 'photo' });
-    if (vis && vis.kind === 'image' && vis.dataUrl) {
-      state.companion.customPortraitUrl = vis.dataUrl;
-      state.companion.artStyle = 'custom_img';
-      saveState();
-      renderStudioControls();
-      renderCompanion();
-      showToast('AI karakter portren hazır ve uygulandı! ✨🎨');
-    } else {
-      showToast('AI görsel üretemedi, istersen kendi görselini yükleyebilirsin.');
-    }
-  } catch (err) {
-    showToast('Portre üretilemedi: ' + err.message);
-  }
-}
-
 function notifyCompanionTabChange(tabId) {
   if (!state?.companion || state.companion.hidden || state.companion.idleLife === false) return;
   const now = Date.now();
@@ -1740,9 +1685,11 @@ function onChatInputTyping() {
    8. CHARACTER STUDIO (3-TAB CUSTOMIZATION + CUSTOM PERSONAS)
    ========================================================= */
 function openStudio(tab = 'look') {
-  activeStudioTab = ['look', 'wardrobe', 'persona'].includes(tab) ? tab : 'look';
+  activeStudioTab = ['look', 'persona'].includes(tab) ? tab : 'look';
+  const activeModel = getActiveStudioSpriteModel(state.companion);
+  activeAvatarCategory = activeModel.category || 'praktika_3d';
   const nameInp = document.getElementById('charNameInput');
-  if (nameInp) nameInp.value = state.companion.name || 'Hana';
+  if (nameInp) nameInp.value = state.companion.name || activeModel.name || 'Claire';
   renderStudioControls();
   switchStudioTab(activeStudioTab);
   openModal('studioModal');
@@ -1825,33 +1772,36 @@ function renderCompanionMemoriesList() {
   `).join('');
 }
 
+let activeAvatarCategory = 'praktika_3d';
+
+function switchAvatarCategory(cat) {
+  activeAvatarCategory = (cat === 'anime') ? 'anime' : 'praktika_3d';
+  renderStudioControls();
+}
+
 function renderStudioControls() {
   const c = state.companion;
+  const activeModel = getActiveStudioSpriteModel(c);
+  if (!activeAvatarCategory) activeAvatarCategory = activeModel.category || 'praktika_3d';
 
-  const artRow = document.getElementById('artStyleOpts');
-  if (artRow) {
-    artRow.innerHTML = [
-      { id: 'studio_sprite', label: '🌟 HD Anime / Webtoon / Manga (6 Model)' },
-      { id: 'custom_img',    label: '🖼️ Kendi Görselin / AI Portre' },
-      { id: 'chibi',         label: '🌸 Tatlı Chibi (Özelleştir)' },
-      { id: 'vn',            label: '✏️ Vektör VN (Özelleştir)' }
-    ].map(a => `<button type="button" class="pill-opt ${(c.artStyle || 'studio_sprite') === a.id ? 'active' : ''}" onclick="updateCharField('artStyle','${a.id}')">${a.label}</button>`).join('');
+  const catTabs = document.getElementById('studioAvatarCatTabs');
+  if (catTabs) {
+    catTabs.innerHTML = [
+      { id: 'praktika_3d', label: '✨ Praktika 3D (3 Model)' },
+      { id: 'anime',       label: '🌸 Anime (3 Model)' }
+    ].map(t => `<button type="button" class="pill-opt ${activeAvatarCategory === t.id ? 'active' : ''}" onclick="switchAvatarCategory('${t.id}')">${t.label}</button>`).join('');
   }
-  const studioGalleryWrap = document.getElementById('studioModelGalleryWrap');
+
   const studioGallery = document.getElementById('studioModelGallery');
-  if (studioGalleryWrap && studioGallery && typeof STUDIO_SPRITE_MODELS !== 'undefined') {
-    studioGalleryWrap.style.display = (c.artStyle === 'studio_sprite') ? 'block' : 'none';
-    studioGallery.innerHTML = STUDIO_SPRITE_MODELS.map(m => `
-      <button type="button" class="studio-model-card ${(c.studioModel || 'hana_anime') === m.id ? 'active' : ''}" onclick="selectStudioSpriteModel('${m.id}')">
+  if (studioGallery && typeof STUDIO_SPRITE_MODELS !== 'undefined') {
+    const filtered = STUDIO_SPRITE_MODELS.filter(m => m.category === activeAvatarCategory);
+    studioGallery.innerHTML = filtered.map(m => `
+      <button type="button" class="studio-model-card ${activeModel.id === m.id ? 'active' : ''}" onclick="selectStudioSpriteModel('${m.id}')">
         <div class="studio-model-thumb"><img src="${m.src}" alt="${esc(m.name)}" style="object-position:${m.facePos};"></div>
         <div class="studio-model-name">${esc(m.name)}</div>
         <div class="studio-model-tag">${esc(m.tag)}</div>
       </button>
     `).join('');
-  }
-  const customPortBox = document.getElementById('customPortraitControls');
-  if (customPortBox) {
-    customPortBox.style.display = (c.artStyle === 'custom_img') ? 'flex' : 'none';
   }
 
   const moodRow = document.getElementById('studioMoodBtns');
@@ -1860,35 +1810,6 @@ function renderStudioControls() {
       `<button type="button" class="pill-opt ${companionMood === m.id ? 'active' : ''}" onclick="previewMood('${m.id}')">${m.label}</button>`
     ).join('');
   }
-
-  const presetRow = document.getElementById('presetLooksRow');
-  if (presetRow) {
-    presetRow.innerHTML = CHAR_PRESETS.map(p =>
-      `<button type="button" class="pill-opt" onclick="applyCharPreset('${p.id}')">${p.label}</button>`
-    ).join('');
-  }
-
-  const skinRow = document.getElementById('skinToneOpts');
-  if (skinRow && typeof SKIN_TONES !== 'undefined') {
-    skinRow.innerHTML = SKIN_TONES.map(s =>
-      `<button type="button" class="color-dot ${(c.skinTone || 'fair') === s.id ? 'active' : ''}" style="background:${s.bottom}" title="${s.label}" onclick="updateCharField('skinTone','${s.id}')"></button>`
-    ).join('');
-  }
-
-  renderPillGroup('hairStyleOpts', HAIR_STYLE_LIST, 'hairStyle');
-  renderPillGroup('eyeStyleOpts', EYE_STYLE_LIST, 'eyeStyle');
-  renderPillGroup('outfitStyleOpts', OUTFIT_LIST, 'outfit');
-  renderPillGroup('legwearOpts', LEGWEAR_LIST, 'legwear');
-  renderPillGroup('shoeOpts', SHOE_LIST, 'shoes');
-  renderPillGroup('accessoryOpts', ACCESSORY_LIST, 'accessory');
-  renderPillGroup('eyewearOpts', EYEWEAR_LIST, 'eyewear');
-  renderPillGroup('backAccOpts', BACK_ACC_LIST, 'backAcc');
-  renderPillGroup('propOpts', PROP_LIST, 'prop');
-
-  renderColorDots('hairColorDots', HAIR_COLORS, 'hairColor');
-  renderColorDots('eyeColorDots', EYE_COLORS, 'eyeColor');
-  renderColorDots('outfitColorDots', OUTFIT_COLORS, 'outfitColor');
-  renderColorDots('accentColorDots', typeof ACCENT_COLORS !== 'undefined' ? ACCENT_COLORS : OUTFIT_COLORS, 'accentColor');
 
   renderPersonaStudioSection();
 }
@@ -2116,26 +2037,29 @@ function deleteCustomPersona(id) {
 function selectStudioSpriteModel(modelId) {
   const m = (typeof STUDIO_SPRITE_MODELS !== 'undefined' ? STUDIO_SPRITE_MODELS : []).find(x => x.id === modelId);
   if (!m) return;
-  state.companion.artStyle = 'studio_sprite';
+  const knownNames = STUDIO_SPRITE_MODELS.map(x => x.name.toLowerCase());
+  const curName = String(state.companion.name || '').trim().toLowerCase();
+  if (!curName || knownNames.includes(curName)) {
+    state.companion.name = m.name;
+    const nameInp = document.getElementById('charNameInput');
+    if (nameInp) nameInp.value = m.name;
+  }
+  state.companion.artStyle = 'live_25d';
   state.companion.studioModel = m.id;
+  activeAvatarCategory = m.category || 'praktika_3d';
   saveState();
+  if (typeof AvatarEngine !== 'undefined') AvatarEngine.setModel(m.id);
   renderStudioControls();
   renderCompanion();
-  playCompanionMicroAnim('anim-sway-cute', 1100);
   spawnCompanionBurst(['✨', '💖', '🌸']);
-  showToast(`Model değişti: ${m.name} (${m.tag}) ✨`);
+  showToast(`Canlı Karakter: ${m.name} (${m.tag}) ✨`);
 }
-
-const SVG_WARDROBE_FIELDS = ['skinTone', 'hairStyle', 'hairColor', 'eyeStyle', 'eyeColor', 'outfit', 'outfitColor', 'accentColor', 'legwear', 'shoes', 'accessory', 'eyewear', 'backAcc', 'prop'];
 
 function updateCharField(field, val) {
   if (field === 'name') {
-    state.companion.name = String(val || '').trim() || 'Hana';
+    state.companion.name = String(val || '').trim() || getActiveStudioSpriteModel(state.companion).name;
   } else if (val !== undefined && val !== '') {
     state.companion[field] = val;
-    if (SVG_WARDROBE_FIELDS.includes(field) && (state.companion.artStyle === 'studio_sprite' || state.companion.artStyle === 'custom_img')) {
-      state.companion.artStyle = 'vn';
-    }
   }
   saveState();
   renderCompanion();
@@ -2144,46 +2068,12 @@ function updateCharField(field, val) {
   }
 }
 
-function applyCharPreset(presetId) {
-  const p = CHAR_PRESETS.find(x => x.id === presetId);
-  if (!p) return;
-  const { id, label, ...fields } = p;
-  const targetStyle = fields.artStyle || (state.companion.artStyle === 'chibi' ? 'chibi' : 'vn');
-  state.companion = { ...state.companion, ...fields, artStyle: targetStyle };
-  saveState();
-  renderStudioControls();
-  setCompanionMood('excited', 2200);
-  spawnCompanionBurst(['✨', '👗', '💖']);
-}
-
 function randomizeCompanionLook() {
-  if (state.companion.artStyle === 'studio_sprite' && typeof STUDIO_SPRITE_MODELS !== 'undefined' && STUDIO_SPRITE_MODELS.length > 1) {
+  if (typeof STUDIO_SPRITE_MODELS !== 'undefined' && STUDIO_SPRITE_MODELS.length > 1) {
     const others = STUDIO_SPRITE_MODELS.filter(m => m.id !== state.companion.studioModel);
     const chosen = others[Math.floor(Math.random() * others.length)] || STUDIO_SPRITE_MODELS[0];
     selectStudioSpriteModel(chosen.id);
-    return;
   }
-  const pick = arr => arr[Math.floor(Math.random() * arr.length)];
-  state.companion = {
-    ...state.companion,
-    hairStyle: pick(HAIR_STYLE_LIST).id,
-    hairColor: pick(HAIR_COLORS),
-    eyeStyle: pick(EYE_STYLE_LIST).id,
-    eyeColor: pick(EYE_COLORS),
-    outfit: pick(OUTFIT_LIST).id,
-    outfitColor: pick(OUTFIT_COLORS),
-    accentColor: pick(typeof ACCENT_COLORS !== 'undefined' ? ACCENT_COLORS : OUTFIT_COLORS),
-    legwear: pick(LEGWEAR_LIST).id,
-    shoes: pick(SHOE_LIST).id,
-    accessory: pick(ACCESSORY_LIST).id,
-    eyewear: Math.random() < 0.35 ? pick(EYEWEAR_LIST).id : 'none',
-    backAcc: Math.random() < 0.45 ? pick(BACK_ACC_LIST).id : 'none',
-    prop: Math.random() < 0.6 ? pick(PROP_LIST).id : 'none'
-  };
-  saveState();
-  renderStudioControls();
-  setCompanionMood('excited', 2200);
-  showToast('Yeni rastgele kombin hazır! 🎲✨');
 }
 
 function previewMood(m) {

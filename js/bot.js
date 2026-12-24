@@ -586,15 +586,27 @@ function renderChatMessages() {
     if (m.sender === 'bot' && m.generatedVisual) {
       const v = m.generatedVisual;
       const body = v.kind === 'image'
-        ? `<img src="${v.dataUrl}" alt="${esc(v.title || 'AI Görseli')}" onclick="openChatVisualLightbox(${idx})">`
+        ? `<img src="${v.dataUrl}" alt="${esc(v.title || 'AI Görseli')}" onerror="handleBrokenVisualImg(this)" onclick="openChatVisualLightbox(${idx})">`
         : `<div onclick="openChatVisualLightbox(${idx})">${v.svg}</div>`;
       richHtml += `
         <div class="msg-visual-box">
-          <div style="font-size:11.5px; font-weight:800; color:var(--accent); margin-bottom:4px;">🎨 ${esc(v.title || 'AI Görseli')}</div>
+          <div style="font-size:11.5px; font-weight:800; color:var(--accent); margin-bottom:4px;">🎨 ${esc(v.title || 'AI Görseli')} ${v.provider ? `<span style="font-weight:600; opacity:0.7;">(${esc(v.provider)})</span>` : ''}</div>
           ${body}
           <div class="msg-visual-actions">
             <button type="button" class="btn btn-sm" style="min-height:26px; padding:3px 8px; font-size:11px;" onclick="openChatVisualLightbox(${idx})">🔍 Büyüt & İndir</button>
             <button type="button" class="btn btn-sm btn-soft" style="min-height:26px; padding:3px 8px; font-size:11px;" onclick="saveChatRichToNotebook(${idx})">📓 Deftere Kaydet</button>
+          </div>
+        </div>
+      `;
+    }
+    if (m.sender === 'bot' && m.visualErrorPrompt) {
+      const safeP = esc(m.visualErrorPrompt).replace(/'/g, '&#39;');
+      richHtml += `
+        <div class="visual-error-card">
+          <div style="font-size:12px; font-weight:700; margin-bottom:6px;">⚡ Hızlı Çözüm Seçenekleri:</div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm btn-primary" onclick="openVisualGenTokenSetup()">🔑 Token Ekle (HF / Pollinations)</button>
+            <button type="button" class="btn btn-sm btn-soft" onclick="retryVisualAsSvgDiagram('${safeP}')">📐 SVG Eğitim Şeması Çiz</button>
           </div>
         </div>
       `;
@@ -640,6 +652,7 @@ async function saveChatMessageToMistakes(botMsgIdx) {
 
 function handleChatSubmit(e) {
   e.preventDefault();
+  if (typeof unlockVoiceAudio === 'function') unlockVoiceAudio();
   const inp = document.getElementById('chatInput');
   const text = inp.value.trim();
   if (!text && !pendingChatImage) return;
@@ -650,6 +663,7 @@ function handleChatSubmit(e) {
 }
 
 async function sendQuickChat(text, imagePayload = null, audioPayload = null) {
+  if (typeof unlockVoiceAudio === 'function') unlockVoiceAudio();
   const userMsgId = uid();
   const userEntry = { id: userMsgId, sender: 'user', text };
   if (imagePayload) {
@@ -1170,11 +1184,62 @@ KESİN RP KALİTE KURALLARI (BUNLARI ASLA İHLAL ETME):
 6) Kullanıcı RP'yi bitirmek isterse [[CMD:{"mood":"normal","actions":[{"type":"rp_stop"}]}]] kullan.`;
 }
 
+function syncVisualTokenStatusUI() {
+  const tokInp = document.getElementById('visGenTokenInput');
+  const badge = document.getElementById('visGenTokenBadge');
+  const saved = typeof getSavedVisualToken === 'function' ? getSavedVisualToken() : '';
+  if (tokInp) tokInp.value = saved;
+  if (badge) {
+    if (!saved) {
+      badge.textContent = '🌐 Ücretsiz Açık FLUX + Gemini Oto-Keşif';
+      badge.style.color = 'var(--text-muted)';
+    } else if (saved.startsWith('hf_')) {
+      badge.textContent = '✅ Hugging Face FLUX Token Kayıtlı';
+      badge.style.color = 'var(--success)';
+    } else {
+      badge.textContent = '✅ Pollinations API Token Kayıtlı';
+      badge.style.color = 'var(--success)';
+    }
+  }
+}
+
+function saveVisualGenTokenFromInput() {
+  const inp = document.getElementById('visGenTokenInput');
+  if (!inp || typeof saveVisualToken !== 'function') return;
+  const saved = saveVisualToken(inp.value);
+  syncVisualTokenStatusUI();
+  showToast(saved ? '🔑 Görsel token yerel olarak kaydedildi!' : 'Token temizlendi.');
+}
+
+function openVisualGenTokenSetup() {
+  promptQuickChatImageGen();
+  const det = document.getElementById('visGenTokenDetails');
+  if (det) det.open = true;
+  setTimeout(() => document.getElementById('visGenTokenInput')?.focus(), 100);
+}
+
 function promptQuickChatImageGen() {
   const inp = document.getElementById('visGenPromptInput');
   if (inp) inp.value = '';
+  syncVisualTokenStatusUI();
   openModal('visualGenModal');
   setTimeout(() => inp && inp.focus(), 80);
+}
+
+async function retryVisualAsSvgDiagram(promptTxt) {
+  const p = String(promptTxt || '').trim();
+  if (!p) return;
+  try {
+    showToast('📐 SVG eğitim şeması çiziliyor...');
+    const vis = await generateVisualWithGemini(p, { title: p.slice(0, 44), style: 'diagram' });
+    state.chatHistory.push({ id: uid(), sender: 'bot', text: 'SVG eğitim şeman hazır! 📐✨', generatedVisual: vis });
+    if (state.chatHistory.length > 60) state.chatHistory = state.chatHistory.slice(-60);
+    saveState();
+    syncActiveChatSession();
+    renderChatMessages();
+  } catch (err) {
+    showToast('SVG şeması oluşturulamadı: ' + (err.message || err));
+  }
 }
 
 function setVisGenStyle(styleVal) {
@@ -1196,6 +1261,9 @@ async function submitVisualGenModal(e) {
   const aspectRatio = document.getElementById('visGenRatioVal')?.value || '1:1';
   if (!promptTxt) return;
 
+  const tokInp = document.getElementById('visGenTokenInput');
+  if (tokInp && typeof saveVisualToken === 'function') saveVisualToken(tokInp.value);
+
   const btn = document.getElementById('visGenSubmitBtn');
   if (btn) { btn.disabled = true; btn.textContent = '⏳ HD Görsel çiziliyor...'; }
 
@@ -1209,7 +1277,7 @@ async function submitVisualGenModal(e) {
     const msgBox = document.getElementById('chatMessages');
     if (msgBox) {
       loadingEl = document.createElement('div');
-      loadingEl.className = 'chat-msg bot';
+      loadingEl.className = 'msg msg-bot';
       loadingEl.innerHTML = `<div class="typing-dots"><span></span><span></span><span></span></div><span style="font-size:12px; color:var(--text-muted); margin-left:8px;">🎨 HD görsel hazırlanıyor...</span>`;
       msgBox.appendChild(loadingEl);
       msgBox.scrollTop = msgBox.scrollHeight;
@@ -1232,7 +1300,15 @@ async function submitVisualGenModal(e) {
     if (typeof reactCompanion === 'function') reactCompanion('happy', 'Görselin hazır! Üstüne tıklayıp büyütebilir veya indirebilirsin 🎨✨');
   } catch (err) {
     if (loadingEl && loadingEl.parentNode) loadingEl.parentNode.removeChild(loadingEl);
-    showToast('Görsel oluşturulamadı: ' + (err.message || err));
+    state.chatHistory.push({
+      id: uid(),
+      sender: 'bot',
+      text: `⚠️ Görsel oluşturulamadı: ${err.message || err}\nİstersen ücretsiz bir Hugging Face / Pollinations token ekleyebilir veya bunu SVG eğitim şeması olarak çizdirebilirsin.`,
+      visualErrorPrompt: promptTxt
+    });
+    saveState();
+    syncActiveChatSession();
+    renderChatMessages();
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = '✨ Oluştur & Gönder'; }
   }

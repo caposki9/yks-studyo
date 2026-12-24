@@ -383,6 +383,7 @@ function closePdfReader() {
   document.getElementById('pdfReaderOverlay')?.classList.remove('open');
   document.getElementById('prTocDrawer')?.classList.remove('open');
   document.body.style.overflow = '';
+  if (typeof AvatarEngine !== 'undefined') AvatarEngine.unmount('prCompanionStage');
 }
 
 function togglePrAiPanel(forceOpen = null) {
@@ -916,7 +917,7 @@ function renderPrTutorMessages() {
     }
     if (m.role === 'model' && m.generatedVisual) {
       const v = m.generatedVisual;
-      richHtml += `<div class="msg-visual-box" onclick="openPrTutorVisualLightbox(${idx})">${v.kind === 'image' ? `<img src="${v.dataUrl}">` : v.svg}</div>`;
+      richHtml += `<div class="msg-visual-box" onclick="openPrTutorVisualLightbox(${idx})">${v.kind === 'image' ? `<img src="${v.dataUrl}" onerror="handleBrokenVisualImg(this)">` : v.svg}</div>`;
     }
 
     return `

@@ -59,7 +59,7 @@ KULLANABİLECEĞİN TÜM AKSİYONLAR:
 - {"type":"open_tool","tool":"pdfbank|optic|archive|weak_topics|exam_builder|studio"}
 - {"type":"set_theme","theme":"sakura|kyoto|matcha|lavanta|okyanus|lofi|siber|minimal|sunset|nordic|espresso|sakura_dark|aurora|peach|crimson|rose_gold"}
 - {"type":"set_particles","enabled":true}
-- {"type":"update_companion","artStyle":"studio_sprite|custom_img|vn|chibi","studioModel":"hana_anime|sora_webtoon|akari_street|yuki_manga|reina_idol|vera_noir","name":"","userNickname":"","responseLength":"short|medium|long","useActionEmotes":true,"personality":"cheerful|tsundere|sensei|bestie|kuudere|chaotic|gothic|flirty|gf|yandere_lite|custom","preset":"crimson_lace|idol_stage|tokyo_bomber|denim_chill|plaid_rebel|frost_knit|boho_chiffon|retro_shades|sakura_student|lofi_hoodie|neko_cafe|kyoto_yukata|star_mage|cyber_runner|gothic_doll|street_vibe|night_pajama|kitsune_spirit|velvet_gala|rebel_leather|chic_office","skinTone":"porcelain|fair|peach|warm|tan|deep","hairStyle":"sleek_bob|messy_bun|layered_short|long|twintails|wavy|bob|ponytail|hime|buns|wolf|braid","hairColor":"","eyeStyle":"classic|cat|gentle|sharp|sparkle","eyeColor":"","outfit":"lace_goth|idol_street|bomber_crop|denim_chic|offshoulder_knit|plaid_slit|boho_chiffon|evening_dress|office|leather_jacket|kimono_modern|sailor|blazer|hoodie|cardigan|yukata|mage|maid|streetwear|gothic|cyber|sporty|pajama|sundress|trench","outfitColor":"","accentColor":"","legwear":"thighhigh|knee|ankle|tights|bare","shoes":"loafers|sneakers|boots|maryjane|slippers","accessory":"none|head_sunglasses|headband|choker|earrings|sakura|cat|fox|bunny|headphones|ribbon|star|beret|halo|horns|witchhat|crown","eyewear":"none|round|cat_glasses|bandaid|blush_stickers","backAcc":"none|cat_tail|fox_tail|angel_wings|devil_wings|aura","prop":"none|coffee|book|boba|wand|gamepad|plushie|katana","energy":null,"warmth":null,"humor":null,"personaNotes":""}
+- {"type":"update_companion","studioModel":"maya_3d|claire_3d|leo_3d|hana_anime|sora_anime|vera_anime","name":"","userNickname":"","responseLength":"short|medium|long","useActionEmotes":true,"personality":"cheerful|tsundere|sensei|bestie|kuudere|chaotic|gothic|flirty|gf|yandere_lite|custom","energy":null,"warmth":null,"humor":null,"personaNotes":""}
 - Uzun süreli hafızaya kalıcı bilgi kaydetme: {"type":"companion_remember","fact":"Kullanıcı kahveyi sade seviyor ve hedefi ODTÜ Bilgisayar"}
 
 7) DİNAMİK MODÜLER SAYFALAR & BLOKLAR (Sabitli, Klasörlü veya Gizli tüm alanlar dahil! Blok türleri: ai_study|analytics|mistakes|curriculum|vocab_box|checklist|kanban|table|notes|tracker|pomodoro|habit|countdown|links; cols: 4..12):
@@ -1296,13 +1296,10 @@ async function executeAssistantActionsBatch(actions, context = {}) {
       if (typeof toggleParticles === 'function') toggleParticles(val);
       logs.push(`Efektler ${val ? 'Açık' : 'Kapalı'}`);
     } else if (act.type === 'update_companion') {
-      if (act.preset && typeof applyCharPreset === 'function') applyCharPreset(act.preset);
-      const strFields = [
-        'artStyle', 'studioModel', 'name', 'userNickname', 'responseLength', 'exampleDialogue',
-        'personality', 'skinTone', 'hairStyle', 'hairColor',
-        'eyeStyle', 'eyeColor', 'outfit', 'outfitColor', 'accentColor',
-        'legwear', 'shoes', 'accessory', 'eyewear', 'backAcc', 'prop'
-      ];
+      if (act.studioModel && typeof selectStudioSpriteModel === 'function') {
+        selectStudioSpriteModel(act.studioModel);
+      }
+      const strFields = ['name', 'userNickname', 'responseLength', 'exampleDialogue', 'personality'];
       strFields.forEach(k => {
         if (act[k] && typeof updateCharField === 'function') updateCharField(k, act[k]);
       });

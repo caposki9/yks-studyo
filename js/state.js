@@ -38,12 +38,14 @@ const THEMES = [
 ];
 
 const STUDIO_SPRITE_MODELS = [
-  { id: 'hana_anime',   name: 'Hana',  tag: 'Anime • Dantel & Yakut',   src: 'assets/characters/hana_anime.png',   facePos: '50% 10%' },
-  { id: 'sora_webtoon', name: 'Sora',  tag: 'Webtoon • Denim & Zümrüt', src: 'assets/characters/sora_webtoon.png', facePos: '50% 9%' },
-  { id: 'akari_street', name: 'Akari', tag: 'Anime • Kırmızı Bomber',   src: 'assets/characters/akari_street.png', facePos: '50% 9%' },
-  { id: 'yuki_manga',   name: 'Yuki',  tag: 'Manga • Açık Omuz Triko',  src: 'assets/characters/yuki_manga.png',   facePos: '50% 9%' },
-  { id: 'reina_idol',   name: 'Reina', tag: 'İdol Anime • Sahne Stili', src: 'assets/characters/reina_idol.png',   facePos: '50% 10%' },
-  { id: 'vera_noir',    name: 'Vera',  tag: 'Noir Webtoon • Ekose',     src: 'assets/characters/vera_noir.png',    facePos: '50% 9%' }
+  // Kategori 1: Praktika 3D (Stilize Gerçekçi & Çekici)
+  { id: 'maya_3d',    category: 'praktika_3d', name: 'Maya',   tag: 'Praktika 3D • Sıcak & Samimi',    src: 'assets/characters/maya_3d.png',    facePos: '50% 24%', defaultVoice: 'Sulafat' },
+  { id: 'claire_3d',  category: 'praktika_3d', name: 'Claire', tag: 'Praktika 3D • Zarif & Özgüvenli', src: 'assets/characters/claire_3d.png',  facePos: '50% 26%', defaultVoice: 'Aoede' },
+  { id: 'leo_3d',     category: 'praktika_3d', name: 'Leo',    tag: 'Praktika 3D • Enerjik Mentor',    src: 'assets/characters/leo_3d.png',     facePos: '50% 26%', defaultVoice: 'Orus' },
+  // Kategori 2: Modern Anime (Keskin Live2D / Webtoon İllüstrasyon)
+  { id: 'hana_anime', category: 'anime',       name: 'Hana',   tag: 'Anime • Kızıl Bob & Yakut',       src: 'assets/characters/hana_anime.png', facePos: '50% 30%', defaultVoice: 'Leda' },
+  { id: 'sora_anime', category: 'anime',       name: 'Sora',   tag: 'Anime • Webtoon Denim & Safir',   src: 'assets/characters/sora_anime.png', facePos: '50% 27%', defaultVoice: 'Despina' },
+  { id: 'vera_anime', category: 'anime',       name: 'Vera',   tag: 'Anime • Gümüş Saç & Kızıl',       src: 'assets/characters/vera_anime.png', facePos: '50% 29%', defaultVoice: 'Vindemiatrix' }
 ];
 
 const CHAR_PRESETS = [
@@ -229,11 +231,10 @@ function getDefaultState() {
     schedule: getDefaultSchedule(),
     logs: [],
     companion: {
-      name: 'Hana',
-      artStyle: 'studio_sprite', // 'studio_sprite' (6 HD Anime/Webtoon/Manga) | 'vn' | 'chibi' | 'custom_img'
-      studioModel: 'hana_anime',
-      studioSpriteUpgraded: true,
-      customPortraitUrl: '',
+      name: 'Claire',
+      artStyle: 'live_25d', // 60 FPS Live-Puppet 2.5D Motoru (Praktika 3D & Modern Anime)
+      studioModel: 'claire_3d',
+      liveAvatarV2Upgraded: true,
       personality: 'cheerful',
       skinTone: 'porcelain',
       hairStyle: 'sleek_bob',
@@ -307,14 +308,28 @@ function loadState() {
       customPersonas: Array.isArray(parsed.companion?.customPersonas) ? parsed.companion.customPersonas : [],
       memories: Array.isArray(parsed.companion?.memories) ? parsed.companion.memories : []
     };
-    // Tek seferlik yükseltme: eski düz SVG kullanıcıları yeni HD Studio Anime/Webtoon modellerini anında görsün (Atölyeden her zaman Chibi/SVG'ye dönebilir)
-    if (!parsed.companion?.studioSpriteUpgraded) {
-      if (comp.artStyle !== 'custom_img') {
-        comp.artStyle = 'studio_sprite';
-        comp.studioModel = comp.studioModel || 'hana_anime';
-      }
-      comp.studioSpriteUpgraded = true;
+    // Zorunlu tek seferlik migration: Eski SVG/plastik veya özel görsel kaydı olan kullanıcıda
+    // direkt yeni 60 FPS Live 2.5D motoru ve temiz 2-kategori (Praktika 3D / Anime) galerisi açılsın
+    const validIds = STUDIO_SPRITE_MODELS.map(m => m.id);
+    const legacyMap = {
+      sora_webtoon: 'sora_anime',
+      vera_noir: 'vera_anime',
+      yuki_manga: 'vera_anime',
+      akari_street: 'hana_anime',
+      reina_idol: 'hana_anime',
+      hana_anime: 'hana_anime'
+    };
+    if (!parsed.companion?.liveAvatarV2Upgraded || comp.artStyle !== 'live_25d') {
+      comp.artStyle = 'live_25d';
+      comp.studioModel = validIds.includes(comp.studioModel)
+        ? comp.studioModel
+        : (legacyMap[comp.studioModel] || 'claire_3d');
+      comp.liveAvatarV2Upgraded = true;
     }
+    if (!validIds.includes(comp.studioModel)) {
+      comp.studioModel = 'claire_3d';
+    }
+    delete comp.customPortraitUrl;
     return {
       ...def,
       ...parsed,
@@ -429,4 +444,7 @@ function openModal(id) {
 }
 function closeModal(id) {
   document.getElementById(id).classList.remove('open');
+  if (id === 'studioModal' && typeof AvatarEngine !== 'undefined') {
+    AvatarEngine.unmount('studioSvgPreview');
+  }
 }

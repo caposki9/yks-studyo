@@ -777,25 +777,11 @@
 
         <div class="chat-voice-bar" id="chatVoiceBar">
             <button type="button" class="voice-pill" id="voiceAutoToggleBtn" onclick="toggleVoiceAutoSpeak()" title="Cevapları otomatik sesli oku">🔇 Sessiz</button>
-            <select id="voiceProfileSelect" class="voice-select" onchange="onVoiceProfileChange(this.value)" title="Asistan Sesi (16 Gemini Stüdyo Sesi + Tarayıcı)">
-                <option value="gemini:Aoede">✨ Aoede — Doğal & Ferah</option>
-                <option value="gemini:Leda">🌸 Leda — Genç Anime</option>
-                <option value="gemini:Kore">💎 Kore — Net & Özgüvenli</option>
-                <option value="gemini:Sulafat">💖 Sulafat — Çok Sıcak</option>
-                <option value="gemini:Vindemiatrix">🌙 Vindemiatrix — Yumuşak</option>
-                <option value="gemini:Despina">🎀 Despina — İpeksi</option>
-                <option value="gemini:Callirrhoe">☕ Callirrhoe — Rahat</option>
-                <option value="gemini:Zephyr">⚡ Zephyr — Enerjik</option>
-                <option value="gemini:Autonoe">☀️ Autonoe — Canlı</option>
-                <option value="gemini:Laomedeia">🎵 Laomedeia — Kıvrak</option>
-                <option value="gemini:Erinome">📖 Erinome — Berrak</option>
-                <option value="gemini:Achernar">🍃 Achernar — Fısıltılı</option>
-                <option value="gemini:Puck">😄 Puck — Şakacı</option>
-                <option value="gemini:Charon">🕵️ Charon — Olgun RP</option>
-                <option value="gemini:Fenrir">🔥 Fenrir — Güçlü Erkek RP</option>
-                <option value="gemini:Orus">🎙️ Orus — Karizmatik Erkek</option>
-                <option value="browser:auto">🌐 Tarayıcı Sesi (Anında)</option>
+            <select id="voiceEngineSelect" class="voice-select" onchange="onVoiceEngineChange(this.value)" title="Ses motorunu seç">
+                <option value="gemini">✨ Gemini Stüdyo</option>
+                <option value="browser">⚡ Anında Sistem Sesi (0 Gecikme)</option>
             </select>
+            <select id="voiceProfileSelect" class="voice-select" onchange="onVoiceProfileChange(this.value)" title="Gemini Stüdyo Sesi (16 Ses)"></select>
             <div class="voice-vol-wrap" title="Ses seviyesini ayarla">
                 <span>🔊</span>
                 <input type="range" id="voiceVolumeSlider" class="voice-vol-slider" min="0" max="100" value="90" oninput="onVoiceVolumeChange(this.value)">
@@ -806,7 +792,16 @@
             <button type="button" class="voice-pill voice-stop" id="voiceStopBtn" style="display:none;" onclick="stopVoiceSpeech()" title="Konuşmayı durdur">⏹️</button>
         </div>
 
-        <div class="chat-voice-rec-pill" id="chatVoiceRecPill" style="display:none;"></div>
+        <div class="live-rec-bar" id="liveRecBar" style="display:none;" role="status" aria-live="polite">
+            <div class="live-rec-status">
+                <span class="live-rec-dot"></span>
+                <span id="liveRecStatusText">00:00 • Kaydediliyor...</span>
+            </div>
+            <div class="live-rec-actions">
+                <button type="button" class="live-rec-btn cancel" id="liveRecCancelBtn" onclick="cancelActiveRecording()" title="Kaydı iptal et (Esc)">❌ İptal</button>
+                <button type="button" class="live-rec-btn send" id="liveRecSendBtn" onclick="confirmActiveRecording()" title="Kaydı tamamla ve gönder">✅ Gönder</button>
+            </div>
+        </div>
 
         <form class="chat-input-bar" onsubmit="handleChatSubmit(event)">
             <input type="file" id="chatPhotoInput" accept="image/*" style="display:none;" onchange="handleChatImageFile(event)">
@@ -940,6 +935,17 @@
                     </div>
                 </div>
 
+                <details id="visGenTokenDetails" class="vis-token-box">
+                    <summary style="cursor:pointer; font-size:12px; font-weight:800; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                        <span>🔑 Opsiyonel Hızlı HD Token (Hugging Face / Pollinations)</span>
+                        <span id="visGenTokenBadge" style="font-size:11px; font-weight:700; color:var(--text-muted);">🌐 Ücretsiz Açık FLUX</span>
+                    </summary>
+                    <div style="display:flex; gap:6px; margin-top:8px;">
+                        <input type="password" id="visGenTokenInput" class="input" placeholder="hf_... veya Pollinations API key (opsiyonel, sadece cihazında saklanır)" autocomplete="off" style="flex:1; font-size:12px;">
+                        <button type="button" class="btn btn-sm btn-soft" onclick="saveVisualGenTokenFromInput()">💾 Kaydet</button>
+                    </div>
+                </details>
+
                 <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
                     <button type="button" class="btn" onclick="closeModal('visualGenModal')">İptal</button>
                     <button type="submit" class="btn btn-primary" id="visGenSubmitBtn">✨ Oluştur & Gönder</button>
@@ -1045,45 +1051,34 @@
 
             <div class="studio-grid">
                 <div class="studio-preview">
-                    <div id="studioSvgPreview" style="width:196px; height:316px;"></div>
+                    <div id="studioSvgPreview" style="width:220px; height:286px;"></div>
                     <div style="text-align:center;">
-                        <div style="font-weight:800; font-size:17px;" id="studioNamePreview">Hana</div>
+                        <div style="font-weight:800; font-size:17px;" id="studioNamePreview">Claire</div>
                         <div class="badge" id="studioPersonaBadge" style="margin-top:4px; color:var(--accent);">🌸 Neşeli & Samimi</div>
                     </div>
                     <div style="display:flex; gap:6px; width:100%;">
-                        <button type="button" class="btn btn-soft btn-sm" style="flex:1;" onclick="randomizeCompanionLook()">🎲 Rastgele</button>
-                        <button type="button" class="btn btn-sm" onclick="resetCompanionPosition()" title="Ekrandaki konumunu sıfırla">📍 Konumu Sıfırla</button>
+                        <button type="button" class="btn btn-soft btn-sm" style="flex:1;" onclick="randomizeCompanionLook()">🎲 Sonraki Karakter</button>
+                        <button type="button" class="btn btn-sm" onclick="resetCompanionPosition()" title="Ekrandaki konumunu sıfırla">📍 Konum</button>
                     </div>
                     <div class="pill-select" id="studioMoodBtns" style="justify-content:center;"></div>
                 </div>
 
                 <div>
                     <div class="studio-tabs">
-                        <button type="button" class="studio-tab-btn active" data-stab="look" onclick="switchStudioTab('look')">🎨 Görünüş</button>
-                        <button type="button" class="studio-tab-btn" data-stab="wardrobe" onclick="switchStudioTab('wardrobe')">👗 Gardırop</button>
+                        <button type="button" class="studio-tab-btn active" data-stab="look" onclick="switchStudioTab('look')">✨ Karakterler (60 FPS Canlı)</button>
                         <button type="button" class="studio-tab-btn" data-stab="persona" onclick="switchStudioTab('persona')">🧠 Kişilik & Ruh</button>
                     </div>
 
-                    <!-- TAB 1: GORUNUS -->
+                    <!-- TAB 1: CANLI KARAKTER GALERISI (2 NET KATEGORI) -->
                     <div class="studio-pane" id="studioPane_look">
                         <div class="field-group">
-                            <label class="field-label">🎨 Karakter Görünüm Motoru</label>
-                            <div class="pill-select" id="artStyleOpts"></div>
-                            <div id="customPortraitControls" style="display:none; gap:8px; flex-wrap:wrap; margin-top:8px;">
-                                <input type="file" id="customPortraitFileInput" accept="image/*" style="display:none;" onchange="uploadCustomCompanionPortrait(event)">
-                                <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('customPortraitFileInput').click()">📁 Kendi Anime Görselini Yükle</button>
-                                <button type="button" class="btn btn-soft btn-sm" onclick="generateCustomCompanionPortrait()">✨ AI ile Özel Portre Çiz</button>
-                            </div>
+                            <label class="field-label">Kategori Seç</label>
+                            <div class="pill-select" id="studioAvatarCatTabs"></div>
                         </div>
 
                         <div class="field-group" id="studioModelGalleryWrap">
-                            <label class="field-label">🌟 HD Stüdyo Karakter Modelleri (Anime • Webtoon • Manga — Tek Tıkla Değiştir)</label>
+                            <label class="field-label">Canlı 2.5D Stüdyo Karakterleri (Göz Kırpma • Bakış Takibi • Dudak Senkronu)</label>
                             <div class="studio-model-grid" id="studioModelGallery"></div>
-                        </div>
-
-                        <div class="field-group">
-                            <label class="field-label">Hazır Tam Kombinler (Referans Modeller Dahil — Tek Tıkla)</label>
-                            <div class="pill-select" id="presetLooksRow"></div>
                         </div>
 
                         <div class="field-group">
@@ -1091,83 +1086,9 @@
                             <input type="text" id="charNameInput" class="input" maxlength="20"
                                 oninput="updateCharField('name', this.value)">
                         </div>
-
-                        <div class="field-group">
-                            <label class="field-label">Ten Rengi</label>
-                            <div class="color-dots" id="skinToneOpts"></div>
-                        </div>
-
-                        <div class="field-group">
-                            <label class="field-label">Saç Stili (12 Model)</label>
-                            <div class="pill-select" id="hairStyleOpts"></div>
-                        </div>
-
-                        <div class="field-group">
-                            <label class="field-label">Saç Rengi</label>
-                            <div class="color-dots" id="hairColorDots"></div>
-                        </div>
-
-                        <div class="field-group">
-                            <label class="field-label">Göz Stili</label>
-                            <div class="pill-select" id="eyeStyleOpts"></div>
-                        </div>
-
-                        <div class="field-group">
-                            <label class="field-label">Göz Rengi</label>
-                            <div class="color-dots" id="eyeColorDots"></div>
-                        </div>
                     </div>
 
-                    <!-- TAB 2: GARDIROP -->
-                    <div class="studio-pane" id="studioPane_wardrobe" style="display:none;">
-                        <div class="field-group">
-                            <label class="field-label">Tam Vücut Kıyafetler (25 Stil — Referans Tasarımlar Dahil)</label>
-                            <div class="pill-select" id="outfitStyleOpts"></div>
-                        </div>
-
-                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-                            <div class="field-group">
-                                <label class="field-label">Ana Kıyafet Rengi</label>
-                                <div class="color-dots" id="outfitColorDots"></div>
-                            </div>
-                            <div class="field-group">
-                                <label class="field-label">Detay / Kurdele / Aksesuar Rengi</label>
-                                <div class="color-dots" id="accentColorDots"></div>
-                            </div>
-                        </div>
-
-                        <div class="field-group">
-                            <label class="field-label">Çorap / Tayt</label>
-                            <div class="pill-select" id="legwearOpts"></div>
-                        </div>
-
-                        <div class="field-group">
-                            <label class="field-label">Ayakkabı</label>
-                            <div class="pill-select" id="shoeOpts"></div>
-                        </div>
-
-                        <div class="field-group">
-                            <label class="field-label">Baş Aksesuarı / Kulak / Şapka</label>
-                            <div class="pill-select" id="accessoryOpts"></div>
-                        </div>
-
-                        <div class="field-group">
-                            <label class="field-label">Gözlük & Yüz Detayı</label>
-                            <div class="pill-select" id="eyewearOpts"></div>
-                        </div>
-
-                        <div class="field-group">
-                            <label class="field-label">Sırt Aksesuarı (Kanat / Kuyruk / Hale)</label>
-                            <div class="pill-select" id="backAccOpts"></div>
-                        </div>
-
-                        <div class="field-group">
-                            <label class="field-label">El Eşyası (Prop)</label>
-                            <div class="pill-select" id="propOpts"></div>
-                        </div>
-                    </div>
-
-                    <!-- TAB 3: KISILIK & RUH -->
+                    <!-- TAB 2: KISILIK & RUH -->
                     <div class="studio-pane" id="studioPane_persona" style="display:none;">
                         <div class="field-group">
                             <label class="field-label">Kişilik Seç (10 Hazır + Özel)</label>
@@ -2839,6 +2760,7 @@
     <!-- JS Modülleri (Bağımlılık sırasıyla yüklenir — Unity scriptleri gibi) -->
     <script src="js/state.js"></script>
     <script src="js/themes.js"></script>
+    <script src="js/avatar_engine.js"></script>
     <script src="js/companion_vn.js"></script>
     <script src="js/companion.js"></script>
     <script src="js/program.js"></script>

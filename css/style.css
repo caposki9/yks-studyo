@@ -4769,7 +4769,7 @@ body.sidebar-collapsed .main-area {
 }
 .studio-model-thumb {
   width: 100%;
-  aspect-ratio: 1 / 1.15;
+  aspect-ratio: 1 / 1.12;
   border-radius: 10px;
   overflow: hidden;
   background: radial-gradient(circle at 50% 35%, var(--bg-surface-solid), var(--bg-subtle));
@@ -4778,8 +4778,8 @@ body.sidebar-collapsed .main-area {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transform: scale(1.45);
-  transform-origin: 50% 14%;
+  transform: scale(1.10);
+  transform-origin: 50% 22%;
   display: block;
 }
 .studio-model-name {
@@ -4791,6 +4791,174 @@ body.sidebar-collapsed .main-area {
   font-size: 10px;
   color: var(--text-muted);
   line-height: 1.2;
+}
+
+/* =========================================================
+   28. 60 FPS LIVE-PUPPET AVATAR STAGE, LIVE RECORD BAR & VISUAL FALLBACKS
+   ========================================================= */
+.companion-stage.studio-sprite-mode {
+  width: 214px;
+  height: 274px;
+}
+.pr-companion-stage.studio-sprite-mode {
+  width: 148px;
+  height: 192px;
+}
+.studio-sprite-avatar img {
+  transform: scale(1.48);
+  transform-origin: 50% 24%;
+}
+
+.live-avatar-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: visible;
+  user-select: none;
+  pointer-events: none;
+}
+.live-avatar-mesh-canvas,
+.live-avatar-fx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+.live-avatar-mesh-canvas {
+  filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.28));
+  transition: filter 0.25s ease;
+}
+.studio-sprite-mode.talking .live-avatar-mesh-canvas {
+  filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.26)) drop-shadow(0 0 14px var(--accent-glow));
+}
+.live-avatar-aura {
+  position: absolute;
+  inset: 12% 10% 8%;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--accent-glow) 0%, transparent 72%);
+  opacity: 0.26;
+  filter: blur(18px);
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+.studio-sprite-mode.talking .live-avatar-aura {
+  opacity: 0.56;
+}
+.live-avatar-shadow {
+  position: absolute;
+  bottom: 2px;
+  left: 18%;
+  right: 18%;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.26), transparent 72%);
+  pointer-events: none;
+}
+.live-avatar-mood-badge {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  font-size: 18px;
+  line-height: 1;
+  opacity: 0;
+  transform: scale(0.75) translateY(4px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
+  pointer-events: none;
+}
+.live-avatar-mood-badge.visible {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+}
+
+/* Mandatory Live Recording Cancel Bar (STT + Direct MediaRecorder) */
+.live-rec-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px;
+  background: linear-gradient(90deg, rgba(225, 29, 72, 0.14), rgba(225, 29, 72, 0.06));
+  border-top: 1px solid rgba(225, 29, 72, 0.38);
+  border-bottom: 1px solid rgba(225, 29, 72, 0.22);
+  flex-wrap: wrap;
+}
+.live-rec-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+}
+.live-rec-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #e11d48;
+  box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.7);
+  animation: liveRecPulse 1.15s ease-out infinite;
+}
+@keyframes liveRecPulse {
+  0%   { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.75); }
+  70%  { box-shadow: 0 0 0 9px rgba(225, 29, 72, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0); }
+}
+.live-rec-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.live-rec-btn {
+  padding: 5px 11px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 800;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: var(--transition);
+}
+.live-rec-btn.cancel {
+  background: rgba(225, 29, 72, 0.14);
+  color: #fb7185;
+  border-color: rgba(225, 29, 72, 0.45);
+}
+.live-rec-btn.cancel:hover {
+  background: #e11d48;
+  color: #ffffff;
+}
+.live-rec-btn.send {
+  background: var(--accent);
+  color: #ffffff;
+  border-color: transparent;
+}
+.live-rec-btn.send:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+/* Optional Visual Token Box & Broken-Img Protection */
+.vis-token-box {
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px dashed var(--border);
+  background: var(--bg-subtle);
+  margin-bottom: 10px;
+}
+.visual-error-card,
+.broken-img-fallback {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px dashed var(--border);
+  background: var(--bg-subtle);
+  text-align: center;
 }
 
 /* Volume Slider inside Chat Voice Bar */
@@ -4814,17 +4982,17 @@ body.sidebar-collapsed .main-area {
 
 @media (max-width: 1024px) and (min-width: 721px) {
   .companion-stage.studio-sprite-mode {
-    width: 148px;
-    height: 302px;
+    width: 168px;
+    height: 216px;
   }
 }
 @media (max-width: 720px) {
   .companion-stage.studio-sprite-mode {
-    width: 114px;
-    height: 234px;
+    width: 124px;
+    height: 160px;
   }
   .studio-model-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .voice-vol-slider {
     width: 38px;
