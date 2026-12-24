@@ -50,8 +50,8 @@ function curateGeminiModels(rawList) {
   const byVerDesc = (a, b) => getModelVersionNum(b.id) - getModelVersionNum(a.id) || b.id.localeCompare(a.id);
 
   const flashes = clean.filter(m => /flash/i.test(m.id) && !/lite/i.test(m.id)).sort(byVerDesc);
-  const lites   = clean.filter(m => /lite/i.test(m.id)).sort(byVerDesc);
-  const pros    = clean.filter(m => /\bpro\b|-pro/i.test(m.id)).sort(byVerDesc);
+  const lites = clean.filter(m => /lite/i.test(m.id)).sort(byVerDesc);
+  const pros = clean.filter(m => /\bpro\b|-pro/i.test(m.id)).sort(byVerDesc);
   const special = clean.filter(m => !flashes.includes(m) && !lites.includes(m) && !pros.includes(m)).sort(byVerDesc);
 
   const picked = [];
@@ -176,7 +176,7 @@ async function saveGeminiConfig(showFeedback = false) {
         cachedModels = listRes.models;
         model = populateModelSelects(cachedModels, model);
       }
-    } catch (e) {}
+    } catch (e) { }
   } else if (cachedModels.length > 0) {
     model = populateModelSelects(cachedModels, model);
   }
@@ -256,7 +256,7 @@ function initGeminiUI() {
         writeGeminiConfig({ ...loadGeminiConfig(), model: chosen, cachedModels: listRes.models });
         updateGeminiStatusUI();
       }
-    }).catch(() => {});
+    }).catch(() => { });
   }
 }
 
@@ -283,7 +283,7 @@ function buildSystemPrompt(hasImage = false) {
     .filter(l => l.dateStr === todayStr)
     .reduce((sum, l) => sum + (Number(l.minutes) || 0), 0);
 
-    const imageExtra = hasImage
+  const imageExtra = hasImage
     ? `\nFOTOĞRAF ANALİZİ:
 - Kullanıcı sana bir fotoğraf gönderdi. Önce fotoğrafın ne olduğunu anla:
   1) Eğer bu bir YKS/ders sorusu, test veya çözüm gerektiren bir ders görseliyse: soruyu dikkatle oku, adım adım ve sade Türkçe ile çöz; sondaki [[CMD:...]] içine "question_meta" ekle:
@@ -393,7 +393,7 @@ function splitVisibleAndCmd(fullText) {
       const fb = cmdRaw.indexOf('{');
       const lb = cmdRaw.lastIndexOf('}');
       if (fb !== -1 && lb > fb) {
-        try { cmd = JSON.parse(cmdRaw.slice(fb, lb + 1)); } catch (e2) {}
+        try { cmd = JSON.parse(cmdRaw.slice(fb, lb + 1)); } catch (e2) { }
       }
     }
     return { visible, cmd };
@@ -587,7 +587,7 @@ async function readGeminiSSE(res) {
             updateLiveStreamBubble(visible);
           }
         }
-      } catch (e) {}
+      } catch (e) { }
     }
   }
   return fullText;
@@ -638,9 +638,24 @@ async function askGeminiAssistant(userText, imagePayload = null) {
       }
     }
 
+    if (res.status === 503 || res.status === 429) {
+      const alts = (await getGeminiFallbackCandidates(cfg.model)).filter(m => m !== cfg.model);
+      for (const altModel of alts) {
+        showToast(`⚡ ${cfg.model} yoğun, tek seferlik ${altModel} deneniyor...`);
+        let retryRes = await openGeminiStream(cfg.apiKey, altModel, userText, cfg.thinking, true, imagePayload);
+        if (retryRes.status === 400) {
+          retryRes = await openGeminiStream(cfg.apiKey, altModel, userText, cfg.thinking, false, imagePayload);
+        }
+        if (retryRes.ok) {
+          res = retryRes;
+          break;
+        }
+      }
+    }
+
     if (!res.ok) {
       let errMsg = '';
-      try { errMsg = (await res.json())?.error?.message || ''; } catch (e) {}
+      try { errMsg = (await res.json())?.error?.message || ''; } catch (e) { }
 
       if (res.status === 400 || res.status === 403) {
         return `⚠️ İstek veya API anahtarı hatası (${res.status}).${errMsg ? '\nDetay: ' + errMsg : ''}`;
@@ -733,6 +748,90 @@ async function testGeminiConnection() {
     showToast('Ağ hatası: İnternet bağlantını kontrol et.');
   }
 }
+// === [BASLA: GEMINI_AUTO_FALLBACK] ===
+async function getGeminiFallbackCandidates(preferredModel = '') {
+  const cfg = loadGeminiConfig();
+  const clean = s => String(s || '').replace(/^models\//, '').trim();
+  const list = [];
+  const pushUnique = id => {
+    const c = clean(id);
+    if (c && !list.includes(c)) list.push(c);
+  };
+
+  if (preferredModel && preferredModel !== 'AUTO') pushUnique(preferredModel);
+  pushUnique(cfg.model);
+
+  let cached = Array.isArray(cfg.cachedModels) ? cfg.cachedModels : [];
+  if (cached.length === 0 && cfg.apiKey && typeof fetchAvailableGeminiModels === 'function') {
+    try {
+      const lr = await fetchAvailableGeminiModels(cfg.apiKey);
+      if (lr.ok && lr.models.length > 0) {
+        cached = lr.models;
+        writeGeminiConfig({ ...cfg, cachedModels: cached, model: cfg.model || cached[0].id });
+      }
+    } catch (e) { }
+  }
+  for (const m of cached) pushUnique(m.id);
+  return list.slice(0, 5);
+}
+
+function isRetryableGeminiError(status, errMsg = '') {
+  if (status === 503 || status === 429 || status === 404 || status === 500) return true;
+  return /high demand|overloaded|unavailable|rate limit|quota|resource exhausted|try again/i.test(String(errMsg || ''));
+}
+
+async function geminiGenerateJsonWithFallback(parts, opts = {}) {
+  const cfg = loadGeminiConfig();
+  if (!cfg || !cfg.apiKey) {
+    throw new Error('Temalar & Ayarlar sekmesinden Gemini API anahtarını aktif etmelisin.');
+  }
+  const candidates = await getGeminiFallbackCandidates(opts.preferredModel || '');
+  if (candidates.length === 0) {
+    throw new Error('Aktif Gemini modeli bulunamadı. Ayarlardan bağlantıyı test et.');
+  }
+
+  let lastError = 'Gemini yanıt veremedi.';
+  for (let i = 0; i < candidates.length; i++) {
+    const modelId = candidates[i];
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts }],
+        generationConfig: {
+          temperature: opts.temperature ?? 0.1,
+          responseMimeType: 'application/json'
+        }
+      })
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      const outParts = data?.candidates?.[0]?.content?.parts || [];
+      const txtPart = outParts.find(p => !p.thought && typeof p.text === 'string') || outParts.find(p => typeof p.text === 'string');
+      if (txtPart && txtPart.text) {
+        return { text: txtPart.text, modelUsed: modelId, switched: i > 0 };
+      }
+      lastError = 'Boş yanıt döndü.';
+      continue;
+    }
+
+    const errJson = await res.json().catch(() => ({}));
+    const errMsg = errJson?.error?.message || `HTTP ${res.status}`;
+    lastError = `${modelId}: ${errMsg}`;
+
+    if (isRetryableGeminiError(res.status, errMsg) && i < candidates.length - 1) {
+      const nextModel = candidates[i + 1];
+      if (typeof opts.onFallback === 'function') opts.onFallback(modelId, nextModel, res.status);
+      continue;
+    }
+    throw new Error(errMsg);
+  }
+  throw new Error(lastError);
+}
+// === [BITIS: GEMINI_AUTO_FALLBACK] ===
+
 
 initGeminiUI();
 // === [BITIS: GEMINI_MODULU] ===

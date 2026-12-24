@@ -416,11 +416,6 @@ async function previewPdfCheckPage() {
 async function autoIndexPdfTocWithGemini() {
   const b = pdfBooksCache.find(x => x.id === activePdfBookId);
   if (!b) return;
-  let cfg = typeof loadGeminiConfig === 'function' ? loadGeminiConfig() : null;
-  if (!cfg || !cfg.apiKey) {
-    showToast('Otomatik okuma için Temalar & Ayarlar sekmesinden Gemini API anahtarını gir.');
-    return;
-  }
 
   const startPg = Math.max(1, Number(document.getElementById('pdfTocStartPg').value) || 2);
   const endPg = Math.min(b.pageCount, Math.max(startPg, Number(document.getElementById('pdfTocEndPg').value) || startPg + 2));
@@ -434,13 +429,6 @@ async function autoIndexPdfTocWithGemini() {
   btn.textContent = '⏳ Sayfalar okunuyor...';
 
   try {
-    let modelId = (cfg.model || '').replace(/^models\//, '').trim();
-    if (!modelId && typeof fetchAvailableGeminiModels === 'function') {
-      const listRes = await fetchAvailableGeminiModels(cfg.apiKey);
-      if (listRes.ok && listRes.models.length > 0) modelId = listRes.models[0].id;
-    }
-    if (!modelId) throw new Error('Aktif Gemini modeli bulunamadı. Ayarlardan bağlantıyı test et.');
-
     const parts = [];
     for (let p = startPg; p <= endPg; p++) {
       const rendered = await renderPdfPageToDataUrl(b.id, p, 1100, 0.76);
@@ -456,29 +444,15 @@ SADECE geçerli JSON döndür, başka metin ekleme:
 {"topics":[{"topic":"Konu Adı","startPage":10,"endPage":24}]}`
     });
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
-
     btn.textContent = '🤖 Gemini indeksliyor...';
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts }],
-        generationConfig: { temperature: 0.1, responseMimeType: 'application/json' }
-      })
+    const aiRes = await geminiGenerateJsonWithFallback(parts, {
+      temperature: 0.1,
+      onFallback: (fromModel, toModel) => {
+        btn.textContent = `⚡ ${fromModel} yoğun → ${toModel}...`;
+      }
     });
 
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err?.error?.message || `HTTP ${res.status}`);
-    }
-
-    const data = await res.json();
-    const outParts = data?.candidates?.[0]?.content?.parts || [];
-    const txtPart = outParts.find(p => !p.thought && typeof p.text === 'string') || outParts.find(p => typeof p.text === 'string');
-    if (!txtPart || !txtPart.text) throw new Error('Boş yanıt döndü');
-
-    let cleaned = txtPart.text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
+    let cleaned = aiRes.text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
     const fb = cleaned.indexOf('{');
     const lb = cleaned.lastIndexOf('}');
     if (fb !== -1 && lb > fb) cleaned = cleaned.slice(fb, lb + 1);
@@ -496,7 +470,7 @@ SADECE geçerli JSON döndür, başka metin ekleme:
       });
 
     renderPdfTocRows();
-    showToast(`${editingTocDraft.length} konu otomatik çıkarıldı! Kontrol edip Kaydet'e bas ✨`);
+    showToast(`${editingTocDraft.length} konu çıkarıldı (${aiRes.modelUsed})! Kontrol edip Kaydet'e bas ✨`);
     reactCompanion('excited', `"${b.title}" kitabının ${editingTocDraft.length} konusunu çıkardım! 📚`);
   } catch (err) {
     showToast('İndeksleme hatası: ' + err.message);
@@ -505,6 +479,7 @@ SADECE geçerli JSON döndür, başka metin ekleme:
     btn.textContent = '✨ İçindekileri AI ile Oku';
   }
 }
+
 
 async function savePdfTocChanges() {
   const b = pdfBooksCache.find(x => x.id === activePdfBookId);
