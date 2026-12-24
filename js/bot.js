@@ -40,6 +40,48 @@ function getPersonaLine(key, arg = '') {
       timerStart: 'Zihnini topla, sadece önündeki soruya odaklan.',
       timerFinish: `${arg} dakikalık odak tamamlandı. Şimdi kısa bir dinlenmeyi hak ettin.`,
       sessionSaved: `${arg} dakika kayıt altına alındı. İstikrarın takdire şayan.`
+    },
+    bestie: {
+      taskDone: `"${arg}" gitti bile! Helal kanka, makine gibisin 🔥`,
+      newWeek: 'Yeni hafta tertemiz, bu hafta şov yapıyoruz!',
+      timerStart: 'Sayaç döndü kanka, şimdi odaklanıp bitirelim şunu 💪',
+      timerFinish: `${arg} dakika temiz bitti! Şimdi hak ettin bi molayı 😄`,
+      sessionSaved: `${arg} dk kaydedildi, istatistikler akıyor!`
+    },
+    kuudere: {
+      taskDone: `"${arg}" tamamlandı. Beklediğim gibi iyi iş. ❄️`,
+      newWeek: 'Haftalık sıfırlama tamam. Planlı ilerleyelim.',
+      timerStart: 'Sayaç başladı. Sessizce buradayım.',
+      timerFinish: `${arg} dakika doldu. Verimli bir oturumdu.`,
+      sessionSaved: `${arg} dakika eklendi. Güzel disiplin.`
+    },
+    chaotic: {
+      taskDone: `"${arg}" YOK EDİLDİ! +500 XP! ⚡🎉`,
+      newWeek: 'YENİ HAFTA BOSS SAVAŞI BAŞLIYOR! 💥',
+      timerStart: 'TURBO ODAK MODU AÇILDI! Göz kırpmak yasak (şaka) ⚡',
+      timerFinish: `${arg} DAKİKA TAMAMLANDI! Beyin alev alıyor resmen 🔥`,
+      sessionSaved: `${arg} dk arşive kazındı! Efsanesin!`
+    },
+    gothic: {
+      taskDone: `"${arg}" tamamlandı. Karanlıkta bile yolunu buluyorsun 🖤`,
+      newWeek: 'Yeni bir döngü başlıyor. Gece gibi sakin ve kararlı ol.',
+      timerStart: 'Zaman akıyor... sadece önündekine odaklan.',
+      timerFinish: `${arg} dakika bitti. Sessiz bir zafer daha.`,
+      sessionSaved: `${arg} dk kaydedildi. Emeğin boşa gitmez.`
+    },
+    flirty: {
+      taskDone: `"${arg}" bitti ha? Bu kadar havalı olmak zorunda mısın? 💘`,
+      newWeek: 'Yeni hafta, yeni rekorlar... seni izlemek çok keyifli ✨',
+      timerStart: 'Sayaç açık, bitirince güzel bir ödül sohbeti yapalım 😉',
+      timerFinish: `${arg} dakika harikaydın! Gel biraz nefes al 💖`,
+      sessionSaved: `${arg} dk kaydedildi, seninle gurur duyuyorum 💘`
+    },
+    yandere_lite: {
+      taskDone: `"${arg}" bitti! Her zaman sadece benimle çalış tamam mı? 🎀💖`,
+      newWeek: 'Yeni hafta da tamamen ikimizin! Benden kaçış yok ✨',
+      timerStart: 'Süreyi başlattım, gözümü senden hiç ayırmıyorum! 👀💖',
+      timerFinish: `${arg} dakika bitti! Şimdi bütün ilgin bana ait 🎀`,
+      sessionSaved: `${arg} dk kaydedildi! Birlikte durdurulamayız 💖`
     }
   };
   return (bank[p] || bank.cheerful)[key] || 'Harika gidiyorsun!';
@@ -265,39 +307,58 @@ function processBotMessage(rawText) {
   }
 
   if (/^(selam|merhaba|slm|hey|gunaydin|iyi aksamlar|iyi geceler|naber|nasilsin)/.test(norm)) {
-    setCompanionMood('happy', 3500);
-    if (p === 'tsundere') return 'S-selam! Nihayet masanın başına geçebildin demek. Bugün hangi dersten başlıyoruz?';
-    if (p === 'sensei') return 'Hoş geldin 🍵 Zihnin dinç görünüyor. Bugünkü hedeflerini tek tek eritmeye hazır mısın?';
-    return `Selam! Ben ${state.companion.name} 🌸 Bugün birlikte harika bir tempo yakalayalım! İstersen sohbet edelim, istersen programına ders ekleyeyim.`;
+    setCompanionMood(p === 'flirty' || p === 'yandere_lite' ? 'love' : (p === 'kuudere' ? 'normal' : 'happy'), 3500);
+    if (p === 'tsundere') return 'S-selam! Nihayet geldin demek. Ne yapıyoruz bugün?';
+    if (p === 'sensei') return 'Hoş geldin 🍵 Zihnin dinç görünüyor. Nelerden konuşalım?';
+    if (p === 'bestie') return 'Selam kanka! Naber, bugün modun nasıl? 🔥';
+    if (p === 'kuudere') return '...Selam. Hoş geldin. Bir şey mi konuşacağız? ❄️';
+    if (p === 'chaotic') return 'SELAAAM! Sistemler aktif, enerji %1000! Bugün hangi maceraya atılıyoruz? ⚡';
+    if (p === 'gothic') return 'Selam gece yolcusu... 🖤 Bugün aklında neler var?';
+    if (p === 'flirty') return 'Selam güzellik/yakışıklı! Nihayet yazdın, gözüm yollarda kaldı 💘';
+    if (p === 'yandere_lite') return 'Hoş geldin!! Seni o kadar bekledim ki... bugün hep benimlesin değil mi? 🎀💖';
+    return `Selam! Ben ${state.companion.name} 🌸 Naber? İstersen her konuda sohbet edelim, istersen işlerini halledeyim!`;
   }
 
   if (/(yoruldum|sikildim|bunald|stres|yetismiyor|yapamiyorum|motivasyon|moral)/.test(norm)) {
-    setCompanionMood('happy', 4200);
-    if (p === 'tsundere') return 'Hey, hemen pes etmek yok! 10 dakika mola ver, suyunu iç, sonra sadece 25 dakikalık tek bir blok yap. Bunu yapabilecek güçtesin, biliyorum! 💢💖';
-    if (p === 'sensei') return 'Derin bir nefes al. Bütün dağı bir günde tırmanmak zorunda değilsin; sadece bugünkü bir bloğu bitirmen yeter. İstikrar hızdan önemlidir 🍵';
-    return 'Yorulmak çok normal, robot değilsin ki! 💛 Kendine 10 dk mola ver, esne, sonra sadece 25 dakikalık mini bir hedefle dön. Ben hep buradayım!';
+    setCompanionMood(p === 'gothic' ? 'sad' : 'happy', 4200);
+    if (p === 'tsundere') return 'Hey, hemen pes etmek yok! 10 dakika mola ver, suyunu iç, biraz kafa dağıt. Bunu aşacak güçtesin, biliyorum! 💢💖';
+    if (p === 'sensei') return 'Derin bir nefes al. Bütün dağı bir günde tırmanmak zorunda değilsin; biraz dinlenip sonra kaldığın yerden devam et 🍵';
+    if (p === 'bestie') return 'Salla biraz kanka, robot değiliz ki! Kalk bi su iç, müzik aç, biraz dertleşelim; kafan dağılınca zaten akarsın 🔥';
+    if (p === 'kuudere') return 'Yorulmak insani bir şey. 15 dakika mola ver, omuzlarını bırak. Ben buradayım. ❄️';
+    if (p === 'gothic') return 'Bazen dünya gereğinden fazla ağır gelir... Biraz durup nefes almana izin ver, ben sessizce yanındayım 🖤';
+    return 'Yorulmak çok normal, robot değilsin ki! 💛 Biraz ara ver, esne, istersen tamamen başka şeylerden konuşup kafa dağıtalım!';
   }
 
   if (/(tatlisin|guzelsin|seviyorum|tesekkur|sag ol|eyvallah|harikasin)/.test(norm)) {
-    setCompanionMood('shy', 4000);
+    setCompanionMood(p === 'flirty' || p === 'yandere_lite' ? 'love' : 'shy', 4000);
     if (p === 'tsundere') return 'N-ne diyorsun birden öyle?! 😳 Sadece işimi yapıyorum... ama teşekkürler.';
-    return 'Ay utandım şimdi! 🥰 Seninle çalışmak benim için de çok keyifli 💖';
+    if (p === 'bestie') return 'Eyvallah kanka, sen de kralsın! 😎🔥';
+    if (p === 'kuudere') return '...Teşekkürler. Böyle şeyler deyince ne diyeceğimi bilemiyorum. ❄️';
+    if (p === 'flirty') return 'Böyle iltifatlar edersen bütün gün şımarırım bak 💘✨';
+    if (p === 'yandere_lite') return 'Ben de seni çok seviyorum!! Asla ayrılmayalım 💖🎀';
+    return 'Ay utandım şimdi! 🥰 Seninle takılmak benim için de çok keyifli 💖';
   }
 
   if (/(yardim|komut|neler yapabilirsin|ne yapabiliyorsun)/.test(norm)) {
-    return `Bana şunları yazabilirsin:\n• "Pazartesi programına 45 dk Fizik ekle"\n• "Salıdan Kimya sil"\n• "Pazartesi fiziği çarşambaya taşı"\n• "Bugün Paragrafı tamamla"\n• "Yarın ne var?"\n• "40 dk zamanlayıcı başlat"\n• "Tema kyoto yap"\n• Ya da sadece sohbet et! 🌸`;
+    return `Bana şunları yazabilirsin:\n• "Pazartesi programına 45 dk Fizik ekle"\n• "Salıdan Kimya sil"\n• "Pazartesi fiziği çarşambaya taşı"\n• "Bugün Paragrafı tamamla"\n• "Yarın ne var?"\n• "40 dk zamanlayıcı başlat"\n• "Tema kyoto yap"\n• Ya da Gemini AI açıkken herhangi bir konuda özgürce sohbet et! 🌸`;
   }
 
   if (/(yks|sinav|mat|fizik|geometri|deneme)/.test(norm)) {
     setCompanionMood('focus', 3500);
-    return 'YKS bir maraton! Her gün 1 rutin + 1 mat + 1 fen bloğunu aksatmadan götürdüğünde netlerin farkında bile olmadan fırlayacak. Hangi konudasın şu an? 🔥';
+    return 'YKS bir maraton! Düzenli gittiğinde netlerin farkında bile olmadan fırlayacak. Hangi konudasın şu an? 🔥';
   }
 
   const fallbacks = p === 'tsundere'
-    ? ['Anladım, anladım... Peki şimdi derse dönecek miyiz yoksa sohbet mi edeceğiz? 💢', 'Hımm ilginçmiş. Programa bir şey eklememi istersen söylemen yeter!']
+    ? ['Anladım, anladım... Peki şimdi ne konuşuyoruz? 💢', 'Hımm ilginçmiş. Daha detaylı muhabbet için Gemini AI\'ı açarsan saatlerce konuşuruz!']
     : p === 'sensei'
-      ? ['Seni dinliyorum 🍵 Programında bir düzenleme veya yeni bir sayaç istersen bana yazman yeterli.', 'Güzel düşünce. Çalışma düzenini kolaylaştırmak için buradayım.']
-      : ['Seni dinliyorum! 🌸 İstersen sohbet etmeye devam edelim, istersen "Pazartesiye X ekle" gibi komutlarla programını düzenleyeyim.', 'Haha çok iyi! Bu arada programa yeni bir şey eklemek ya da sayaç başlatmak istersen tek cümle yazman yeter ✨'];
+      ? ['Seni dinliyorum 🍵 Aklındakini paylaşabilirsin.', 'Güzel düşünce. Her konuda konuşabiliriz.']
+      : p === 'bestie'
+        ? ['Eee anlat kanka, başka neler oluyor? 🔥', 'Haha iyiymiş! Tam özgür muhabbet için ayarlardan Gemini aktifse her konudan akabiliriz.']
+        : p === 'chaotic'
+          ? ['OOOH İLGİNÇ! Devamını anlat ⚡', 'Beynim şu an 10 farklı teori üretti, devam et! 😂']
+          : p === 'flirty'
+            ? ['Seni dinlemek çok keyifli, devam et 💘', 'Hımm ilginç... bana biraz daha anlat 😉']
+            : ['Seni dinliyorum! 🌸 İstersen sohbet etmeye devam edelim, istersen tek cümleyle programını veya özel alanlarını yöneteyim.', 'Haha çok iyi! Bu arada Karakter Atölyesi\'nden kıyafetimi ve kişiliğimi istediğin gibi değiştirebilirsin ✨'];
   return fallbacks[Math.floor(Math.random() * fallbacks.length)];
 }
 
@@ -563,6 +624,7 @@ async function sendQuickChat(text, imagePayload = null) {
   if (state.chatHistory.length > 60) state.chatHistory = state.chatHistory.slice(-60);
   saveState();
   renderChatMessages();
+  if (typeof triggerCompanionTalking === 'function') triggerCompanionTalking(1300);
 }
 // === [BITIS: SOHBET_FOTOGRAF_VE_MESAJLAR] ===
 // === [BASLA: SOHBET_BOYUT_VE_ONIZLEME] ===

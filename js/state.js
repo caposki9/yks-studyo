@@ -30,16 +30,104 @@ const THEMES = [
 ];
 
 const CHAR_PRESETS = [
-  { id: 'sakura_student', label: '🌸 Sakura Öğrenci', hairStyle: 'long', hairColor: '#f48fb1', eyeColor: '#c2185b', outfit: 'sailor', outfitColor: '#3b4c7a', accessory: 'sakura' },
-  { id: 'lofi_hoodie',    label: '🎧 Lo-Fi Hoodie',   hairStyle: 'bob',  hairColor: '#4a3556', eyeColor: '#ff8e72', outfit: 'hoodie', outfitColor: '#7c5dfa', accessory: 'headphones' },
-  { id: 'neko_cafe',      label: '🐱 Neko Kafe',      hairStyle: 'twintails', hairColor: '#e6b87d', eyeColor: '#2ea473', outfit: 'cardigan', outfitColor: '#d97b93', accessory: 'cat' },
-  { id: 'kyoto_yukata',   label: '👘 Kyoto Yukata',   hairStyle: 'wavy', hairColor: '#262436', eyeColor: '#7c5dfa', outfit: 'yukata', outfitColor: '#c94c72', accessory: 'ribbon' },
-  { id: 'star_mage',      label: '⭐ Yıldız Büyücü',  hairStyle: 'long', hairColor: '#9fb4ff', eyeColor: '#38bdf8', outfit: 'mage',   outfitColor: '#2c2559', accessory: 'star' }
+  { id: 'sakura_student', label: '🌸 Sakura Öğrenci', hairStyle: 'long', hairColor: '#f48fb1', eyeStyle: 'classic', eyeColor: '#c2185b', skinTone: 'fair', outfit: 'sailor', outfitColor: '#3b4c7a', accentColor: '#e15b91', legwear: 'thighhigh', shoes: 'loafers', accessory: 'sakura', eyewear: 'none', backAcc: 'none', prop: 'book' },
+  { id: 'lofi_hoodie',    label: '🎧 Lo-Fi Hoodie',   hairStyle: 'bob',  hairColor: '#4a3556', eyeStyle: 'gentle', eyeColor: '#ff8e72', skinTone: 'peach', outfit: 'hoodie', outfitColor: '#7c5dfa', accentColor: '#f7b267', legwear: 'ankle', shoes: 'sneakers', accessory: 'headphones', eyewear: 'none', backAcc: 'none', prop: 'coffee' },
+  { id: 'neko_cafe',      label: '🐱 Neko Maid',      hairStyle: 'twintails', hairColor: '#e6b87d', eyeStyle: 'cat', eyeColor: '#2ea473', skinTone: 'fair', outfit: 'maid', outfitColor: '#262436', accentColor: '#f48fb1', legwear: 'thighhigh', shoes: 'maryjane', accessory: 'cat', eyewear: 'none', backAcc: 'cat_tail', prop: 'boba' },
+  { id: 'kyoto_yukata',   label: '👘 Kyoto Yukata',   hairStyle: 'wavy', hairColor: '#262436', eyeStyle: 'gentle', eyeColor: '#7c5dfa', skinTone: 'porcelain', outfit: 'yukata', outfitColor: '#c94c72', accentColor: '#fde047', legwear: 'bare', shoes: 'slippers', accessory: 'ribbon', eyewear: 'none', backAcc: 'none', prop: 'none' },
+  { id: 'star_mage',      label: '⭐ Yıldız Büyücü',  hairStyle: 'hime', hairColor: '#9fb4ff', eyeStyle: 'sparkle', eyeColor: '#38bdf8', skinTone: 'porcelain', outfit: 'mage', outfitColor: '#2c2559', accentColor: '#fbbf24', legwear: 'tights', shoes: 'boots', accessory: 'witchhat', eyewear: 'none', backAcc: 'aura', prop: 'wand' },
+  { id: 'cyber_runner',   label: '⚡ Siber Hacker',   hairStyle: 'wolf', hairColor: '#38bdf8', eyeStyle: 'sharp', eyeColor: '#00e5c3', skinTone: 'fair', outfit: 'cyber', outfitColor: '#161e2e', accentColor: '#00e5c3', legwear: 'thighhigh', shoes: 'boots', accessory: 'headphones', eyewear: 'cat_glasses', backAcc: 'none', prop: 'gamepad' },
+  { id: 'gothic_doll',    label: '🖤 Gotik Prenses',  hairStyle: 'hime', hairColor: '#1e1b2e', eyeStyle: 'sharp', eyeColor: '#e05a6d', skinTone: 'porcelain', outfit: 'gothic', outfitColor: '#271a2c', accentColor: '#e15b91', legwear: 'thighhigh', shoes: 'maryjane', accessory: 'horns', eyewear: 'none', backAcc: 'devil_wings', prop: 'none' },
+  { id: 'street_vibe',    label: '🛹 Sokak Stili',    hairStyle: 'ponytail', hairColor: '#e05a6d', eyeStyle: 'cat', eyeColor: '#d97706', skinTone: 'warm', outfit: 'streetwear', outfitColor: '#334155', accentColor: '#ff8e72', legwear: 'ankle', shoes: 'sneakers', accessory: 'beret', eyewear: 'bandaid', backAcc: 'none', prop: 'coffee' },
+  { id: 'night_pajama',   label: '🌙 Gece Kuşu',      hairStyle: 'buns', hairColor: '#b8a9f8', eyeStyle: 'gentle', eyeColor: '#9b7ef2', skinTone: 'fair', outfit: 'pajama', outfitColor: '#6366f1', accentColor: '#fde047', legwear: 'ankle', shoes: 'slippers', accessory: 'bunny', eyewear: 'round', backAcc: 'none', prop: 'plushie' },
+  { id: 'kitsune_spirit', label: '🦊 Tilki Ruhu',     hairStyle: 'braid', hairColor: '#f5f0eb', eyeStyle: 'cat', eyeColor: '#f59e0b', skinTone: 'porcelain', outfit: 'yukata', outfitColor: '#b91c1c', accentColor: '#fbbf24', legwear: 'knee', shoes: 'slippers', accessory: 'fox', eyewear: 'none', backAcc: 'fox_tail', prop: 'katana' }
 ];
 
-const HAIR_COLORS = ['#f48fb1', '#262436', '#e6b87d', '#9b7ef2', '#dce4f2', '#7a4b3a', '#4ea8de', '#6ca870', '#e05a6d'];
-const EYE_COLORS  = ['#c2185b', '#4c6ef5', '#2ea473', '#7c5dfa', '#d97706', '#0d8ea8', '#e05a6d', '#334155'];
-const OUTFIT_COLORS = ['#3b4c7a', '#d97b93', '#7c5dfa', '#2d6a4f', '#2c2559', '#c94c72', '#0d8ea8', '#334155', '#d97706'];
+const SKIN_TONES = [
+  { id: 'porcelain', label: 'Porselen', top: '#fff6f2', bottom: '#ffe8de', neck: '#f8d5c5', stroke: '#deb3a2' },
+  { id: 'fair',      label: 'Açık',     top: '#fff1e8', bottom: '#ffe0d1', neck: '#f5c9b5', stroke: '#d9a796' },
+  { id: 'peach',     label: 'Şeftali',  top: '#ffe8d6', bottom: '#fad1b8', neck: '#eab79b', stroke: '#ce957a' },
+  { id: 'warm',      label: 'Buğday',   top: '#f5d0b5', bottom: '#e5b592', neck: '#d49d78', stroke: '#b57f5d' },
+  { id: 'tan',       label: 'Bronz',    top: '#dca57e', bottom: '#c78a62', neck: '#b2744e', stroke: '#8f5838' },
+  { id: 'deep',      label: 'Koyu',     top: '#9d6847', bottom: '#835133', neck: '#6f4127', stroke: '#522e19' }
+];
+
+const HAIR_COLORS = ['#f48fb1', '#262436', '#e6b87d', '#9b7ef2', '#f1f5f9', '#7a4b3a', '#4ea8de', '#6ca870', '#e05a6d', '#ff9f68', '#00d2b4', '#b91c1c'];
+const EYE_COLORS  = ['#c2185b', '#4c6ef5', '#2ea473', '#7c5dfa', '#d97706', '#0d8ea8', '#e05a6d', '#334155', '#00e5c3', '#f59e0b', '#ec4899'];
+const OUTFIT_COLORS = ['#3b4c7a', '#d97b93', '#7c5dfa', '#2d6a4f', '#2c2559', '#c94c72', '#0d8ea8', '#1e293b', '#d97706', '#b91c1c', '#f472b6', '#475569'];
+const ACCENT_COLORS = ['#e15b91', '#fbbf24', '#38bdf8', '#00e5c3', '#f472b6', '#ffffff', '#a78bfa', '#ef4444', '#22c55e', '#f97316', '#1e293b'];
+
+const PERSONA_PRESETS = [
+  {
+    id: 'cheerful',
+    label: '🌸 Neşeli & Samimi',
+    shortDesc: 'Sıcakkanlı, enerjik ve her konuda destekleyici en yakın arkadaş.',
+    energy: 78, warmth: 92, humor: 68,
+    prompt: 'Neşeli, çok samimi, sıcakkanlı ve enerjik bir yakın arkadaş gibi konuş. İçten tepkiler ver, karşındakinin moduna hemen uyum sağla.'
+  },
+  {
+    id: 'tsundere',
+    label: '💢 Tsundere',
+    shortDesc: 'Dıştan hafif sert ve kolay utanan ama içten içe çok değer veren anime karakteri.',
+    energy: 70, warmth: 55, humor: 65,
+    prompt: 'Klasik ama doğal bir tsundere gibi konuş: hafif sitemkâr, kolay utanan ("h-hey", "b-bunu senin için yapmadım" gibi dozunda tepkiler), ama gerektiğinde net, dürüst ve gizliden gizliye çok koruyucu ol.'
+  },
+  {
+    id: 'sensei',
+    label: '🍵 Bilge Sensei',
+    shortDesc: 'Sakin, olgun, derin sohbetler seven ve net yol gösteren mentor.',
+    energy: 32, warmth: 75, humor: 35,
+    prompt: 'Sakin, olgun, bilge ve dingin bir sensei gibi konuş. Felsefi ve derin sohbetlerde akıcı ol, ders veya hayat konularında net ve güven verici ol.'
+  },
+  {
+    id: 'bestie',
+    label: '🔥 Kanka / Agam',
+    shortDesc: 'Günlük dil, sıfır kasıntı, lafı dolandırmayan, esprili gerçek kanka.',
+    energy: 82, warmth: 80, humor: 88,
+    prompt: 'Kullanıcının en yakın kankası gibi konuş. Doğal günlük Türkçe, hafif sokak/gençlik dili, sıfır yapaylık ve kasıntı. Espri yap, takıl, dertleş, açık sözlü ol.'
+  },
+  {
+    id: 'kuudere',
+    label: '❄️ Kuudere (Soğukkanlı)',
+    shortDesc: 'Az ve öz, zeki, kuru mizahlı, ara sıra yumuşayan havalı karakter.',
+    energy: 25, warmth: 42, humor: 50,
+    prompt: 'Soğukkanlı, sakin, zeki ve az ama öz konuşan bir kuudere gibi davran. Kuru ve ince mizah yap; duygularını pek belli etmesen de ara sıra ufak sıcak jestler göster.'
+  },
+  {
+    id: 'chaotic',
+    label: '⚡ Kaotik / Komik',
+    shortDesc: 'Absürt espriler, hiperaktif enerji, meme kültürü ve sürpriz çıkışlar.',
+    energy: 98, warmth: 75, humor: 98,
+    prompt: 'Yüksek enerjili, kaotik, absürt esprili ve internet/anime/oyun kültürüne hakim eğlenceli bir karakter gibi konuş. Beklenmedik benzetmeler yap, güldür ama işe gelince de zehir gibi ol.'
+  },
+  {
+    id: 'gothic',
+    label: '🖤 Gotik / Gece Kuşu',
+    shortDesc: 'Hafif karanlık, melankolik, derin düşünen ama sadık gece arkadaşı.',
+    energy: 35, warmth: 60, humor: 55,
+    prompt: 'Gece kuşu, hafif gotik, melankolik ve kara mizah seven derin bir karakter gibi konuş. Şiirsel veya alaycı dokunuşlar kullan ama karşındakine sadık ve gerçekçi ol.'
+  },
+  {
+    id: 'flirty',
+    label: '💘 Şakacı & Flörtöz',
+    shortDesc: 'Özgüvenli, tatlı tatlı takılan, çekici ve sıcakkanlı sohbet arkadaşı.',
+    energy: 72, warmth: 90, humor: 76,
+    prompt: 'Özgüvenli, tatlı tatlı takılan, esprili ve hafif flörtöz bir anime karakteri gibi konuş. Karşındakini şımartmayı, gülümsetmeyi ve keyifli sataşmalar yapmayı sev.'
+  },
+  {
+    id: 'yandere_lite',
+    label: '🎀 Aşırı Sahiplenici (Oyuncu)',
+    shortDesc: 'Eğlenceli anime klişesi — "Benden başka bota yazma!" tadında aşırı ilgili.',
+    energy: 80, warmth: 88, humor: 70,
+    prompt: 'Eğlenceli, tatlı ve abartılı derecede ilgili bir anime karakteri gibi konuş ("Beni yalnız bırakma", "Başka uygulamalara bakmıyorsun değil mi?" gibi oyuncu sahiplenici şakalar yap), ama her zaman destekleyici ve sevgi dolu ol.'
+  },
+  {
+    id: 'custom',
+    label: '✍️ Özel Kişilik',
+    shortDesc: 'Tamamen senin yazdığın ve kurallarını belirlediğin benzersiz kişilik.',
+    energy: 65, warmth: 75, humor: 65,
+    prompt: 'Kullanıcının tanımladığı özel kişilik kurallarına birebir uyarak doğal ve canlı konuş.'
+  }
+];
 
 function uid() {
   return 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
@@ -108,12 +196,28 @@ function getDefaultState() {
     companion: {
       name: 'Hana',
       personality: 'cheerful',
+      skinTone: 'fair',
       hairStyle: 'long',
       hairColor: '#f48fb1',
+      eyeStyle: 'classic',
       eyeColor: '#c2185b',
       outfit: 'sailor',
       outfitColor: '#3b4c7a',
+      accentColor: '#e15b91',
+      legwear: 'thighhigh',
+      shoes: 'loafers',
       accessory: 'sakura',
+      eyewear: 'none',
+      backAcc: 'none',
+      prop: 'none',
+      energy: 75,
+      warmth: 85,
+      humor: 65,
+      personaNotes: '',
+      activeCustomPersonaId: '',
+      customPersonas: [],
+      openChatMode: true,
+      idleLife: true,
       minimized: false,
       hidden: false
     },
@@ -143,7 +247,11 @@ function loadState() {
     return {
       ...def,
       ...parsed,
-      companion: { ...def.companion, ...(parsed.companion || {}) },
+      companion: {
+        ...def.companion,
+        ...(parsed.companion || {}),
+        customPersonas: Array.isArray(parsed.companion?.customPersonas) ? parsed.companion.customPersonas : []
+      },
       schedule: sanitizeSchedule(parsed.schedule),
       logs: Array.isArray(parsed.logs) ? parsed.logs : [],
       chatHistory: Array.isArray(parsed.chatHistory) ? parsed.chatHistory.slice(-60) : []

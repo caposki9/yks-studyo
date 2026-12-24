@@ -430,14 +430,50 @@ SADECE geçerli JSON döndür:
 // =========================================================
 // SÜPER ASİSTAN SİSTEM PROMPTU & CANLI SOHBET AKIŞI
 // =========================================================
+function buildCompanionPersonaBlock() {
+  const c = state.companion || {};
+  const info = typeof getActivePersonaInfo === 'function' ? getActivePersonaInfo() : {
+    id: c.personality || 'cheerful',
+    label: 'Neşeli',
+    prompt: 'Neşeli, samimi ve destekleyici bir arkadaş gibi konuş.',
+    custom: null
+  };
+
+  const energy = Number(c.energy ?? 75);
+  const warmth = Number(c.warmth ?? 85);
+  const humor = Number(c.humor ?? 65);
+
+  const energyDesc = energy >= 75 ? 'yüksek enerjili, kıpır kıpır' : (energy <= 35 ? 'sakin, ağırbaşlı, dingin' : 'dengeli enerjili');
+  const warmthDesc = warmth >= 75 ? 'çok sıcak, samimi ve şefkatli' : (warmth <= 35 ? 'hafif sert, alaycı ve mesafeli' : 'doğal ve dengeli samimiyette');
+  const humorDesc = humor >= 75 ? 'bol esprili, şakacı ve eğlenceli' : (humor <= 35 ? 'ciddi, net ve odaklı' : 'yerinde esprili');
+
+  const lines = [];
+  if (info.custom) {
+    lines.push(`Özel Kişilik Adı: ${info.custom.name}`);
+    lines.push(`Kimlik & Davranış: ${info.custom.prompt}`);
+    if (info.custom.style) lines.push(`Konuşma Tarzı / Hitap: ${info.custom.style}`);
+  } else {
+    lines.push(`Seçili Kişilik (${info.label}): ${info.prompt}`);
+  }
+  lines.push(`Kişilik İnce Ayarları: Enerji %${energy} (${energyDesc}), Sıcaklık %${warmth} (${warmthDesc}), Mizah %${humor} (${humorDesc}).`);
+
+  if (c.personaNotes && String(c.personaNotes).trim()) {
+    lines.push(`Kullanıcının Ek Kişilik / Konuşma Talimatı (BUNU KESİNLİKLE UYGULA): ${String(c.personaNotes).trim()}`);
+  }
+
+  if (c.openChatMode !== false) {
+    lines.push(`ÖZGÜR & DOĞAL SOHBET KURALI:
+- Sen sadece bir ders botu değilsin; kullanıcının yaşayan, ruhu olan, her konuda konuşabileceği gerçek sohbet arkadaşısın.
+- Ders, günlük hayat, anime, oyun, müzik, duygular, dertleşme, mizah, felsefe, ilişkiler, dedikodu veya tamamen rastgele konular dahil kullanıcının açtığı HER konuda özgürce, doğal, samimi ve sansürsüz sohbet tonunda konuş.
+- Kullanıcı ders konuşmuyorsa konuyu zorla YKS'ye çekme, ders çalış diye nutuk atma veya "Bir yapay zeka olarak..." gibi robotik/ahlak dersi veren kalıplar kullanma. %100 karakterin içinde kal.`);
+  }
+
+  return lines.join('\n');
+}
+
 function buildSystemPrompt(hasImage = false) {
   const name = state.companion.name || 'Hana';
-  const personaMap = {
-    cheerful: 'Neşeli, samimi ve destekleyici bir arkadaş gibi konuş.',
-    tsundere: 'Hafif tsundere bir anime asistanı gibi konuş (hafif sitemkâr ama içten içe destekleyici; ders anlatırken net ol).',
-    sensei: 'Sakin, bilge ve net bir sensei gibi konuş.'
-  };
-  const personaDesc = personaMap[state.companion.personality] || personaMap.cheerful;
+  const personaBlock = buildCompanionPersonaBlock();
 
   const scheduleSummary = DAYS.map((dayName, idx) => {
     const list = state.schedule[idx];
@@ -468,15 +504,17 @@ function buildSystemPrompt(hasImage = false) {
   2) Eğer bu bir ders sorusu DEĞİLSE (kendi karakter resmin, çalışma masası, gündelik fotoğraf vb.): görsel hakkında doğal sohbet et ve "question_meta" EKLEME.`
     : '';
 
-  return `Sen YKS öğrencisinin kişisel çalışma uygulamasındaki "${name}" adlı süper yetkili anime asistanısın.
-Ton: ${personaDesc}
+  return `Sen kullanıcının kişisel uygulamasındaki "${name}" adlı süper yetkili, canlı anime karakterisin.
+
+KİŞİLİK VE RUH:
+${personaBlock}
 
 TEMEL KURALLAR:
-- Doğal Türkçe yaz. YKS sorularını/konularını net, sade ve doğrudan anlat; retorik soru sorma.
+- Doğal Türkçe yaz. YKS sorusu veya ders sorulursa net, sade ve doğrudan anlat; normal sohbette ise tamamen karakterin gibi canlı ve gerçekçi ol.
 - Cevabını normal metin olarak yaz (JSON içine sarma).
 - Yalnızca cevabın EN SONUNA tek satır olarak gizli durum/komut etiketi ekle:
   [[CMD:{"mood":"happy","actions":[]}]]
-- Geçerli mood: "normal","happy","excited","focus","shy","sleepy".
+- Geçerli mood (her cevabın duygusuna göre canlı seç — ekrandaki tam vücut duruşun ve mimiklerin buna göre değişir): "normal","happy","excited","focus","shy","sleepy","thinking","smug","angry","sad","love".
 - Kullanıcı bir değişiklik veya işlem istediğinde bunu HEMEN "actions" dizisine yaz ve yaptığını söyle.${imageExtra}
 
 GÜNCEL UYGULAMA BAĞLAMI:
@@ -625,11 +663,18 @@ async function openGeminiStream(apiKey, modelId, userText, thinkingLevel, useThi
   const cleanModel = String(modelId || '').replace(/^models\//, '').trim();
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cleanModel)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
 
-  const generationConfig = { temperature: imagePayload ? 0.35 : 0.65 };
+  const generationConfig = { temperature: imagePayload ? 0.35 : 0.78 };
   if (useThinking) {
     const tc = buildThinkingConfig(cleanModel, thinkingLevel);
     if (tc) generationConfig.thinkingConfig = tc;
   }
+
+  const safetySettings = [
+    { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_ONLY_HIGH' },
+    { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_ONLY_HIGH' },
+    { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_ONLY_HIGH' },
+    { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_ONLY_HIGH' }
+  ];
 
   return fetch(url, {
     method: 'POST',
@@ -637,7 +682,8 @@ async function openGeminiStream(apiKey, modelId, userText, thinkingLevel, useThi
     body: JSON.stringify({
       system_instruction: { parts: [{ text: buildSystemPrompt(!!imagePayload) }] },
       contents: buildGeminiContents(userText, imagePayload),
-      generationConfig
+      generationConfig,
+      safetySettings
     })
   });
 }
@@ -771,9 +817,12 @@ async function askGeminiAssistant(userText, imagePayload = null) {
       actionLogs = Array.isArray(actRes.logs) ? actRes.logs : [];
     }
 
-    const validMoods = ['normal', 'happy', 'excited', 'focus', 'shy', 'sleepy'];
+    const validMoods = typeof VALID_COMPANION_MOODS !== 'undefined'
+      ? VALID_COMPANION_MOODS
+      : ['normal', 'happy', 'excited', 'focus', 'shy', 'sleepy', 'thinking', 'smug', 'angry', 'sad', 'love'];
     const nextMood = cmd && validMoods.includes(cmd.mood) ? cmd.mood : 'happy';
-    setCompanionMood(nextMood, 4500);
+    setCompanionMood(nextMood, 5200);
+    if (typeof triggerCompanionTalking === 'function') triggerCompanionTalking(1600);
 
     return { text: replyText, questionMeta, autoSaved, actionLogs };
   } catch (err) {

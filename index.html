@@ -671,13 +671,14 @@
     <!-- FLOATING ANIME COMPANION (ALWAYS PRESENT) -->
     <div class="companion-dock" id="companionDock">
         <div class="companion-bubble" id="companionBubble" onclick="toggleChat(true)"></div>
-        <div class="companion-stage" id="companionStage" onclick="onCompanionClick()"
-            title="Sohbet etmek veya komut vermek için tıkla">
+        <div class="companion-stage" id="companionStage" onclick="onCompanionClick()" ondblclick="onCompanionDblClick(event)"
+            title="Sohbet etmek için tıkla, dürtmek için çift tıkla">
             <div id="companionSvgMount"></div>
         </div>
         <div class="companion-controls-mini">
             <button class="comp-mini-btn" onclick="toggleChat()">💬 Sohbet</button>
             <button class="comp-mini-btn" onclick="petCompanion()" title="Başını okşa">💖</button>
+            <button class="comp-mini-btn" onclick="triggerPlayfulAction()" title="Tepki / Konuştur">🎭</button>
             <button class="comp-mini-btn" onclick="toggleMinimizeCompanion()" id="minCompBtn"
                 title="Küçült/Büyüt">_</button>
         </div>
@@ -742,8 +743,8 @@
 
 
         <form class="chat-input-bar" onsubmit="handleChatSubmit(event)">
-            <input type="text" id="chatInput" class="input" placeholder="Mesaj yaz veya 'pazartesiye X ekle' de..."
-                autocomplete="off">
+            <input type="text" id="chatInput" class="input" placeholder="İstediğin her konuda sohbet et veya komut ver..."
+                oninput="onChatInputTyping()" autocomplete="off">
             <button type="submit" class="btn btn-primary" style="padding:0 16px;">Gönder</button>
         </form>
     </div>
@@ -839,80 +840,200 @@
     <div class="modal-backdrop" id="studioModal">
         <div class="modal-box wide">
             <div class="modal-head">
-                <h3 class="modal-title">✨ Karakter Atölyesi</h3>
+                <h3 class="modal-title">✨ Karakter & Ruh Atölyesi</h3>
                 <button class="btn btn-icon" onclick="closeModal('studioModal')">✕</button>
             </div>
 
             <div class="studio-grid">
                 <div class="studio-preview">
-                    <div id="studioSvgPreview" style="width:190px; height:205px;"></div>
-                    <div style="font-weight:800; font-size:17px;" id="studioNamePreview">Hana</div>
-                    <div class="pill-select" style="justify-content:center;">
-                        <button class="pill-opt" onclick="previewMood('normal')">😊 Normal</button>
-                        <button class="pill-opt" onclick="previewMood('happy')">🥰 Mutlu</button>
-                        <button class="pill-opt" onclick="previewMood('excited')">🤩 Heyecanlı</button>
-                        <button class="pill-opt" onclick="previewMood('focus')">🔥 Odak</button>
-                        <button class="pill-opt" onclick="previewMood('shy')">😳 Utangaç</button>
-                        <button class="pill-opt" onclick="previewMood('sleepy')">😴 Uykulu</button>
+                    <div id="studioSvgPreview" style="width:196px; height:316px;"></div>
+                    <div style="text-align:center;">
+                        <div style="font-weight:800; font-size:17px;" id="studioNamePreview">Hana</div>
+                        <div class="badge" id="studioPersonaBadge" style="margin-top:4px; color:var(--accent);">🌸 Neşeli & Samimi</div>
                     </div>
+                    <button type="button" class="btn btn-soft btn-sm" style="width:100%;" onclick="randomizeCompanionLook()">🎲 Rastgele Kombin</button>
+                    <div class="pill-select" id="studioMoodBtns" style="justify-content:center;"></div>
                 </div>
 
                 <div>
-                    <div class="field-group">
-                        <label class="field-label">Hazır Görünüşler (Tek Tıkla Değiştir)</label>
-                        <div class="pill-select" id="presetLooksRow"></div>
+                    <div class="studio-tabs">
+                        <button type="button" class="studio-tab-btn active" data-stab="look" onclick="switchStudioTab('look')">🎨 Görünüş</button>
+                        <button type="button" class="studio-tab-btn" data-stab="wardrobe" onclick="switchStudioTab('wardrobe')">👗 Gardırop</button>
+                        <button type="button" class="studio-tab-btn" data-stab="persona" onclick="switchStudioTab('persona')">🧠 Kişilik & Ruh</button>
                     </div>
 
-                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                    <!-- TAB 1: GORUNUS -->
+                    <div class="studio-pane" id="studioPane_look">
                         <div class="field-group">
-                            <label class="field-label">İsim</label>
+                            <label class="field-label">Hazır Tam Kombinler (Tek Tıkla Değiştir)</label>
+                            <div class="pill-select" id="presetLooksRow"></div>
+                        </div>
+
+                        <div class="field-group">
+                            <label class="field-label">Asistanın İsmi</label>
                             <input type="text" id="charNameInput" class="input" maxlength="20"
                                 oninput="updateCharField('name', this.value)">
                         </div>
+
                         <div class="field-group">
-                            <label class="field-label">Kişilik & Konuşma Tarzı</label>
-                            <select id="charPersonaInput" class="select"
-                                onchange="updateCharField('personality', this.value)">
-                                <option value="cheerful">🌸 Neşeli & Destekleyici</option>
-                                <option value="tsundere">💢 Tsundere</option>
-                                <option value="sensei">🍵 Sakin & Bilge (Sensei)</option>
-                            </select>
+                            <label class="field-label">Ten Rengi</label>
+                            <div class="color-dots" id="skinToneOpts"></div>
+                        </div>
+
+                        <div class="field-group">
+                            <label class="field-label">Saç Stili (9 Model)</label>
+                            <div class="pill-select" id="hairStyleOpts"></div>
+                        </div>
+
+                        <div class="field-group">
+                            <label class="field-label">Saç Rengi</label>
+                            <div class="color-dots" id="hairColorDots"></div>
+                        </div>
+
+                        <div class="field-group">
+                            <label class="field-label">Göz Stili</label>
+                            <div class="pill-select" id="eyeStyleOpts"></div>
+                        </div>
+
+                        <div class="field-group">
+                            <label class="field-label">Göz Rengi</label>
+                            <div class="color-dots" id="eyeColorDots"></div>
                         </div>
                     </div>
 
-                    <div class="field-group">
-                        <label class="field-label">Saç Stili</label>
-                        <div class="pill-select" id="hairStyleOpts"></div>
+                    <!-- TAB 2: GARDIROP -->
+                    <div class="studio-pane" id="studioPane_wardrobe" style="display:none;">
+                        <div class="field-group">
+                            <label class="field-label">Tam Vücut Kıyafetler (14 Stil)</label>
+                            <div class="pill-select" id="outfitStyleOpts"></div>
+                        </div>
+
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                            <div class="field-group">
+                                <label class="field-label">Ana Kıyafet Rengi</label>
+                                <div class="color-dots" id="outfitColorDots"></div>
+                            </div>
+                            <div class="field-group">
+                                <label class="field-label">Detay / Kurdele / Aksesuar Rengi</label>
+                                <div class="color-dots" id="accentColorDots"></div>
+                            </div>
+                        </div>
+
+                        <div class="field-group">
+                            <label class="field-label">Çorap / Tayt</label>
+                            <div class="pill-select" id="legwearOpts"></div>
+                        </div>
+
+                        <div class="field-group">
+                            <label class="field-label">Ayakkabı</label>
+                            <div class="pill-select" id="shoeOpts"></div>
+                        </div>
+
+                        <div class="field-group">
+                            <label class="field-label">Baş Aksesuarı / Kulak / Şapka</label>
+                            <div class="pill-select" id="accessoryOpts"></div>
+                        </div>
+
+                        <div class="field-group">
+                            <label class="field-label">Gözlük & Yüz Detayı</label>
+                            <div class="pill-select" id="eyewearOpts"></div>
+                        </div>
+
+                        <div class="field-group">
+                            <label class="field-label">Sırt Aksesuarı (Kanat / Kuyruk / Hale)</label>
+                            <div class="pill-select" id="backAccOpts"></div>
+                        </div>
+
+                        <div class="field-group">
+                            <label class="field-label">El Eşyası (Prop)</label>
+                            <div class="pill-select" id="propOpts"></div>
+                        </div>
                     </div>
 
-                    <div class="field-group">
-                        <label class="field-label">Saç Rengi</label>
-                        <div class="color-dots" id="hairColorDots"></div>
-                    </div>
+                    <!-- TAB 3: KISILIK & RUH -->
+                    <div class="studio-pane" id="studioPane_persona" style="display:none;">
+                        <div class="field-group">
+                            <label class="field-label">Kişilik Seç (10 Hazır + Özel)</label>
+                            <div class="persona-grid" id="personaPresetGrid"></div>
+                        </div>
 
-                    <div class="field-group">
-                        <label class="field-label">Göz Rengi</label>
-                        <div class="color-dots" id="eyeColorDots"></div>
-                    </div>
+                        <div class="custom-persona-box" style="margin-bottom:14px;">
+                            <div style="font-weight:800; font-size:13px; margin-bottom:10px;">🎛️ Seçili Kişilik İnce Ayarları</div>
+                            <div class="trait-slider-row">
+                                <div class="trait-slider-head">
+                                    <span>⚡ Enerji (Sakin ↔ Hiperaktif)</span>
+                                    <span id="traitEnergyVal" style="color:var(--accent)">75%</span>
+                                </div>
+                                <input type="range" id="traitEnergySlider" min="0" max="100" value="75"
+                                    oninput="updatePersonaTrait('energy', this.value)">
+                            </div>
+                            <div class="trait-slider-row">
+                                <div class="trait-slider-head">
+                                    <span>💖 Sıcaklık (Sert/Alaycı ↔ Çok Sıcak)</span>
+                                    <span id="traitWarmthVal" style="color:var(--accent)">85%</span>
+                                </div>
+                                <input type="range" id="traitWarmthSlider" min="0" max="100" value="85"
+                                    oninput="updatePersonaTrait('warmth', this.value)">
+                            </div>
+                            <div class="trait-slider-row" style="margin-bottom:8px;">
+                                <div class="trait-slider-head">
+                                    <span>😂 Mizah & Espri (Ciddi ↔ Bol Espri)</span>
+                                    <span id="traitHumorVal" style="color:var(--accent)">65%</span>
+                                </div>
+                                <input type="range" id="traitHumorSlider" min="0" max="100" value="65"
+                                    oninput="updatePersonaTrait('humor', this.value)">
+                            </div>
 
-                    <div class="field-group">
-                        <label class="field-label">Kıyafet Stili</label>
-                        <div class="pill-select" id="outfitStyleOpts"></div>
-                    </div>
+                            <div class="field-group" style="margin-bottom:10px;">
+                                <label class="field-label">Ek Kişilik / Konuşma Talimatı (Mevcut kişilikle oyna)</label>
+                                <textarea id="personaNotesInput" class="textarea" rows="2"
+                                    placeholder="Örn: Bana 'kral' diye hitap et, cevapların kısa ve samimi olsun, ara sıra Japonca ifadeler kat..."
+                                    oninput="updatePersonaNotes(this.value)"></textarea>
+                            </div>
 
-                    <div class="field-group">
-                        <label class="field-label">Kıyafet Rengi</label>
-                        <div class="color-dots" id="outfitColorDots"></div>
-                    </div>
+                            <div style="display:flex; flex-direction:column; gap:7px;">
+                                <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:700; cursor:pointer;">
+                                    <input type="checkbox" id="openChatModeToggle" checked
+                                        onchange="toggleCompanionFlag('openChatMode', this.checked)"
+                                        style="width:16px; height:16px; accent-color:var(--accent);">
+                                    🗣️ Özgür Sohbet Modu (Ders dışı her konuda kısıtsız, doğal ve gerçekçi muhabbet)
+                                </label>
+                                <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:700; cursor:pointer;">
+                                    <input type="checkbox" id="idleLifeToggle" checked
+                                        onchange="toggleCompanionFlag('idleLife', this.checked)"
+                                        style="width:16px; height:16px; accent-color:var(--accent);">
+                                    ✨ Canlı Otonom Tepkiler (Kendiliğinden göz kırpma, mimik ve uyku/düşünme halleri)
+                                </label>
+                            </div>
+                        </div>
 
-                    <div class="field-group">
-                        <label class="field-label">Aksesuar</label>
-                        <div class="pill-select" id="accessoryOpts"></div>
+                        <div class="custom-persona-box">
+                            <div style="font-weight:800; font-size:13.5px; margin-bottom:8px;">✍️ Kendi Özel Kişiliğini Oluştur</div>
+                            <div id="customPersonasList" style="margin-bottom:10px;"></div>
+                            <div class="field-group" style="margin-bottom:8px;">
+                                <label class="field-label">Kişilik Adı</label>
+                                <input type="text" id="cpNameInput" class="input" placeholder="Örn: Gece Kuşu Gamer, Alaycı Dedektif, En Yakın Sırdaş...">
+                            </div>
+                            <div class="field-group" style="margin-bottom:8px;">
+                                <label class="field-label">Kimlik, Karakter ve Davranış Kuralları</label>
+                                <textarea id="cpPromptInput" class="textarea" rows="3"
+                                    placeholder="Nasıl biri olsun? Hangi konularda nasıl tepki versin, mizacı, dünya görüşü, sana yaklaşımı nasıl olsun?"></textarea>
+                            </div>
+                            <div class="field-group" style="margin-bottom:10px;">
+                                <label class="field-label">Konuşma Tarzı / Hitap / Slang (İsteğe Bağlı)</label>
+                                <input type="text" id="cpStyleInput" class="input"
+                                    placeholder="Örn: Samimi günlük dil, kısa cümleler, bol espri, 'dostum' diye hitap...">
+                            </div>
+                            <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
+                                <button type="button" class="btn btn-sm" onclick="resetCustomPersonaForm()">Temizle</button>
+                                <button type="button" class="btn btn-primary btn-sm" id="cpSaveBtn" onclick="saveCustomPersonaForm()">+ Özel Kişiliği Kaydet & Aktif Et</button>
+                            </div>
+                        </div>
                     </div>
 
                     <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
                         <button class="btn btn-primary"
-                            onclick="closeModal('studioModal'); showToast('Karakterin kaydedildi! ✨');">Tamam</button>
+                            onclick="closeModal('studioModal'); showToast('Karakterin ve ruhu kaydedildi! ✨');">Tamam</button>
                     </div>
                 </div>
             </div>

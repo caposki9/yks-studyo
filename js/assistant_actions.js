@@ -59,7 +59,7 @@ KULLANABİLECEĞİN TÜM AKSİYONLAR:
 - {"type":"open_tool","tool":"pdfbank|optic|archive|weak_topics|exam_builder|studio"}
 - {"type":"set_theme","theme":"sakura|kyoto|matcha|lavanta|okyanus|lofi|siber|minimal"}
 - {"type":"set_particles","enabled":true}
-- {"type":"update_companion","name":"","personality":"cheerful|tsundere|sensei","preset":"sakura_student|lofi_hoodie|neko_cafe|kyoto_yukata|star_mage","hairStyle":"long|twintails|wavy|bob","hairColor":"","eyeColor":"","outfit":"sailor|hoodie|cardigan|yukata|mage","outfitColor":"","accessory":"none|sakura|cat|headphones|glasses|ribbon|star"}
+- {"type":"update_companion","name":"","personality":"cheerful|tsundere|sensei|bestie|kuudere|chaotic|gothic|flirty|yandere_lite|custom","preset":"sakura_student|lofi_hoodie|neko_cafe|kyoto_yukata|star_mage|cyber_runner|gothic_doll|street_vibe|night_pajama|kitsune_spirit","skinTone":"porcelain|fair|peach|warm|tan|deep","hairStyle":"long|twintails|wavy|bob|ponytail|hime|buns|wolf|braid","hairColor":"","eyeStyle":"classic|cat|gentle|sharp|sparkle","eyeColor":"","outfit":"sailor|blazer|hoodie|cardigan|yukata|mage|maid|streetwear|gothic|cyber|sporty|pajama|sundress|trench","outfitColor":"","accentColor":"","legwear":"thighhigh|knee|ankle|tights|bare","shoes":"loafers|sneakers|boots|maryjane|slippers","accessory":"none|sakura|cat|fox|bunny|headphones|ribbon|star|beret|halo|horns|witchhat|crown","eyewear":"none|round|cat_glasses|bandaid|blush_stickers","backAcc":"none|cat_tail|fox_tail|angel_wings|devil_wings|aura","prop":"none|coffee|book|boba|wand|gamepad|plushie|katana","energy":null,"warmth":null,"humor":null,"personaNotes":""}
 
 7) DİNAMİK ÖZEL ALANLAR (GELİŞTİRİCİ / ALAN YETKİSİ — hem sabitli hem "Diğer Alanlar" altında gizli alanlar dahil; blok türleri: roadmap|pdf_shelf|checklist|notes|tracker):
 - Yeni alan + blokları tek seferde kurma (blocks dizisinde her blok için "type": "roadmap|pdf_shelf|checklist|notes|tracker" kullan; roadmap için phases:[{title,items:[...]}], checklist için items:[...], notes için notes:[{title,body}], tracker için target,unit; open:false vermezsen alan ekranda açılır):
@@ -929,9 +929,25 @@ async function executeAssistantActionsBatch(actions, context = {}) {
       logs.push(`Efektler ${val ? 'Açık' : 'Kapalı'}`);
     } else if (act.type === 'update_companion') {
       if (act.preset && typeof applyCharPreset === 'function') applyCharPreset(act.preset);
-      ['name', 'personality', 'hairStyle', 'hairColor', 'eyeColor', 'outfit', 'outfitColor', 'accessory'].forEach(k => {
+      const strFields = [
+        'name', 'personality', 'skinTone', 'hairStyle', 'hairColor',
+        'eyeStyle', 'eyeColor', 'outfit', 'outfitColor', 'accentColor',
+        'legwear', 'shoes', 'accessory', 'eyewear', 'backAcc', 'prop'
+      ];
+      strFields.forEach(k => {
         if (act[k] && typeof updateCharField === 'function') updateCharField(k, act[k]);
       });
+      ['energy', 'warmth', 'humor'].forEach(k => {
+        if (act[k] !== null && act[k] !== undefined && act[k] !== '' && typeof updatePersonaTrait === 'function') {
+          updatePersonaTrait(k, act[k]);
+        }
+      });
+      if (typeof act.personaNotes === 'string' && typeof updatePersonaNotes === 'function') {
+        updatePersonaNotes(act.personaNotes);
+      }
+      if (typeof act.openChatMode === 'boolean' && typeof toggleCompanionFlag === 'function') {
+        toggleCompanionFlag('openChatMode', act.openChatMode);
+      }
       logs.push('Karakter güncellendi');
     }
   }
