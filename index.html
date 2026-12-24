@@ -47,6 +47,10 @@
             <button class="nav-btn" data-tab="mistakes" onclick="switchTab('mistakes')">
                 <span class="nav-ico">📕</span> Hata Defteri
             </button>
+            <button class="nav-btn" data-tab="curriculum" onclick="switchTab('curriculum')">
+                <span class="nav-ico">📚</span> Müfredat
+            </button>
+
 
             <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')">
                 <span class="nav-ico">🎨</span> Temalar & Ayarlar
@@ -390,6 +394,82 @@
                 <div class="mistake-grid" id="mistakeGrid"></div>
             </section>
 
+            <!-- ================= TAB 3.6: MUFREDAT & KAYNAK TAKIBI ================= -->
+            <section id="tab-curriculum" class="tab-panel">
+                <div class="top-bar">
+                    <div>
+                        <h1 class="page-title">YKS Müfredat & Kaynak Takibi</h1>
+                        <div class="page-subtitle">Dersleri aç/kapat, kaynaklarını tikle, D/Y sayılarını gir — asistanın
+                            tüm verilerini canlı analiz etsin.</div>
+                    </div>
+                    <div class="top-actions">
+                        <button type="button" class="btn btn-sm btn-soft" onclick="askAssistantCurriculumAnalysis()">💬
+                            Asistanla Analiz Et</button>
+                        <button type="button" class="btn btn-sm" onclick="toggleAllCurriculumSubjects()"
+                            id="currToggleAllBtn">📂 Tümünü Aç</button>
+                        <button type="button" class="btn btn-sm" onclick="exportCurriculumBackup()"
+                            title="Müfredat ilerlemesini yedekle">⬇️ Yedek</button>
+                        <button type="button" class="btn btn-sm"
+                            onclick="document.getElementById('importCurrFile').click()" title="Müfredat yedeği yükle">⬆️
+                            Yükle</button>
+                        <input type="file" id="importCurrFile" accept=".json" style="display:none;"
+                            onchange="importCurriculumBackup(event)">
+                    </div>
+                </div>
+
+                <div class="stat-grid">
+                    <div class="stat-card">
+                        <div class="stat-label">Genel İlerleme</div>
+                        <div class="stat-val" id="cStatOverall">%0</div>
+                        <div class="stat-sub" id="cStatTopicsDone">0 / 0 konu bitti</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">TYT / AYT</div>
+                        <div class="stat-val" id="cStatSplit" style="font-size:20px;">%0 / %0</div>
+                        <div class="stat-sub">Kaynak bazlı ilerleme</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Toplam Soru & İsabet</div>
+                        <div class="stat-val" id="cStatAccuracy" style="font-size:21px;">—</div>
+                        <div class="stat-sub" id="cStatDYSub">0D / 0Y</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Kritik Kalan</div>
+                        <div class="stat-val" id="cStatCriticalLeft">0</div>
+                        <div class="stat-sub">Öncelikli yüksek ağırlıklı</div>
+                    </div>
+                </div>
+
+                <div class="card" style="margin-bottom:16px; padding:14px 16px;">
+                    <div class="curr-filters">
+                        <input type="text" id="currFilterSearch" class="input"
+                            placeholder="🔍 Konu, ders veya kaynak ara..." oninput="renderCurriculum()">
+                        <select id="currFilterExam" class="select" onchange="renderCurriculum()">
+                            <option value="ALL">TYT + AYT</option>
+                            <option value="TYT">Sadece TYT</option>
+                            <option value="AYT">Sadece AYT</option>
+                        </select>
+                        <select id="currFilterImp" class="select" onchange="renderCurriculum()">
+                            <option value="ALL">Tüm Önemler</option>
+                            <option value="critical">🔥 Kritik</option>
+                            <option value="high">⭐ Yüksek</option>
+                            <option value="medium">📌 Orta</option>
+                            <option value="low">⚪ Düşük</option>
+                        </select>
+                        <select id="currFilterStatus" class="select" onchange="renderCurriculum()">
+                            <option value="ALL">Tüm Durumlar</option>
+                            <option value="TODO">Devam Edenler</option>
+                            <option value="DONE">Tamamlananlar</option>
+                        </select>
+                        <button type="button" class="btn btn-sm btn-danger" onclick="resetCurriculumToDefault()"
+                            title="Varsayılan YKS müfredatına dön">♻️</button>
+                    </div>
+                </div>
+
+                <div class="curr-accordion-list" id="currAccordionList"></div>
+            </section>
+
+
             <!-- ================= TAB 4: TEMALAR & AYARLAR ================= -->
             <section id="tab-settings" class="tab-panel">
                 <div class="top-bar">
@@ -540,6 +620,9 @@
         </button>
         <button data-tab="mistakes" onclick="switchTab('mistakes')">
             <span class="m-ico">📕</span>Defter
+        </button>
+        <button data-tab="curriculum" onclick="switchTab('curriculum')">
+            <span class="m-ico">📚</span>Müfredat
         </button>
 
         <button data-tab="settings" onclick="switchTab('settings')">
@@ -1760,6 +1843,121 @@
         </div>
     </div>
 
+    <!-- MODAL: MUFREDAT KAYNAK EKLEME -->
+<div class="modal-backdrop" id="currResourceModal">
+  <div class="modal-box" style="max-width:420px;">
+    <div class="modal-head">
+      <h3 class="modal-title" id="currResModalTitle">📘 Derse Kaynak Ekle</h3>
+      <button type="button" class="btn btn-icon" onclick="closeModal('currResourceModal')">✕</button>
+    </div>
+    <form onsubmit="saveCurrResourceForm(event)">
+      <input type="hidden" id="currResSubjId">
+      <div class="field-group">
+        <label class="field-label">Kaynak / Kitap Adı</label>
+        <input type="text" id="currResNameInput" class="input" placeholder="Örn: 345 TYT Mat, Bilgi Sarmal, Orijinal" required>
+      </div>
+      <div style="font-size:12px; color:var(--text-muted); margin-bottom:14px;">
+        Bu kaynak seçili dersteki tüm konulara tiklenebilir kutu olarak eklenir.
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" class="btn" onclick="closeModal('currResourceModal')">İptal</button>
+        <button type="submit" class="btn btn-primary">Ekle</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: MUFREDAT HIZLI D/Y GIRISI -->
+<div class="modal-backdrop" id="currDYModal">
+  <div class="modal-box" style="max-width:440px;">
+    <div class="modal-head">
+      <div>
+        <h3 class="modal-title" id="currDYTitle">Doğru / Yanlış Ekle</h3>
+        <div id="currDYCurrent" style="font-size:12px; color:var(--text-muted); margin-top:3px;"></div>
+      </div>
+      <button type="button" class="btn btn-icon" onclick="closeModal('currDYModal')">✕</button>
+    </div>
+    <form onsubmit="saveCurrDYForm(event)">
+      <input type="hidden" id="currDYSubjId">
+      <input type="hidden" id="currDYTopicId">
+
+      <div class="exam-mode-tabs" style="margin-bottom:12px;">
+        <button type="button" id="currDYModeAddBtn" class="active" onclick="setCurrDYMode('add')">➕ Üstüne Ekle (Yeni Test)</button>
+        <button type="button" id="currDYModeSetBtn" onclick="setCurrDYMode('set')">✎ Toplamı Düzenle</button>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;">
+        <div class="field-group" style="margin-bottom:0;">
+          <label class="field-label" style="color:var(--success)">✅ Doğru</label>
+          <input type="number" id="currDYCorrectInput" class="input" min="0" max="9999" value="0" required>
+        </div>
+        <div class="field-group" style="margin-bottom:0;">
+          <label class="field-label" style="color:var(--danger)">❌ Yanlış</label>
+          <input type="number" id="currDYWrongInput" class="input" min="0" max="9999" value="0" required>
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <button type="button" class="btn btn-danger btn-sm" onclick="resetCurrTopicDY()">Sıfırla</button>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn" onclick="closeModal('currDYModal')">İptal</button>
+          <button type="submit" class="btn btn-primary">Kaydet</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: MUFREDAT KONU EKLE / DUZENLE -->
+<div class="modal-backdrop" id="currTopicModal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 class="modal-title" id="currTopicModalTitle">Konuyu Düzenle</h3>
+      <button type="button" class="btn btn-icon" onclick="closeModal('currTopicModal')">✕</button>
+    </div>
+    <form onsubmit="saveCurrTopicForm(event)">
+      <input type="hidden" id="currTopicSubjId">
+      <input type="hidden" id="currTopicId">
+
+      <div class="field-group">
+        <label class="field-label">Konu Adı</label>
+        <input type="text" id="currTopicNameInput" class="input" placeholder="Örn: Köklü Sayılar" required>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <div class="field-group">
+          <label class="field-label">Önem Derecesi</label>
+          <select id="currTopicImpInput" class="select">
+            <option value="critical">🔥 Kritik (Çok Önemli)</option>
+            <option value="high">⭐ Yüksek Önem</option>
+            <option value="medium">📌 Orta Önem</option>
+            <option value="low">⚪ Düşük Önem</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label class="field-label">ÖSYM Sıklığı / Notu</label>
+          <input type="text" id="currTopicFreqInput" class="input" placeholder="Örn: Yılda 3-4 soru">
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label">Sadece Bu Konuya Özel Ekstra Kaynaklar (Virgülle ayır — İsteğe bağlı)</label>
+        <input type="text" id="currTopicExtraResInput" class="input" placeholder="Örn: 345 Sıfır Risk Problemler, Fasikül">
+      </div>
+
+      <div class="field-group">
+        <label class="field-label">Konu Notu</label>
+        <input type="text" id="currTopicNoteInput" class="input" placeholder="Örn: 1. kaynaktan bitti, 2. kaynak sarmal tekrarda">
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" class="btn" onclick="closeModal('currTopicModal')">İptal</button>
+        <button type="submit" class="btn btn-primary">Kaydet</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 
     <!-- TOAST -->
     <div class="toast" id="toast"></div>
@@ -1780,6 +1978,7 @@
     <script src="js/pdfcrop.js"></script>
     <script src="js/optic.js"></script>
     <script src="js/mixexam.js"></script>
+    <script src="js/curriculum.js"></script>
 
     <script src="js/main.js"></script>
 </body>

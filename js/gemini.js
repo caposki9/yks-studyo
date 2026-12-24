@@ -285,6 +285,8 @@ function buildSystemPrompt(hasImage = false) {
     .reduce((sum, l) => sum + (Number(l.minutes) || 0), 0);
 
   const weakInfo = typeof getWeakTopicsPromptSummary === 'function' ? getWeakTopicsPromptSummary() : '';
+  const currInfo = typeof getCurriculumPromptSummary === 'function' ? getCurriculumPromptSummary() : '';
+
 
 
   const imageExtra = hasImage
@@ -312,6 +314,8 @@ Bugün: ${DAYS[todayIdx]} (day=${todayIdx}), Bugünkü çalışma: ${todayStudy}
 Program:
 ${scheduleSummary}
 ${weakInfo ? '\nDeneme & Konu Eksik Analizi:\n' + weakInfo : ''}
+${currInfo ? '\nMüfredat & Kaynak Durumu:\n' + currInfo : ''}
+
 
 
 Kullanabileceğin action türleri (day: 0=Pzt..6=Paz; category: Rutin|Matematik|Fen|Deneme|Diğer):
@@ -324,6 +328,14 @@ Kullanabileceğin action türleri (day: 0=Pzt..6=Paz; category: Rutin|Matematik|
 - {"type":"stop_timer"}
 - {"type":"set_theme","theme":"sakura|kyoto|matcha|lavanta|okyanus|lofi|siber|minimal"}
 - {"type":"save_mistake"}`;
+  - { "type": "curr_add_resource", "subject": "TYT Matematik", "resource": "345 TYT Mat", "topic": "" }
+    - { "type": "curr_remove_resource", "subject": "TYT Matematik", "resource": "1. Kaynak", "topic": "" }
+    - { "type": "curr_toggle_resource", "subject": "TYT Matematik", "topic": "Üslü Sayılar", "resource": "345 TYT Mat", "done": true }
+    - { "type": "curr_set_importance", "subject": "TYT Matematik", "topic": "Problemler", "importance": "critical", "osymFreq": "Yılda 10-12 soru" }
+    - { "type": "curr_log_stats", "subject": "TYT Matematik", "topic": "Köklü Sayılar", "correct": 18, "wrong": 2, "mode": "add" }
+    - { "type": "curr_add_topic", "subject": "TYT Matematik", "topic": "Yeni Konu", "importance": "high", "osymFreq": "" }
+    - { "type": "curr_delete_topic", "subject": "TYT Matematik", "topic": "Konu Adı" }
+
 }
 
 function buildGeminiContents(currentUserText, imagePayload = null) {
@@ -415,6 +427,11 @@ async function executeGeminiActions(actions, context = {}) {
 
   for (const act of actions) {
     if (!act || !act.type) continue;
+    if (act.type.startsWith('curr_') && typeof executeCurriculumAction === 'function') {
+      executeCurriculumAction(act);
+      continue;
+    }
+
 
     if (act.type === 'add_task') {
       const dayIdx = Number.isInteger(act.day) && act.day >= 0 && act.day <= 6 ? act.day : selectedDayIndex;

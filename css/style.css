@@ -2098,3 +2098,315 @@ button { cursor: pointer; }
     grid-column: 1 / -1;
   }
 }
+/* =========================================================
+   20. MUFREDAT, KAYNAK TAKIBI & D/Y ANALIZI (ASAMA 8)
+   ========================================================= */
+.curr-filters {
+  display: grid;
+  grid-template-columns: 1.5fr repeat(3, minmax(115px, 1fr)) auto;
+  gap: 10px;
+  align-items: center;
+}
+
+.curr-accordion-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.curr-subject-card {
+  background: var(--bg-surface);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.2s ease;
+}
+.curr-subject-card.expanded {
+  border-color: var(--accent);
+}
+
+.curr-subject-head {
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 15px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  transition: background 0.18s ease;
+}
+.curr-subject-head:hover {
+  background: var(--bg-subtle);
+}
+
+.curr-subj-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+.curr-chevron {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 800;
+  flex-shrink: 0;
+  transition: transform 0.22s ease;
+}
+.curr-subject-card.expanded .curr-chevron {
+  transform: rotate(90deg);
+  background: var(--accent-soft);
+}
+
+.curr-subj-title-wrap {
+  min-width: 0;
+  flex: 1;
+}
+.curr-subj-title {
+  font-weight: 800;
+  font-size: 15.5px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.curr-subj-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 3px;
+}
+
+.curr-subj-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.curr-mini-prog {
+  width: 96px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.curr-mini-pct {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.curr-mini-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 99px;
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+.curr-mini-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  transition: width 0.35s ease;
+}
+
+.curr-subject-body {
+  display: none;
+  border-top: 1px solid var(--border);
+  padding: 14px 16px 16px;
+  background: var(--bg-surface-solid);
+}
+.curr-subject-card.expanded .curr-subject-body {
+  display: block;
+  animation: fadeIn 0.2s ease;
+}
+
+.curr-res-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+.curr-res-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.curr-res-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: var(--bg-surface-solid);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 700;
+}
+.curr-res-chip button {
+  border: none;
+  background: transparent;
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 800;
+  padding: 0 2px;
+  line-height: 1;
+}
+
+.curr-topic-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.curr-topic-row {
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color 0.18s ease;
+}
+.curr-topic-row:hover {
+  border-color: var(--accent);
+}
+.curr-topic-row.topic-done {
+  border-left: 4px solid var(--success);
+}
+
+.curr-topic-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.curr-topic-name {
+  font-weight: 800;
+  font-size: 14px;
+}
+.curr-imp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 800;
+  border: 1px solid var(--border);
+  background: var(--bg-surface-solid);
+}
+.curr-imp-critical { color: var(--danger); border-color: rgba(223, 77, 102, 0.45); background: rgba(223, 77, 102, 0.1); }
+.curr-imp-high     { color: var(--warning); border-color: rgba(224, 145, 50, 0.45); background: rgba(224, 145, 50, 0.1); }
+.curr-imp-medium   { color: var(--accent); }
+.curr-imp-low      { color: var(--text-muted); }
+
+.curr-topic-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.curr-book-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.curr-book-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface-solid);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  transition: var(--transition);
+}
+.curr-book-pill:hover {
+  border-color: var(--accent);
+  color: var(--text-main);
+}
+.curr-book-pill.checked {
+  background: rgba(46, 164, 115, 0.14);
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.curr-stats-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.curr-dy-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface-solid);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: var(--transition);
+}
+.curr-dy-pill:hover {
+  border-color: var(--accent);
+}
+
+@media (max-width: 960px) {
+  .curr-filters {
+    grid-template-columns: 1fr 1fr;
+  }
+  .curr-filters input {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 720px) {
+  .mobile-nav {
+    padding: 5px 4px calc(5px + env(safe-area-inset-bottom));
+  }
+  .mobile-nav button {
+    font-size: 9.5px;
+    padding: 5px 1px;
+    gap: 2px;
+  }
+  .mobile-nav button .m-ico {
+    font-size: 17px;
+  }
+  .curr-subject-head {
+    padding: 12px 13px;
+  }
+  .curr-mini-prog {
+    width: 66px;
+  }
+  .curr-subject-body {
+    padding: 10px 11px 12px;
+  }
+}
