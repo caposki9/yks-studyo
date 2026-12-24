@@ -729,7 +729,7 @@
     <div class="chat-drawer" id="chatDrawer">
         <div class="chat-resize-handle" id="chatResizeHandle" title="Boyutlandırmak için sol üst köşeden sürükle"></div>
 
-        <div class="chat-header">
+        <div class="chat-header" id="chatDragHeader" title="Sohbeti taşımak için buradan sürükle">
             <div class="chat-head-left">
                 <div class="chat-avatar-sm" id="chatHeaderAvatar"></div>
                 <div>
@@ -738,24 +738,42 @@
                         Akıllı Bot</div>
                 </div>
             </div>
-            <div style="display:flex; gap:6px;">
-                <button class="btn btn-icon btn-soft" onclick="openStudio()" title="Görünüşü Özelleştir">✨</button>
+            <div style="display:flex; gap:4px; align-items:center;">
+                <button type="button" class="btn btn-icon" onclick="toggleChatHistoryPanel()" title="Sohbet Geçmişi & Arama">🗂️</button>
+                <button type="button" class="btn btn-icon" onclick="openRpSetupModal()" title="RP (Roleplay) Modu">🎭</button>
+                <button type="button" class="btn btn-icon btn-soft" onclick="openStudio()" title="Görünüş & Kişilik">✨</button>
                 <button type="button" class="btn btn-icon" id="chatSizeBtn" onclick="cycleChatSize()"
                     title="Sohbet boyutunu değiştir">⤢</button>
-
-                <button class="btn btn-icon" onclick="toggleChat(false)" title="Kapat">✕</button>
+                <button type="button" class="btn btn-icon" onclick="toggleChat(false)" title="Kapat">✕</button>
             </div>
+        </div>
+
+        <div class="chat-rp-banner" id="chatRpBanner">
+            <div style="min-width:0; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                🎭 <span id="chatRpBannerTitle">RP Modu Aktif</span>
+            </div>
+            <div style="display:flex; gap:5px; flex-shrink:0;">
+                <button type="button" class="btn btn-sm" style="min-height:24px; padding:2px 8px; font-size:11px;" onclick="stopRpMode()">✕ Bitir</button>
+            </div>
+        </div>
+
+        <div class="chat-history-panel" id="chatHistoryPanel">
+            <div style="display:flex; gap:6px; align-items:center;">
+                <input type="text" id="chatHistorySearch" class="input" placeholder="🔍 Tüm sohbetlerde ara..."
+                    style="padding:7px 10px; font-size:12.5px;" oninput="renderChatHistoryPanel()">
+                <button type="button" class="btn btn-primary btn-sm" onclick="startNewChatSession()" title="Yeni sohbet başlat">+ Yeni</button>
+            </div>
+            <div id="chatHistoryList" style="display:flex; flex-direction:column; gap:6px;"></div>
         </div>
 
         <div class="chat-messages" id="chatMessages"></div>
 
         <div class="chat-chips">
-            <button class="chat-chip" onclick="sendQuickChat('Pazartesi programına 45 dk TYT Biyoloji ekle')">+ Pzt
-                Biyoloji ekle</button>
+            <button class="chat-chip" onclick="sendQuickChat('Yurt dışında taksi çeviriyorum, İngilizce RP ayarla')">🚕 İngilizce RP</button>
+            <button class="chat-chip" onclick="promptQuickChatImageGen()">🎨 Görsel Oluştur</button>
             <button class="chat-chip" onclick="sendQuickChat('Bugün programda ne var?')">📅 Bugün ne var?</button>
             <button class="chat-chip" onclick="sendQuickChat('40 dk zamanlayıcı başlat')">⏳ 40 dk başlat</button>
-            <button class="chat-chip" onclick="sendQuickChat('Tema kyoto yap')">🌙 Kyoto teması</button>
-            <button class="chat-chip" onclick="sendQuickChat('Biraz yoruldum, motivasyon ver')">💖 Motivasyon</button>
+            <button class="chat-chip" onclick="sendQuickChat('Biraz yoruldum, sohbet edelim')">💖 Sohbet</button>
         </div>
         <div class="chat-ai-bar" id="chatAiBar">
             <select id="chatModelSelect" class="chat-ai-select" onchange="onChatModelChange(this.value)"
@@ -787,10 +805,57 @@
 
 
         <form class="chat-input-bar" onsubmit="handleChatSubmit(event)">
+            <input type="file" id="chatPhotoInput" accept="image/*" style="display:none;" onchange="handleChatImageFile(event)">
+            <button type="button" class="btn btn-icon chat-photo-btn" onclick="document.getElementById('chatPhotoInput').click()" title="Fotoğraf ekle (Ctrl+V destekli)">📷</button>
             <input type="text" id="chatInput" class="input" placeholder="İstediğin her konuda sohbet et veya komut ver..."
                 oninput="onChatInputTyping()" autocomplete="off">
             <button type="submit" class="btn btn-primary" style="padding:0 16px;">Gönder</button>
         </form>
+    </div>
+
+    <!-- MODAL: RP (ROLEPLAY) MODU KURULUMU -->
+    <div class="modal-backdrop" id="rpSetupModal">
+        <div class="modal-box" style="max-width:520px;">
+            <div class="modal-head">
+                <h3 class="modal-title">🎭 Roleplay (RP) Modu</h3>
+                <button type="button" class="btn btn-icon" onclick="closeModal('rpSetupModal')">✕</button>
+            </div>
+            <div class="field-group">
+                <label class="field-label">Hazır Senaryolar (Tek Tıkla Başlat)</label>
+                <div class="pill-select" id="rpPresetBtns"></div>
+            </div>
+            <form onsubmit="startCustomRpForm(event)">
+                <div class="field-group">
+                    <label class="field-label">Senaryo / Başlık</label>
+                    <input type="text" id="rpTitleInput" class="input" placeholder="Örn: Londra'da Taksi Çevirme, Ortaçağ Hanı" required>
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                    <div class="field-group">
+                        <label class="field-label">Asistanın Rolü</label>
+                        <input type="text" id="rpAiRoleInput" class="input" placeholder="Örn: Londralı taksi şoförü" required>
+                    </div>
+                    <div class="field-group">
+                        <label class="field-label">Senin Rolün</label>
+                        <input type="text" id="rpUserRoleInput" class="input" placeholder="Örn: Turist" value="Kendim">
+                    </div>
+                </div>
+                <div class="field-group">
+                    <label class="field-label">Ortam & Sahne Detayı</label>
+                    <textarea id="rpSettingInput" class="textarea" rows="2" placeholder="Örn: Yağmurlu bir Londra akşamı, elinde valizle taksi durduruyorsun..."></textarea>
+                </div>
+                <div class="field-group">
+                    <label class="field-label">Dil / Kural</label>
+                    <input type="text" id="rpLangInput" class="input" placeholder="Örn: İngilizce (gerekirse parantez içi kısa Türkçe ipucu)" value="Türkçe">
+                </div>
+                <div style="display:flex; justify-content:space-between; gap:8px;">
+                    <button type="button" class="btn btn-danger btn-sm" onclick="stopRpMode(); closeModal('rpSetupModal');">RP'yi Kapat</button>
+                    <div style="display:flex; gap:8px;">
+                        <button type="button" class="btn" onclick="closeModal('rpSetupModal')">İptal</button>
+                        <button type="submit" class="btn btn-primary">🎭 RP'yi Başlat</button>
+                    </div>
+                </div>
+            </form>
+        </div>
     </div>
 
     <!-- MODAL: ADD / EDIT TASK -->
@@ -2220,7 +2285,8 @@
                     <label class="field-label">Başlangıç Şablonu</label>
                     <select id="wsNewTemplate" class="select">
                         <option value="checklist">✅ Liste / To-Do / Alışveriş</option>
-                        <option value="study">📚 Ders & Dil Çalışma (Yol Haritası + PDF Kaynaklar + Notlar)</option>
+                        <option value="language">🌍 Dil Öğrenme (Kelime Kutusu + Yol Haritası + PDF + Pomodoro + Zincir)</option>
+                        <option value="study">📚 Ders Çalışma (Yol Haritası + Flashcards + PDF Kaynaklar + Notlar)</option>
                         <option value="notes">📝 Sadece Not & Pano</option>
                         <option value="empty">⬜ Boş Alan (Blokları kendim seçeceğim)</option>
                     </select>
@@ -2250,19 +2316,37 @@
             </div>
             <form onsubmit="saveNewWsBlockForm(event)">
                 <div class="field-group">
-                    <label class="field-label">Blok Türü</label>
+                    <label class="field-label">Blok / Widget Türü (12 Modül)</label>
                     <select id="wsBlockTypeInput" class="select" onchange="onWsBlockTypeChange()">
+                        <option value="vocab_box">🔤 Kelime Kutusu (DuoCards SRS • Kart/Hikaye/Soru)</option>
+                        <option value="flashcards">🃏 Flashcards Destesi (SM-2 Aralıklı Tekrar)</option>
                         <option value="checklist">✅ Yapılacaklar / Liste</option>
                         <option value="roadmap">🗺️ Yol Haritası / Müfredat</option>
-                        <option value="pdf_shelf">📚 PDF & Kaynak Rafı</option>
+                        <option value="pdf_shelf">📚 PDF & Kaynak Rafı (Kalem + AI)</option>
                         <option value="notes">📝 Not & Pano</option>
                         <option value="tracker">📊 Hedef Sayacı</option>
+                        <option value="pomodoro">⏱️ Mini Odak & Pomodoro</option>
+                        <option value="habit">🔥 Haftalık Alışkanlık Zinciri (7 Gün)</option>
+                        <option value="countdown">⏳ Özel Geri Sayım</option>
+                        <option value="links">🔗 Hızlı Linkler & Kaynaklar</option>
+                        <option value="quote">✨ Günlük Hedef / Motivasyon Kartı</option>
                     </select>
                 </div>
-                <div class="field-group">
-                    <label class="field-label">Blok Başlığı</label>
-                    <input type="text" id="wsBlockTitleInput" class="input"
-                        placeholder="Örn: Kaynaklarım, Kelime Hedefi, Alınacaklar" required>
+                <div style="display:grid; grid-template-columns:1.5fr 1fr; gap:10px;">
+                    <div class="field-group">
+                        <label class="field-label">Blok Başlığı</label>
+                        <input type="text" id="wsBlockTitleInput" class="input"
+                            placeholder="Örn: İngilizce Kelime Kutum" required>
+                    </div>
+                    <div class="field-group">
+                        <label class="field-label">Widget Boyutu</label>
+                        <select id="wsBlockSizeInput" class="select">
+                            <option value="1x1">📐 Küçük (S)</option>
+                            <option value="2x1" selected>📐 Orta (M)</option>
+                            <option value="2x2">📐 Büyük (L)</option>
+                            <option value="full">📐 Tam Genişlik</option>
+                        </select>
+                    </div>
                 </div>
                 <div id="wsTrackerFields"
                     style="display:none; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;">
@@ -2532,6 +2616,75 @@
     </div>
 
 
+    <!-- MODAL: DUOCARDS TARZI KELIME KUTUSU & FLASHCARDS CALISMA STUDYOSU -->
+    <div class="modal-backdrop" id="srsStudyModal">
+        <div class="modal-box wide" style="max-width:780px;">
+            <div class="modal-head">
+                <div>
+                    <h3 class="modal-title" id="srsModalTitle">🔤 Akıllı Kelime & Flashcards Stüdyosu</h3>
+                    <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">SM-2 Aralıklı Tekrar (SRS) algoritması, vurgulu AI Hikaye ve Kelime Alıştırmaları</div>
+                </div>
+                <button type="button" class="btn btn-icon" onclick="closeModal('srsStudyModal')">✕</button>
+            </div>
+
+            <div class="studio-tabs" style="margin-bottom:14px;">
+                <button type="button" class="studio-tab-btn srs-tab-btn active" data-srstab="cards" onclick="switchSrsTab('cards')">🃏 Akıllı Kartlar (SRS)</button>
+                <button type="button" class="studio-tab-btn srs-tab-btn" id="srsTabStoryBtn" data-srstab="story" onclick="switchSrsTab('story')">📖 Kelimelerimle Hikaye</button>
+                <button type="button" class="studio-tab-btn srs-tab-btn" data-srstab="quiz" onclick="switchSrsTab('quiz')">✍️ Alıştırma & Soru</button>
+            </div>
+
+            <div class="srs-pane" id="srsPane_cards">
+                <div id="srsCardStage"></div>
+            </div>
+
+            <div class="srs-pane" id="srsPane_story" style="display:none;">
+                <div class="pr-range-box" style="margin-bottom:12px;">
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:8px; margin-bottom:10px;">
+                        <div>
+                            <label class="field-label">Kelime Sayısı</label>
+                            <input type="number" id="srsStoryWordCount" class="input" min="3" max="15" value="6" style="padding:7px 9px;">
+                        </div>
+                        <div>
+                            <label class="field-label">Hikaye Uzunluğu</label>
+                            <select id="srsStoryLength" class="select" style="padding:7px 9px;">
+                                <option value="short">Kısa (~85 kelime)</option>
+                                <option value="medium" selected>Orta (~180 kelime)</option>
+                                <option value="long">Uzun (~300 kelime)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="field-label">Seviye</label>
+                            <select id="srsStoryLevel" class="select" style="padding:7px 9px;">
+                                <option value="A2">A2 (Başlangıç)</option>
+                                <option value="B1" selected>B1 (Orta)</option>
+                                <option value="B2">B2 (İleri Orta)</option>
+                                <option value="C1">C1 (İleri)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="field-label">Tema / Tür</label>
+                            <input type="text" id="srsStoryGenre" class="input" value="Günlük Hayat / Macera" style="padding:7px 9px;">
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-primary btn-sm" style="width:100%;" onclick="generateSrsAiStory()">✨ Kelimelerimle Hikaye Oluştur</button>
+                </div>
+                <div id="srsStoryOutput"></div>
+            </div>
+
+            <div class="srs-pane" id="srsPane_quiz" style="display:none;">
+                <div class="pr-range-box" style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        <span style="font-size:12.5px; font-weight:700;">Soru Sayısı:</span>
+                        <input type="number" id="srsQuizCount" class="input" min="3" max="12" value="6" style="width:72px; padding:6px 8px;">
+                    </div>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="generateSrsAiQuiz()">✨ Kelimelerimle Alıştırma Başlat</button>
+                </div>
+                <div id="srsQuizOutput"></div>
+            </div>
+        </div>
+    </div>
+
+
     <!-- TOAST -->
     <div class="toast" id="toast"></div>
 
@@ -2554,6 +2707,7 @@
     <script src="js/curriculum.js"></script>
     <script src="js/assistant_actions.js"></script>
     <script src="js/workspace.js"></script>
+    <script src="js/vocab_flashcards.js"></script>
     <script src="js/notebooks.js"></script>
     <script src="js/pdfreader.js"></script>
 

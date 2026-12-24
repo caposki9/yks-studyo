@@ -17,6 +17,7 @@ function switchTab(tabId) {
   if (tabId === 'mistakes' && typeof renderMistakes === 'function') renderMistakes();
   if (tabId === 'curriculum' && typeof renderCurriculum === 'function') renderCurriculum();
   if (tabId === 'notebooks' && typeof renderNotebooks === 'function') renderNotebooks();
+  if (typeof notifyCompanionTabChange === 'function') notifyCompanionTabChange(tabId);
 
 
   window.scrollTo({ top: 0, behavior: 'smooth' });

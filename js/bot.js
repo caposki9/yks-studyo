@@ -685,6 +685,7 @@ async function sendQuickChat(text, imagePayload = null) {
       if (state.chatHistory.length > 60) state.chatHistory = state.chatHistory.slice(-60);
       trimChatThumbnails();
       saveState();
+      syncActiveChatSession();
       renderChatMessages();
       return;
     }
@@ -698,6 +699,7 @@ async function sendQuickChat(text, imagePayload = null) {
       text: '📷 Fotoğrafları görebilmem için Temalar & Ayarlar sekmesinden Gemini AI bağlantısını aktif etmen gerekiyor!'
     });
     saveState();
+    syncActiveChatSession();
     renderChatMessages();
     return;
   }
@@ -706,13 +708,378 @@ async function sendQuickChat(text, imagePayload = null) {
   state.chatHistory.push({ id: uid(), sender: 'bot', text: reply });
   if (state.chatHistory.length > 60) state.chatHistory = state.chatHistory.slice(-60);
   saveState();
+  syncActiveChatSession();
   renderChatMessages();
   if (typeof triggerCompanionTalking === 'function') triggerCompanionTalking(1300);
 }
 // === [BITIS: SOHBET_FOTOGRAF_VE_MESAJLAR] ===
-// === [BASLA: SOHBET_BOYUT_VE_ONIZLEME] ===
+// === [BASLA: SOHBET_GECMISI_SURUKLEME_VE_RP] ===
 const CHAT_SIZE_KEY = 'yks_studyo_chat_size_v1';
+const CHAT_POS_KEY = 'yks_studyo_chat_pos_v1';
+const CHAT_SESSIONS_KEY = 'yks_studyo_chat_sessions_v1';
+
 let chatSizeMode = localStorage.getItem(CHAT_SIZE_KEY) || 'normal';
+let chatSessionsData = loadChatSessionsData();
+let activeRpSession = getActiveChatSession()?.rp || null;
+
+const RP_PRESETS = [
+  {
+    id: 'taxi_en',
+    label: '🚕 Yurt Dışında Taksi (EN)',
+    title: 'Londra\'da Taksi Çevirme',
+    aiRole: 'Samimi Londralı taksi şoförü',
+    userRole: 'Havaalanına gitmek isteyen yolcu',
+    setting: 'Yağmurlu bir Londra akşamı, cadde kenarında taksi durduruyorsun.',
+    language: 'İngilizce (gerektiğinde parantez içinde kısa Türkçe ipucu)'
+  },
+  {
+    id: 'cafe_en',
+    label: '☕ Kafede Sipariş (EN)',
+    title: 'New York Kahve Dükkanı',
+    aiRole: 'Güler yüzlü barista',
+    userRole: 'Kahve ve tatlı sipariş eden müşteri',
+    setting: 'Kalabalık ve sıcak bir kafe, sıra sana geldi.',
+    language: 'İngilizce (doğal günlük diyalog)'
+  },
+  {
+    id: 'airport_en',
+    label: '✈️ Pasaport Kontrolü (EN)',
+    title: 'Havalimanı Pasaport Kontrolü',
+    aiRole: 'Resmi ama nazik pasaport polisi',
+    userRole: 'Yurt dışına ilk kez gelen gezgin',
+    setting: 'Havalimanı giriş gişesi, pasaportunu uzattın.',
+    language: 'İngilizce'
+  },
+  {
+    id: 'interview_en',
+    label: '💼 İş / Üniversite Mülakatı',
+    title: 'İngilizce Mülakat Pratiği',
+    aiRole: 'Mülakat yapan uzman',
+    userRole: 'Aday',
+    setting: 'Modern bir görüşme odası.',
+    language: 'İngilizce'
+  },
+  {
+    id: 'fantasy_tavern',
+    label: '🏰 Fantastik Han (TR)',
+    title: 'Kızıl Ejder Hanı',
+    aiRole: 'Gizemli görevler veren hancı / maceracı rehberi',
+    userRole: 'Kayıp bir eseri arayan maceracı',
+    setting: 'Şöminenin yandığı, yağmurlu bir ortaçağ fantastik hanı.',
+    language: 'Türkçe (sinematik ve sürükleyici)'
+  },
+  {
+    id: 'yks_oral',
+    label: '🎓 YKS Sözlü Koçu',
+    title: 'Hızlı YKS Sözlü Sınavı',
+    aiRole: 'Zeki, esprili ve destekleyici sözlü sınav hocası',
+    userRole: 'YKS öğrencisi',
+    setting: 'Birebir hızlı soru-cevap etüdü.',
+    language: 'Türkçe'
+  }
+];
+
+function loadChatSessionsData() {
+  try {
+    const raw = localStorage.getItem(CHAT_SESSIONS_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      if (p && Array.isArray(p.sessions) && p.sessions.length > 0) return p;
+    }
+  } catch (e) {}
+  const initId = 'chat_' + Date.now().toString(36);
+  return {
+    activeId: initId,
+    sessions: [{
+      id: initId,
+      title: 'Ana Sohbet',
+      updatedAt: Date.now(),
+      rp: null,
+      messages: Array.isArray(state.chatHistory) ? [...state.chatHistory] : []
+    }]
+  };
+}
+
+function saveChatSessionsData() {
+  try {
+    localStorage.setItem(CHAT_SESSIONS_KEY, JSON.stringify(chatSessionsData));
+  } catch (e) {}
+}
+
+function getActiveChatSession() {
+  if (!chatSessionsData || !Array.isArray(chatSessionsData.sessions)) return null;
+  let cur = chatSessionsData.sessions.find(s => s.id === chatSessionsData.activeId);
+  if (!cur) {
+    cur = chatSessionsData.sessions[0];
+    if (cur) chatSessionsData.activeId = cur.id;
+  }
+  return cur || null;
+}
+
+function syncActiveChatSession() {
+  const cur = getActiveChatSession();
+  if (!cur) return;
+  cur.messages = Array.isArray(state.chatHistory) ? [...state.chatHistory] : [];
+  cur.updatedAt = Date.now();
+  cur.rp = activeRpSession || null;
+  if ((!cur.title || cur.title === 'Yeni Sohbet' || cur.title === 'Ana Sohbet') && cur.messages.length > 0) {
+    const firstUser = cur.messages.find(m => m.sender === 'user' && m.text);
+    if (activeRpSession && activeRpSession.title) {
+      cur.title = '🎭 ' + activeRpSession.title;
+    } else if (firstUser) {
+      cur.title = firstUser.text.slice(0, 34) + (firstUser.text.length > 34 ? '…' : '');
+    }
+  }
+  saveChatSessionsData();
+  if (document.getElementById('chatHistoryPanel')?.classList.contains('open')) {
+    renderChatHistoryPanel();
+  }
+}
+
+function toggleChatHistoryPanel(forceOpen = null) {
+  const panel = document.getElementById('chatHistoryPanel');
+  if (!panel) return;
+  const next = forceOpen !== null ? forceOpen : !panel.classList.contains('open');
+  panel.classList.toggle('open', next);
+  if (next) {
+    syncActiveChatSession();
+    renderChatHistoryPanel();
+    setTimeout(() => document.getElementById('chatHistorySearch')?.focus(), 60);
+  }
+}
+
+function renderChatHistoryPanel() {
+  const listEl = document.getElementById('chatHistoryList');
+  if (!listEl) return;
+  const q = trNorm(document.getElementById('chatHistorySearch')?.value || '');
+  const sorted = [...(chatSessionsData.sessions || [])].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+  const filtered = sorted.filter(s => {
+    if (!q) return true;
+    if (trNorm(s.title).includes(q)) return true;
+    return (s.messages || []).some(m => trNorm(m.text).includes(q));
+  });
+
+  if (filtered.length === 0) {
+    listEl.innerHTML = '<div style="text-align:center; padding:12px; font-size:12px; color:var(--text-muted);">Aramana uyan sohbet bulunamadı.</div>';
+    return;
+  }
+
+  listEl.innerHTML = filtered.map(s => {
+    const isAct = s.id === chatSessionsData.activeId;
+    let snippet = '';
+    if (q) {
+      const hitMsg = (s.messages || []).find(m => trNorm(m.text).includes(q));
+      if (hitMsg) snippet = hitMsg.text.slice(0, 56);
+    } else {
+      const lastMsg = (s.messages || [])[(s.messages || []).length - 1];
+      snippet = lastMsg ? String(lastMsg.text || '').slice(0, 52) : 'Boş sohbet';
+    }
+    const msgCnt = (s.messages || []).length;
+    return `
+      <div class="chat-hist-item ${isAct ? 'active' : ''}" onclick="switchChatSession('${s.id}')">
+        <div style="flex:1; min-width:0;">
+          <div style="font-weight:800; font-size:12.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${s.rp ? '🎭 ' : '💬 '}${esc(s.title || 'Sohbet')}</div>
+          <div style="font-size:11px; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(snippet)} • ${msgCnt} mesaj</div>
+        </div>
+        <button type="button" class="btn btn-icon btn-danger" style="width:26px;height:26px;min-height:26px;" onclick="event.stopPropagation(); deleteChatSession('${s.id}')" title="Sohbeti sil">🗑️</button>
+      </div>
+    `;
+  }).join('');
+}
+
+function startNewChatSession(initialTitle = 'Yeni Sohbet', rpObj = null) {
+  syncActiveChatSession();
+  const newId = 'chat_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 4);
+  const sess = {
+    id: newId,
+    title: rpObj ? ('🎭 ' + (rpObj.title || 'Roleplay')) : initialTitle,
+    updatedAt: Date.now(),
+    rp: rpObj || null,
+    messages: []
+  };
+  chatSessionsData.sessions.unshift(sess);
+  chatSessionsData.activeId = newId;
+  activeRpSession = rpObj || null;
+  state.chatHistory = [];
+  saveState();
+  saveChatSessionsData();
+  renderChatRpBanner();
+  renderChatMessages();
+  renderChatHistoryPanel();
+  toggleChatHistoryPanel(false);
+}
+
+function switchChatSession(sessionId) {
+  syncActiveChatSession();
+  const target = (chatSessionsData.sessions || []).find(s => s.id === sessionId);
+  if (!target) return;
+  chatSessionsData.activeId = target.id;
+  state.chatHistory = Array.isArray(target.messages) ? [...target.messages] : [];
+  activeRpSession = target.rp || null;
+  saveState();
+  saveChatSessionsData();
+  renderChatRpBanner();
+  renderChatMessages();
+  toggleChatHistoryPanel(false);
+}
+
+function deleteChatSession(sessionId) {
+  const list = chatSessionsData.sessions || [];
+  const target = list.find(s => s.id === sessionId);
+  if (!target) return;
+  if (!confirm(`"${target.title || 'Bu sohbet'}" kalıcı olarak silinsin mi?`)) return;
+
+  chatSessionsData.sessions = list.filter(s => s.id !== sessionId);
+  if (chatSessionsData.sessions.length === 0) {
+    const freshId = 'chat_' + Date.now().toString(36);
+    chatSessionsData.sessions.push({ id: freshId, title: 'Yeni Sohbet', updatedAt: Date.now(), rp: null, messages: [] });
+    chatSessionsData.activeId = freshId;
+    state.chatHistory = [];
+    activeRpSession = null;
+  } else if (chatSessionsData.activeId === sessionId) {
+    const next = chatSessionsData.sessions[0];
+    chatSessionsData.activeId = next.id;
+    state.chatHistory = Array.isArray(next.messages) ? [...next.messages] : [];
+    activeRpSession = next.rp || null;
+  }
+  saveState();
+  saveChatSessionsData();
+  renderChatRpBanner();
+  renderChatMessages();
+  renderChatHistoryPanel();
+  showToast('Sohbet silindi 🗑️');
+}
+
+// =========================================================
+// RP (ROLEPLAY) MODU MOTORU
+// =========================================================
+function renderChatRpBanner() {
+  const banner = document.getElementById('chatRpBanner');
+  const titleEl = document.getElementById('chatRpBannerTitle');
+  if (!banner) return;
+  if (activeRpSession && activeRpSession.title) {
+    banner.classList.add('show');
+    if (titleEl) titleEl.textContent = `RP: ${activeRpSession.title} (${activeRpSession.aiRole || 'Karakter'})`;
+  } else {
+    banner.classList.remove('show');
+  }
+}
+
+function openRpSetupModal() {
+  const presetsEl = document.getElementById('rpPresetBtns');
+  if (presetsEl) {
+    presetsEl.innerHTML = RP_PRESETS.map(p =>
+      `<button type="button" class="pill-opt" onclick="applyRpPreset('${p.id}')">${p.label}</button>`
+    ).join('');
+  }
+  if (activeRpSession) {
+    document.getElementById('rpTitleInput').value = activeRpSession.title || '';
+    document.getElementById('rpAiRoleInput').value = activeRpSession.aiRole || '';
+    document.getElementById('rpUserRoleInput').value = activeRpSession.userRole || 'Kendim';
+    document.getElementById('rpSettingInput').value = activeRpSession.setting || '';
+    document.getElementById('rpLangInput').value = activeRpSession.language || 'Türkçe';
+  }
+  openModal('rpSetupModal');
+}
+
+function applyRpPreset(presetId) {
+  const p = RP_PRESETS.find(x => x.id === presetId);
+  if (!p) return;
+  document.getElementById('rpTitleInput').value = p.title;
+  document.getElementById('rpAiRoleInput').value = p.aiRole;
+  document.getElementById('rpUserRoleInput').value = p.userRole;
+  document.getElementById('rpSettingInput').value = p.setting;
+  document.getElementById('rpLangInput').value = p.language;
+}
+
+function startRpMode(rpConfig, openFreshSession = false) {
+  activeRpSession = {
+    title: String(rpConfig.title || 'Roleplay').trim(),
+    aiRole: String(rpConfig.aiRole || 'Karakter').trim(),
+    userRole: String(rpConfig.userRole || 'Kendim').trim(),
+    setting: String(rpConfig.setting || '').trim(),
+    language: String(rpConfig.language || 'Türkçe').trim(),
+    rules: String(rpConfig.rules || '').trim()
+  };
+  if (openFreshSession) {
+    startNewChatSession('🎭 ' + activeRpSession.title, activeRpSession);
+  } else {
+    syncActiveChatSession();
+    renderChatRpBanner();
+  }
+  if (typeof setCompanionMood === 'function') setCompanionMood('excited', 3000);
+  showToast(`🎭 RP Modu başladı: ${activeRpSession.title}`);
+}
+
+function stopRpMode() {
+  activeRpSession = null;
+  syncActiveChatSession();
+  renderChatRpBanner();
+  showToast('RP Modu kapatıldı, normal sohbete dönüldü.');
+}
+
+function startCustomRpForm(e) {
+  e.preventDefault();
+  const rp = {
+    title: document.getElementById('rpTitleInput').value.trim(),
+    aiRole: document.getElementById('rpAiRoleInput').value.trim(),
+    userRole: document.getElementById('rpUserRoleInput').value.trim() || 'Kendim',
+    setting: document.getElementById('rpSettingInput').value.trim(),
+    language: document.getElementById('rpLangInput').value.trim() || 'Türkçe'
+  };
+  if (!rp.title || !rp.aiRole) return;
+  closeModal('rpSetupModal');
+  toggleChat(true);
+  startRpMode(rp, true);
+  sendQuickChat(`🎭 "${rp.title}" senaryosunu başlat! Sahneyi kısa ve atmosferik kurup ${rp.aiRole} rolünde ilk repliğini söyle.`);
+}
+
+function getActiveRpPromptBlock() {
+  if (!activeRpSession || !activeRpSession.title) return '';
+  return `🎭 AKTİF ROLEPLAY (RP) MODU — EN YÜKSEK ÖNCELİK!
+- Senaryo: ${activeRpSession.title}
+- Senin Rolün: ${activeRpSession.aiRole}
+- Kullanıcının Rolü: ${activeRpSession.userRole || 'Kullanıcı'}
+- Sahne & Ortam: ${activeRpSession.setting || 'Doğal ve sürükleyici ortam'}
+- Konuşma Dili: ${activeRpSession.language || 'Türkçe'}
+${activeRpSession.rules ? '- Ek Kurallar: ' + activeRpSession.rules : ''}
+- RP KURALLARI: %100 rolün içinde kal! Gerçekçi, sürükleyici ve akıcı diyalog kur, kullanıcıyı konuşturacak açık uçlu tepkiler ver. Eğer yabancı dil pratiği RP'siyse o dilde konuş ve yalnızca gerekiyorsa en alta kısa parantez içi ipucu ekle. Kullanıcı RP'yi bitirmek isterse {"type":"rp_stop"} kullan.`;
+}
+
+function promptQuickChatImageGen() {
+  const pr = prompt('Hana senin için nasıl bir fotoğraf veya görsel oluştursun?', 'Yağmurlu Tokyo gecesinde kahve içen estetik anime sahnesi');
+  if (!pr || !pr.trim()) return;
+  sendQuickChat(`Bana şu fotoğrafı / görseli oluşturup gönder: ${pr.trim()}`);
+}
+
+// =========================================================
+// SOHBET BOYUTLANDIRMA & SÜRÜKLEME (MOUSE + TOUCH)
+// =========================================================
+function applyChatPos() {
+  const drawer = document.getElementById('chatDrawer');
+  if (!drawer) return;
+  if (chatSizeMode === 'full') {
+    drawer.style.left = '';
+    drawer.style.top = '';
+    drawer.style.right = '';
+    drawer.style.bottom = '';
+    return;
+  }
+  try {
+    const raw = localStorage.getItem(CHAT_POS_KEY);
+    if (!raw) return;
+    const p = JSON.parse(raw);
+    if (typeof p.x === 'number' && typeof p.y === 'number') {
+      const maxX = Math.max(8, window.innerWidth - (drawer.offsetWidth || 380) - 8);
+      const maxY = Math.max(8, window.innerHeight - (drawer.offsetHeight || 480) - 8);
+      drawer.style.left = Math.max(8, Math.min(maxX, p.x)) + 'px';
+      drawer.style.top = Math.max(8, Math.min(maxY, p.y)) + 'px';
+      drawer.style.right = 'auto';
+      drawer.style.bottom = 'auto';
+    }
+  } catch (e) {}
+}
 
 function applyChatSizeMode() {
   const drawer = document.getElementById('chatDrawer');
@@ -723,6 +1090,7 @@ function applyChatSizeMode() {
   drawer.style.height = '';
   drawer.classList.toggle('size-large', chatSizeMode === 'large');
   drawer.classList.toggle('size-full', chatSizeMode === 'full');
+  applyChatPos();
 
   if (btn) {
     btn.textContent = chatSizeMode === 'full' ? '🗗' : (chatSizeMode === 'large' ? '⛶' : '⤢');
@@ -740,8 +1108,58 @@ function cycleChatSize() {
   applyChatSizeMode();
 }
 
+function initChatDrag() {
+  const header = document.getElementById('chatDragHeader');
+  const drawer = document.getElementById('chatDrawer');
+  if (!header || !drawer || header.dataset.dragBound) return;
+  header.dataset.dragBound = '1';
+
+  let dragging = false, startX = 0, startY = 0, origL = 0, origT = 0, pid = null;
+
+  header.addEventListener('pointerdown', e => {
+    if (chatSizeMode === 'full') return;
+    if (e.target.closest('button, input, select')) return;
+    pid = e.pointerId;
+    dragging = true;
+    const rect = drawer.getBoundingClientRect();
+    startX = e.clientX;
+    startY = e.clientY;
+    origL = rect.left;
+    origT = rect.top;
+    drawer.classList.add('is-dragging-chat');
+    try { header.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+
+  header.addEventListener('pointermove', e => {
+    if (!dragging || e.pointerId !== pid) return;
+    e.preventDefault();
+    const maxX = Math.max(8, window.innerWidth - drawer.offsetWidth - 8);
+    const maxY = Math.max(8, window.innerHeight - drawer.offsetHeight - 8);
+    const nx = Math.max(8, Math.min(maxX, origL + (e.clientX - startX)));
+    const ny = Math.max(8, Math.min(maxY, origT + (e.clientY - startY)));
+    drawer.style.left = nx + 'px';
+    drawer.style.top = ny + 'px';
+    drawer.style.right = 'auto';
+    drawer.style.bottom = 'auto';
+  });
+
+  const endChatDrag = e => {
+    if (!dragging || e.pointerId !== pid) return;
+    dragging = false;
+    pid = null;
+    drawer.classList.remove('is-dragging-chat');
+    const rect = drawer.getBoundingClientRect();
+    try { localStorage.setItem(CHAT_POS_KEY, JSON.stringify({ x: Math.round(rect.left), y: Math.round(rect.top) })); } catch (err) {}
+  };
+  header.addEventListener('pointerup', endChatDrag);
+  header.addEventListener('pointercancel', endChatDrag);
+  window.addEventListener('resize', () => applyChatPos());
+}
+
 function initChatResizeHandle() {
   applyChatSizeMode();
+  initChatDrag();
+  renderChatRpBanner();
   const handle = document.getElementById('chatResizeHandle');
   const drawer = document.getElementById('chatDrawer');
   if (!handle || !drawer || handle.dataset.bound) return;
@@ -792,4 +1210,4 @@ function previewPendingChatImage() {
 }
 
 initChatResizeHandle();
-// === [BITIS: SOHBET_BOYUT_VE_ONIZLEME] ===
+// === [BITIS: SOHBET_GECMISI_SURUKLEME_VE_RP] ===

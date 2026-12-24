@@ -25,8 +25,16 @@ const THEMES = [
   { id: 'lavanta', name: 'Lavanta Rüyası',   desc: 'Yumuşak mor & alacakaranlık',          bg: 'linear-gradient(135deg,#e9ddff,#fdf2fb)', dots: ['#7c5dfa','#c084fc','#ffffff'], meta: '#c084fc', particle: 'sparkles' },
   { id: 'okyanus', name: 'Okyanus Esintisi', desc: 'Ferah turkuaz & deniz köpüğü',         bg: 'linear-gradient(135deg,#cff1f7,#f1f6fc)', dots: ['#0d8ea8','#22b8cf','#ffffff'], meta: '#22b8cf', particle: 'bubbles' },
   { id: 'lofi',    name: 'Lo-Fi Gün Batımı', desc: 'Sıcak şeftali & akşam çalışma odası',  bg: 'linear-gradient(135deg,#4a2540,#16111c)', dots: ['#ff8e72','#f7b267','#d494ff'], meta: '#291c31', particle: 'fireflies' },
-  { id: 'siber',   name: 'Siber Terminal',   desc: 'Neon camgöbeği & koyu odak modu',      bg: 'linear-gradient(135deg,#0d2b2e,#07090d)', dots: ['#00e5c3','#38bdf8','#0f171c'], meta: '#0f171c', particle: 'matrix' },
-  { id: 'minimal', name: 'Klasik Koyu',      desc: 'Sade, göz yormayan minimalist koyu',   bg: 'linear-gradient(135deg,#232830,#101215)', dots: ['#93c5fd','#60a5fa','#1a1e24'], meta: '#121417', particle: 'none' }
+  { id: 'siber',       name: 'Siber Terminal',   desc: 'Neon camgöbeği & koyu odak modu',      bg: 'linear-gradient(135deg,#0d2b2e,#07090d)', dots: ['#00e5c3','#38bdf8','#0f171c'], meta: '#0f171c', particle: 'matrix' },
+  { id: 'minimal',     name: 'Klasik Koyu',      desc: 'Sade, göz yormayan minimalist koyu',   bg: 'linear-gradient(135deg,#232830,#101215)', dots: ['#93c5fd','#60a5fa','#1a1e24'], meta: '#121417', particle: 'none' },
+  { id: 'sunset',      name: 'Gün Batımı',       desc: 'Sıcak mercan, altın & akşam gökyüzü',  bg: 'linear-gradient(135deg,#ffd4c2,#ffe7f1)', dots: ['#f06543','#f59e0b','#ffffff'], meta: '#f06543', particle: 'fireflies' },
+  { id: 'nordic',      name: 'Kuzey Karı',       desc: 'Buz mavisi & sakin kış odak modu',     bg: 'linear-gradient(135deg,#d6e9fb,#f8fbff)', dots: ['#3b82f6','#38bdf8','#ffffff'], meta: '#3b82f6', particle: 'snow' },
+  { id: 'espresso',    name: 'Kütüphane Kahve',  desc: 'Sıcak espresso, parşömen & loş ışık',  bg: 'linear-gradient(135deg,#34251d,#120e0c)', dots: ['#d9a066','#e7be8c','#261d18'], meta: '#261d18', particle: 'embers' },
+  { id: 'sakura_dark', name: 'Gece Sakurası',    desc: 'Koyu çivit üzerinde parlayan sakura',  bg: 'linear-gradient(135deg,#3d1b36,#100b14)', dots: ['#f472b6','#fda4af','#221629'], meta: '#221629', particle: 'sakura' },
+  { id: 'aurora',      name: 'Kuzey Işıkları',   desc: 'Gece göğünde zümrüt-mor aurora',       bg: 'linear-gradient(135deg,#103b3e,#141736)', dots: ['#34d399','#a78bfa','#101826'], meta: '#101826', particle: 'stars' },
+  { id: 'peach',       name: 'Şeftali Sütü',     desc: 'Pastel şeftali & sıcak vanilya',       bg: 'linear-gradient(135deg,#ffe3cc,#fff3f6)', dots: ['#ea7c56','#f4a261','#ffffff'], meta: '#ea7c56', particle: 'sparkles' },
+  { id: 'crimson',     name: 'Kızıl Kadife',     desc: 'Dramatik yakut, bordo & altın gece',   bg: 'linear-gradient(135deg,#3d1220,#0c0608)', dots: ['#e11d48','#fbbf24','#221016'], meta: '#221016', particle: 'embers' },
+  { id: 'rose_gold',   name: 'Gül Altını',       desc: 'Zarif toz pembe & şampanya ışıltısı',  bg: 'linear-gradient(135deg,#f8dde0,#faf0e6)', dots: ['#c86d7d','#dfb18c','#ffffff'], meta: '#c86d7d', particle: 'hearts' }
 ];
 
 const CHAR_PRESETS = [

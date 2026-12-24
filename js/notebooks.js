@@ -242,6 +242,28 @@ async function tryGeminiNativeImageGen(prompt) {
       }
     } catch (e) {}
   }
+
+  // İkinci native fotoğraf katmanı: Imagen 3
+  try {
+    const imagenUrl = `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${encodeURIComponent(cfg.apiKey)}`;
+    const res = await fetch(imagenUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        instances: [{ prompt }],
+        parameters: { sampleCount: 1 }
+      })
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const pred = data?.predictions?.[0];
+      if (pred && pred.bytesBase64Encoded) {
+        const mime = pred.mimeType || 'image/png';
+        return `data:${mime};base64,${pred.bytesBase64Encoded}`;
+      }
+    }
+  } catch (e) {}
+
   return null;
 }
 

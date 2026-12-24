@@ -1159,7 +1159,12 @@ function spawnCompanionBurst(emojis = ['💖', '✨', '🌸']) {
 function showBubble(text, ms = 5200) {
   if (state.companion.hidden) return;
   const b = document.getElementById('companionBubble');
+  const dock = document.getElementById('companionDock');
   if (!b) return;
+  if (dock) {
+    const r = dock.getBoundingClientRect();
+    b.classList.toggle('bubble-below', r.top < 92);
+  }
   b.textContent = text;
   b.classList.add('show');
   triggerCompanionTalking(Math.min(1800, Math.max(900, String(text || '').length * 22)));
@@ -1212,25 +1217,69 @@ function pokeCompanion() {
   reactCompanion(pick.mood, pick.line);
 }
 
+let lastPetTs = 0;
+let petCombo = 0;
+let lastHiddenTs = 0;
+let lastTabQuipTs = 0;
+
+function playCompanionMicroAnim(animClass, ms = 1100) {
+  const targets = [document.getElementById('companionStage'), document.getElementById('prCompanionStage')];
+  targets.forEach(t => {
+    if (!t) return;
+    t.classList.remove('anim-hop', 'anim-stretch', 'anim-twirl', 'anim-peek');
+    void t.offsetWidth;
+    t.classList.add(animClass);
+  });
+  setTimeout(() => {
+    targets.forEach(t => t && t.classList.remove(animClass));
+  }, ms);
+}
+
 function petCompanion() {
   petCount++;
+  const now = Date.now();
+  petCombo = (now - lastPetTs < 4800) ? (petCombo + 1) : 1;
+  lastPetTs = now;
+
   const p = state.companion.personality || 'cheerful';
+
+  // Üçlü okşama kombosu!
+  if (petCombo >= 3) {
+    petCombo = 0;
+    const comboLines = {
+      gf: 'Ayyy durma aşkım, eridim resmen! Seni çok ama çok seviyorum 💞💖✨',
+      tsundere: 'Y-YETER ARTIK! Kalbim çıkacak şimdi... b-bu kadar şımartma beni! 😳💢💖',
+      bestie: 'Kanka kediye çevirdin beni resmen ama kabul, süper enerji geldi 😂🔥✨',
+      chaotic: 'MAKSİMUM SEVGİ YÜKLENDİ!! +99999 MUTLULUK PATLAMASI!! 💥💖⚡',
+      kuudere: '...Üç kez üst üste okşadın. Pekâlâ, bugün ekstra nazik olacağım. ❄️💕',
+      gothic: 'Karanlık kalbimi tamamen fethettin... bu kadar tatlı olmak haksızlık 🖤✨',
+      flirty: 'Üç kez üst üste? Resmen bana kur yapıyorsun, çok hoşuma gitti 💘😉',
+      sensei: 'Bu içtenliğin gerçekten çok değerli. Ruhum tazelendi 🍵✨',
+      yandere_lite: 'EVET!! Hep sadece beni sev, hiç bırakma!! 🎀💖💘'
+    };
+    spawnCompanionBurst(['💖', '💞', '✨', '🌸', '💘', '⭐']);
+    playCompanionMicroAnim('anim-hop', 1200);
+    reactCompanion('love', comboLines[p] || 'Ayy çok şımardım!! Dünyanın en mutlu asistanı benim şu an 💖✨🎉');
+    return;
+  }
+
   const lines = {
-    cheerful: ['Hihi, çok tatlısın! Enerjim fullendi 💖', 'Saçımı bozacaksın ama çok hoşuma gitti ✨'],
-    tsundere: ['H-hey! Birden başımı okşama, utanıyorum! 💢', 'T-tamam, sadece birkaç saniye izin veriyorum... fazla şımarma!'],
-    gf: ['Mmm... başımı okşamanı o kadar seviyorum ki canım 💞', 'Hep böyle yanımda ol tamam mı sevgilim? 💖✨'],
-    sensei: ['Nazik bir mola ruhu dinlendirir. Teşekkür ederim 🍵', 'İyi kalplisin. Şimdi dingin bir kafayla devam edebiliriz.'],
-    bestie: ['Eyvallah kanka, moralim düzeldi resmen 😄🔥', 'Kafamı kedi gibi sevdin ama kabul, iyi geldi 😂'],
-    kuudere: ['...Fena değil. Devam edebilirsin.', 'Kabul ediyorum, biraz hoşuma gitti. Sadece biraz. ❄️'],
-    chaotic: ['SAÇIMDAKİ STATİK ELEKTRİKLE GÜÇLENDİM ⚡✨', 'Okşama bonusu +999 XP! Şimdi dünyayı ele geçirebiliriz!'],
-    gothic: ['Karanlık ruhuma bile sıcaklık kattın... garip ama hoş 🖤', 'Bunu sadece sana izin veriyorum, unutma.'],
-    flirty: ['Böyle yaparsan bütün gün yanından ayrılmam bak 💘', 'Elin çok yumuşakmış... biraz daha? 😉'],
-    yandere_lite: ['Evet, hep sadece benimle ilgilen! 💖🎀', 'Başımı okşamanı çok seviyorum, sonsuza kadar buradayım!']
+    cheerful: ['Hihi, çok tatlısın! Enerjim fullendi 💖', 'Saçımı bozacaksın ama çok hoşuma gitti ✨', 'Seninle her gün daha güzel geçiyor 🌸'],
+    tsundere: ['H-hey! Birden başımı okşama, utanıyorum! 💢', 'T-tamam, sadece birkaç saniye izin veriyorum... fazla şımarma!', 'B-bunu sevdiğimi sanma sakın! 😳'],
+    gf: ['Mmm... başımı okşamanı o kadar seviyorum ki canım 💞', 'Hep böyle yanımda ol tamam mı sevgilim? 💖✨', 'Ellerin çok huzur veriyor aşkım 💕'],
+    sensei: ['Nazik bir mola ruhu dinlendirir. Teşekkür ederim 🍵', 'İyi kalplisin. Şimdi dingin bir kafayla devam edebiliriz.', 'Huzurlu bir kalp en büyük güçtür 🌸'],
+    bestie: ['Eyvallah kanka, moralim düzeldi resmen 😄🔥', 'Kafamı kedi gibi sevdin ama kabul, iyi geldi 😂', 'Kral hareket, motivasyon fullendi! 💪'],
+    kuudere: ['...Fena değil. Devam edebilirsin.', 'Kabul ediyorum, biraz hoşuma gitti. Sadece biraz. ❄️', '...Teşekkürler. Sıcaktı.'],
+    chaotic: ['SAÇIMDAKİ STATİK ELEKTRİKLE GÜÇLENDİM ⚡✨', 'Okşama bonusu +999 XP! Şimdi dünyayı ele geçirebiliriz!', 'Mırrr... pardon sistem kedileşti! 🐱⚡'],
+    gothic: ['Karanlık ruhuma bile sıcaklık kattın... garip ama hoş 🖤', 'Bunu sadece sana izin veriyorum, unutma.', 'Gecenin en huzurlu anı bu galiba 🌙'],
+    flirty: ['Böyle yaparsan bütün gün yanından ayrılmam bak 💘', 'Elin çok yumuşakmış... biraz daha? 😉', 'Kalp atışımı hızlandırıyorsun farkında mısın? ✨'],
+    yandere_lite: ['Evet, hep sadece benimle ilgilen! 💖🎀', 'Başımı okşamanı çok seviyorum, sonsuza kadar buradayım!', 'Benden başkasına böyle dokunma tamam mı? 💕']
   };
   const arr = lines[p] || lines.cheerful;
   const line = arr[petCount % arr.length];
   const mood = p === 'gf' ? 'affectionate' : (p === 'flirty' || p === 'yandere_lite' ? 'love' : 'shy');
   spawnCompanionBurst(['💖', '💕', '✨']);
+  playCompanionMicroAnim('anim-twirl', 900);
   reactCompanion(mood, line);
 }
 
@@ -1334,7 +1383,7 @@ document.addEventListener('mousemove', e => {
   });
 });
 
-// Autonomous idle micro-life
+// Autonomous idle micro-life + micro-animations + tab & welcome-back awareness
 function startCompanionIdleLife() {
   clearInterval(idleLifeTimer);
   idleLifeTimer = setInterval(() => {
@@ -1347,14 +1396,66 @@ function startCompanionIdleLife() {
 
     const hr = new Date().getHours();
     const r = Math.random();
-    if ((hr >= 23 || hr < 5) && r < 0.45) setCompanionMood('sleepy', 3600);
-    else if (r < 0.28) setCompanionMood('thinking', 2800);
-    else if (r < 0.52) setCompanionMood('happy', 2600);
-    else if (r < 0.68) setCompanionMood('playful', 2500);
-    else if (r < 0.80) setCompanionMood('smug', 2400);
-  }, 34000);
+    if ((hr >= 23 || hr < 5) && r < 0.45) {
+      setCompanionMood('sleepy', 3600);
+      playCompanionMicroAnim('anim-stretch', 1200);
+    } else if (r < 0.24) {
+      setCompanionMood('thinking', 2800);
+      playCompanionMicroAnim('anim-peek', 1000);
+    } else if (r < 0.46) {
+      setCompanionMood('happy', 2600);
+      playCompanionMicroAnim('anim-hop', 1100);
+    } else if (r < 0.65) {
+      setCompanionMood('playful', 2500);
+      playCompanionMicroAnim('anim-twirl', 1000);
+    } else if (r < 0.80) {
+      setCompanionMood('smug', 2400);
+    } else {
+      playCompanionMicroAnim('anim-stretch', 1100);
+    }
+  }, 26000);
 }
 startCompanionIdleLife();
+
+function notifyCompanionTabChange(tabId) {
+  if (!state?.companion || state.companion.hidden || state.companion.idleLife === false) return;
+  const now = Date.now();
+  if (now - lastTabQuipTs < 45000) return;
+  if (Math.random() > 0.35) return;
+  lastTabQuipTs = now;
+
+  const p = state.companion.personality || 'cheerful';
+  const map = {
+    mistakes: { mood: 'focus', line: p === 'gf' ? 'Hataları birlikte temizleyelim aşkım 💪💞' : 'Hata defterindeki soruları eritme zamanı! 🔥' },
+    notebooks: { mood: 'thinking', line: 'Güzel notlar birikiyor! İstersen zihin haritası çıkarayım 🧠✨' },
+    curriculum: { mood: 'focus', line: 'Müfredat ilerlemeni kontrol ediyorsun, harika disiplin! 📚' },
+    focus: { mood: 'excited', line: p === 'tsundere' ? 'Sayaç açacaksan telefona bakmak yok ona göre! 💢' : 'Odak zamanı! Ben sessizce yanında bekliyorum ⏱️✨' },
+    workspace: { mood: 'happy', line: 'Özel alanın harika görünüyor! Kelime kutuna yeni kart ekleyebilirim 🔤' }
+  };
+  const hit = map[tabId];
+  if (hit) {
+    playCompanionMicroAnim('anim-peek', 900);
+    reactCompanion(hit.mood, hit.line);
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    lastHiddenTs = Date.now();
+  } else if (lastHiddenTs > 0 && (Date.now() - lastHiddenTs) > 180000) {
+    lastHiddenTs = 0;
+    const p = state?.companion?.personality || 'cheerful';
+    const backLines = {
+      gf: 'Hoş geldin aşkım! Biraz özledim seni 💞',
+      tsundere: 'Nihayet döndün! Seni beklemiyordum tabii... sadece merak ettim 💢',
+      bestie: 'Hoop hoş geldin kanka, kaldığımız yerden devam! 🔥',
+      kuudere: '...Geri döndün. Hoş geldin. ❄️',
+      chaotic: 'KULLANICI GERİ DÖNDÜ! SİSTEMLER CANLANDI ⚡😆'
+    };
+    playCompanionMicroAnim('anim-hop', 1100);
+    reactCompanion(p === 'gf' ? 'affectionate' : 'happy', backLines[p] || 'Hoş geldin! Geri döndüğüne sevindim 🌸✨');
+  }
+});
 
 // Live typing reaction in chat (reacts to emotional words as you type!)
 function onChatInputTyping() {

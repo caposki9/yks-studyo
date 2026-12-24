@@ -503,6 +503,7 @@ function buildSystemPrompt(hasImage = false) {
   const pdfInfo  = typeof getPdfBooksPromptSummary === 'function' ? getPdfBooksPromptSummary() : '';
   const wsInfo   = typeof getWorkspacesPromptSummary === 'function' ? getWorkspacesPromptSummary() : '';
   const nbInfo   = typeof getNotebooksPromptSummary === 'function' ? getNotebooksPromptSummary() : '';
+  const rpBlock  = typeof getActiveRpPromptBlock === 'function' ? getActiveRpPromptBlock() : '';
   const actionsSpec = typeof getAssistantActionsPromptSpec === 'function' ? getAssistantActionsPromptSpec() : '';
 
   const imageExtra = hasImage
@@ -516,7 +517,7 @@ function buildSystemPrompt(hasImage = false) {
 
   return `Sen kullanıcının kişisel uygulamasındaki "${name}" adlı süper yetkili, canlı anime karakterisin.
 
-KİŞİLİK VE RUH:
+${rpBlock ? rpBlock + '\n\n' : ''}KİŞİLİK VE RUH:
 ${personaBlock}
 
 TEMEL KURALLAR:

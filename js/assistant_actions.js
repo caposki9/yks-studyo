@@ -57,15 +57,19 @@ KULLANABİLECEĞİN TÜM AKSİYONLAR:
 6) SEKME, ARAÇ, TEMA & KARAKTER:
 - {"type":"switch_tab","tab":"program|focus|history|mistakes|curriculum|notebooks|settings"}
 - {"type":"open_tool","tool":"pdfbank|optic|archive|weak_topics|exam_builder|studio"}
-- {"type":"set_theme","theme":"sakura|kyoto|matcha|lavanta|okyanus|lofi|siber|minimal"}
+- {"type":"set_theme","theme":"sakura|kyoto|matcha|lavanta|okyanus|lofi|siber|minimal|sunset|nordic|espresso|sakura_dark|aurora|peach|crimson|rose_gold"}
 - {"type":"set_particles","enabled":true}
 - {"type":"update_companion","name":"","personality":"cheerful|tsundere|sensei|bestie|kuudere|chaotic|gothic|flirty|gf|yandere_lite|custom","preset":"sakura_student|lofi_hoodie|neko_cafe|kyoto_yukata|star_mage|cyber_runner|gothic_doll|street_vibe|night_pajama|kitsune_spirit","skinTone":"porcelain|fair|peach|warm|tan|deep","hairStyle":"long|twintails|wavy|bob|ponytail|hime|buns|wolf|braid","hairColor":"","eyeStyle":"classic|cat|gentle|sharp|sparkle","eyeColor":"","outfit":"sailor|blazer|hoodie|cardigan|yukata|mage|maid|streetwear|gothic|cyber|sporty|pajama|sundress|trench","outfitColor":"","accentColor":"","legwear":"thighhigh|knee|ankle|tights|bare","shoes":"loafers|sneakers|boots|maryjane|slippers","accessory":"none|sakura|cat|fox|bunny|headphones|ribbon|star|beret|halo|horns|witchhat|crown","eyewear":"none|round|cat_glasses|bandaid|blush_stickers","backAcc":"none|cat_tail|fox_tail|angel_wings|devil_wings|aura","prop":"none|coffee|book|boba|wand|gamepad|plushie|katana","energy":null,"warmth":null,"humor":null,"personaNotes":""}
 
-7) DİNAMİK ÖZEL ALANLAR (GELİŞTİRİCİ / ALAN YETKİSİ — hem sabitli hem "Diğer Alanlar" altında gizli alanlar dahil; blok türleri: roadmap|pdf_shelf|checklist|notes|tracker):
-- Yeni alan + blokları tek seferde kurma (blocks dizisinde her blok için "type": "roadmap|pdf_shelf|checklist|notes|tracker" kullan; roadmap için phases:[{title,items:[...]}], checklist için items:[...], notes için notes:[{title,body}], tracker için target,unit; open:false vermezsen alan ekranda açılır):
-  {"type":"ws_create_space","icon":"🇬🇧","title":"İngilizce","subtitle":"B2 hedefi ve kaynaklar","pinned":true,"open":true,"blocks":[{"type":"roadmap","title":"Dil Yol Haritası","phases":[{"title":"1. Aşama — Temel","items":["A2 Gramer","Günlük 20 kelime"]}]},{"type":"pdf_shelf","title":"PDF Kitaplarım"},{"type":"notes","title":"Kelime & Kalıp Notları"},{"type":"tracker","title":"Kelime Hedefi","target":500,"unit":"kelime"}]}
-- Mevcut alana yeni blok ekleme (blockType: roadmap|pdf_shelf|checklist|notes|tracker):
-  {"type":"ws_add_block","space":"İngilizce","blockType":"tracker","title":"Günlük Okuma","target":30,"unit":"sayfa"}
+7) DİNAMİK ÖZEL ALANLAR (GELİŞTİRİCİ / ALAN YETKİSİ — hem sabitli hem "Diğer Alanlar" altında gizli alanlar dahil; 12 blok türü: vocab_box|flashcards|roadmap|pdf_shelf|checklist|notes|tracker|pomodoro|habit|countdown|links|quote; boyutlar: 1x1|2x1|2x2|full):
+- Yeni alan + blokları tek seferde kurma (blocks dizisinde her blok için "type" ve isteğe bağlı "size" kullan; vocab_box/flashcards için cards:[{front,back,example}]):
+  {"type":"ws_create_space","icon":"🇬🇧","title":"İngilizce","subtitle":"B2 hedefi ve kaynaklar","pinned":true,"open":true,"blocks":[{"type":"vocab_box","title":"Kelime Kutum","cards":[{"front":"resilient","back":"dayanıklı","example":"She is very resilient."}]},{"type":"roadmap","title":"Dil Yol Haritası","phases":[{"title":"1. Aşama — Temel","items":["A2 Gramer","Günlük 20 kelime"]}]},{"type":"pdf_shelf","title":"PDF Kitaplarım"},{"type":"pomodoro","title":"Dil Odak","minutes":25,"size":"1x1"},{"type":"habit","title":"Günlük Pratik","size":"2x1"}]}
+- Mevcut alana yeni blok ekleme (blockType: vocab_box|flashcards|roadmap|pdf_shelf|checklist|notes|tracker|pomodoro|habit|countdown|links|quote; size: 1x1|2x1|2x2|full):
+  {"type":"ws_add_block","space":"İngilizce","blockType":"vocab_box","title":"Kelime Kutusu","size":"full"}
+- Kelime Kutusu (vocab_box) veya Flashcards (flashcards) bloğuna kelime/kart ekleme (tek kart için front/back/example, birden fazla için cards:[{front,back,example}]):
+  {"type":"ws_add_vocab","space":"İngilizce","block":"Kelime Kutum","front":"ubiquitous","back":"her yerde bulunan","example":"Smartphones are ubiquitous today.","cards":[]}
+- Bir bloğun widget boyutunu değiştirme (size: 1x1|2x1|2x2|full):
+  {"type":"ws_resize_block","space":"İngilizce","block":"Kelime Kutum","size":"full"}
 - Liste veya yol haritasına madde ekleme (tek madde için "text", birden fazla için "items":[...]; roadmap için isteğe bağlı "phase"):
   {"type":"ws_add_item","space":"Alışveriş Listesi","block":"","phase":"","text":"Süt","items":[]}
 - Liste veya yol haritasındaki maddeyi tikleme / geri alma (done: true|false; verilmezse tersine çevirir):
@@ -94,10 +98,14 @@ KULLANABİLECEĞİN TÜM AKSİYONLAR:
   {"type":"nb_add_note","notebook":"Biyoloji Notlarım","title":"Mitoz Bölünme","content":"Evreler: Profaz, Metafaz, Anafaz, Telofaz...","tags":["TYT","Hücre"]}
 - Zihin haritası (Mind Map) çıkarma — hem sohbette anında çizilir hem saveToNotebook:true ise deftere kaydedilir:
   {"type":"nb_create_mindmap","notebook":"","title":"Fotosentez","root":"Fotosentez","branches":[{"title":"Işığa Bağımlı","color":"#e15b91","children":["Tilakoit zar","ATP ve NADPH","O2 çıkışı"]},{"title":"Işıktan Bağımsız","color":"#6366f1","children":["Stroma","CO2 tutulumu","Glikoz sentezi"]}],"saveToNotebook":true}
-- Sohbette veya not defterinde AI Görsel / İllüstrasyon / Şema oluşturma (style: "auto|diagram|illustration"; kullanıcı "görsel oluştur / çiz / şema yap" dediğinde HEMEN kullan!):
-  {"type":"ai_generate_visual","prompt":"Görselin detaylı tarifi","title":"Kısa Başlık","style":"auto","saveToNotebook":false,"notebook":""}
+- Sohbette veya not defterinde AI Fotoğraf / Görsel / İllüstrasyon / Şema oluşturup gönderme (style: "photo|auto|diagram"; kullanıcı "fotoğraf at / fotoğraf gönder / resim çiz / görsel oluştur" dediğinde HEMEN kullan!):
+  {"type":"ai_generate_visual","prompt":"Görselin veya fotoğrafın detaylı tarifi","title":"Kısa Başlık","style":"photo","saveToNotebook":false,"notebook":""}
 - Yüklü bir PDF kitabını (PDF Bankam veya Özel Alan PDF Rafı) kalemli & AI eğitmenli okuyucuda açma:
-  {"type":"open_pdf_reader","bookTitle":"İngilizce","page":1}`;
+  {"type":"open_pdf_reader","bookTitle":"İngilizce","page":1}
+
+9) ROLEPLAY (RP) MODU (Kullanıcı "RP ayarla / RP yapalım / yurt dışında taksi çeviriyorum RP" vb. dediğinde HEMEN rp_start kullan ve aynı mesajda rolüne girip ilk repliğini söyle!):
+- {"type":"rp_start","title":"Londra'da Taksi Çevirme","aiRole":"Londralı taksi şoförü","userRole":"Turist","setting":"Yağmurlu Londra akşamı, cadde kenarı","language":"İngilizce (gerekirse parantez içi kısa Türkçe ipucu)","rules":"Doğal diyalog kur"}
+- {"type":"rp_stop"}`;
 }
 
 function findCurrSubjectsMulti(query) {
@@ -533,25 +541,77 @@ function executeSuperWorkspaceAction(act) {
     if (typeof addBlockToWorkspace !== 'function') return '';
     const bType = String(act.blockType || act.kind || 'checklist').trim().toLowerCase();
     const defaultTitles = {
-      checklist: 'Yapılacaklar',
-      roadmap: 'Yol Haritası',
-      pdf_shelf: 'PDF Kaynaklarım',
-      notes: 'Notlar',
-      tracker: 'Hedef Sayacı'
+      checklist: 'Yapılacaklar', roadmap: 'Yol Haritası', pdf_shelf: 'PDF Kaynaklarım',
+      notes: 'Notlar', tracker: 'Hedef Sayacı', vocab_box: 'Kelime Kutum',
+      flashcards: 'Flashcards', pomodoro: 'Mini Pomodoro', habit: 'Haftalık Alışkanlık',
+      countdown: 'Geri Sayım', links: 'Hızlı Linkler', quote: 'Günlük Hedef'
     };
     const bTitle = String(act.title || defaultTitles[bType] || 'Yeni Blok').trim();
     const blk = addBlockToWorkspace(sp.id, {
       type: bType,
       title: bTitle,
+      size: act.size,
       target: act.target,
       current: act.current,
       unit: act.unit,
+      minutes: act.minutes,
+      targetDate: act.targetDate,
+      text: act.text,
       items: Array.isArray(act.items) ? act.items : [],
       phases: Array.isArray(act.phases) ? act.phases : [],
       notes: Array.isArray(act.notes) ? act.notes : [],
+      cards: Array.isArray(act.cards) ? act.cards : (Array.isArray(act.words) ? act.words : []),
+      links: Array.isArray(act.links) ? act.links : [],
       phase: act.phase || ''
     });
     return blk ? `${sp.title} +blok: ${blk.title}` : '';
+  }
+
+  if (act.type === 'ws_resize_block') {
+    const blk = findWsBlockFuzzy(sp, act.block, []);
+    const sz = String(act.size || '').trim();
+    if (blk && ['1x1', '2x1', '2x2', 'full'].includes(sz)) {
+      blk.size = sz;
+      refreshWsUI(sp.id);
+      return `${blk.title} boyut → ${sz}`;
+    }
+    return '';
+  }
+
+  if (act.type === 'ws_add_vocab' || act.type === 'ws_add_card') {
+    const rawCards = [];
+    if (Array.isArray(act.cards)) rawCards.push(...act.cards);
+    if (Array.isArray(act.words)) rawCards.push(...act.words);
+    const singleFront = String(act.front || act.word || '').trim();
+    const singleBack = String(act.back || act.meaning || '').trim();
+    if (singleFront) {
+      rawCards.push({ front: singleFront, back: singleBack, example: act.example || '', tag: act.tag || '' });
+    }
+    if (rawCards.length === 0) return '';
+
+    let blk = findWsBlockFuzzy(sp, act.block, ['vocab_box', 'flashcards']);
+    if (!blk && typeof addBlockToWorkspace === 'function') {
+      const wantType = act.type === 'ws_add_card' ? 'flashcards' : 'vocab_box';
+      blk = addBlockToWorkspace(sp.id, {
+        type: wantType,
+        title: String(act.block || (wantType === 'vocab_box' ? 'Kelime Kutum' : 'Flashcards')).trim()
+      });
+    }
+    if (!blk) return '';
+    if (!Array.isArray(blk.cards)) blk.cards = [];
+    const added = [];
+    for (const rc of rawCards) {
+      const card = typeof normalizeSrsCard === 'function' ? normalizeSrsCard(rc) : null;
+      if (card && !blk.cards.some(x => trNorm(x.front) === trNorm(card.front))) {
+        blk.cards.unshift(card);
+        added.push(card.front);
+      }
+    }
+    if (added.length > 0) {
+      refreshWsUI(sp.id);
+      return `${sp.title} (${blk.title}) +${added.join(', ')}`;
+    }
+    return '';
   }
 
   if (act.type === 'ws_add_item') {
@@ -756,6 +816,29 @@ async function executeAssistantActionsBatch(actions, context = {}) {
 
   for (const act of actions) {
     if (!act || !act.type) continue;
+
+    if (act.type === 'rp_start') {
+      if (typeof startRpMode === 'function') {
+        startRpMode({
+          title: act.title || 'Roleplay',
+          aiRole: act.aiRole || 'Karakter',
+          userRole: act.userRole || 'Kendim',
+          setting: act.setting || '',
+          language: act.language || 'Türkçe',
+          rules: act.rules || ''
+        }, false);
+        logs.push(`🎭 RP Modu başladı: ${act.title || 'Roleplay'}`);
+      }
+      continue;
+    }
+
+    if (act.type === 'rp_stop') {
+      if (typeof stopRpMode === 'function') {
+        stopRpMode();
+        logs.push('🎭 RP Modu kapatıldı');
+      }
+      continue;
+    }
 
     if (act.type === 'nb_create_notebook') {
       if (typeof createNotebookObject === 'function' && act.title) {

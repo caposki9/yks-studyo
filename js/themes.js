@@ -75,19 +75,19 @@ function initParticles() {
     particles.forEach(p => {
       p.phase += 0.025;
       p.rot += p.vrot;
-      if (mode === 'sakura' || mode === 'leaves') {
-        p.x += p.vx + Math.sin(p.phase) * 0.45;
-        p.y += p.vy;
+      if (mode === 'sakura' || mode === 'leaves' || mode === 'snow') {
+        p.x += p.vx + Math.sin(p.phase) * (mode === 'snow' ? 0.35 : 0.45);
+        p.y += p.vy * (mode === 'snow' ? 0.75 : 1);
       } else if (mode === 'stars' || mode === 'sparkles') {
         p.alpha = 0.2 + Math.abs(Math.sin(p.phase)) * 0.65;
         p.y += p.vy * 0.12;
-      } else if (mode === 'fireflies') {
+      } else if (mode === 'fireflies' || mode === 'embers') {
         p.x += Math.cos(p.phase) * 0.45;
-        p.y += Math.sin(p.phase * 0.8) * 0.35;
+        p.y += mode === 'embers' ? -Math.abs(p.vy * 0.55) : Math.sin(p.phase * 0.8) * 0.35;
         p.alpha = 0.2 + Math.abs(Math.sin(p.phase * 1.3)) * 0.6;
-      } else if (mode === 'bubbles') {
+      } else if (mode === 'bubbles' || mode === 'hearts') {
         p.x += Math.sin(p.phase) * 0.35;
-        p.y += p.vy;
+        p.y += mode === 'hearts' ? -Math.abs(p.vy * 0.55) : p.vy;
       } else if (mode === 'matrix') {
         p.y += p.vy * 1.4;
       }
@@ -131,6 +131,24 @@ function initParticles() {
       } else if (mode === 'matrix') {
         ctx2d.fillStyle = '#00e5c3';
         ctx2d.fillRect(-1, -p.r, 2, p.r * 2.2);
+      } else if (mode === 'snow') {
+        ctx2d.fillStyle = '#ffffff';
+        ctx2d.beginPath();
+        ctx2d.arc(0, 0, p.r * 0.48, 0, Math.PI * 2);
+        ctx2d.fill();
+      } else if (mode === 'embers') {
+        ctx2d.fillStyle = '#fb923c';
+        ctx2d.beginPath();
+        ctx2d.arc(0, 0, p.r * 0.38, 0, Math.PI * 2);
+        ctx2d.fill();
+      } else if (mode === 'hearts') {
+        ctx2d.fillStyle = '#f472b6';
+        const s = p.r * 0.65;
+        ctx2d.beginPath();
+        ctx2d.moveTo(0, s * 0.4);
+        ctx2d.bezierCurveTo(-s, -s * 0.4, -s * 0.8, -s * 1.2, 0, -s * 0.4);
+        ctx2d.bezierCurveTo(s * 0.8, -s * 1.2, s, -s * 0.4, 0, s * 0.4);
+        ctx2d.fill();
       }
       ctx2d.restore();
     });
