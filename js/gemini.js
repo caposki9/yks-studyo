@@ -279,9 +279,13 @@ function buildSystemPrompt(hasImage = false) {
 
   const todayIdx = getTodayIndex();
   const todayStr = toLocalDateStr(new Date());
+
   const todayStudy = state.logs
     .filter(l => l.dateStr === todayStr)
     .reduce((sum, l) => sum + (Number(l.minutes) || 0), 0);
+
+  const weakInfo = typeof getWeakTopicsPromptSummary === 'function' ? getWeakTopicsPromptSummary() : '';
+
 
   const imageExtra = hasImage
     ? `\nFOTOĞRAF ANALİZİ:
@@ -307,6 +311,8 @@ Güncel Bağlam:
 Bugün: ${DAYS[todayIdx]} (day=${todayIdx}), Bugünkü çalışma: ${todayStudy} dk
 Program:
 ${scheduleSummary}
+${weakInfo ? '\nDeneme & Konu Eksik Analizi:\n' + weakInfo : ''}
+
 
 Kullanabileceğin action türleri (day: 0=Pzt..6=Paz; category: Rutin|Matematik|Fen|Deneme|Diğer):
 - {"type":"add_task","day":0,"title":"Fizik","duration":45,"category":"Fen","note":""}
@@ -912,7 +918,7 @@ SADECE geçerli JSON döndür:
         if (ans) cRec.correctAnswer = ans;
         await pdfDbPut(PDF_STORE_CROPS, cRec);
       }
-    } catch (e) {}
+    } catch (e) { }
   }
 
   return { solution, summary, correctAnswer: ans, modelUsed: aiRes.modelUsed };

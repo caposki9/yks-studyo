@@ -316,6 +316,8 @@
                         <input type="file" id="importMistakesFile" accept=".json" style="display:none;"
                             onchange="importMistakesBackup(event)">
                         <button class="btn btn-sm" onclick="openPdfBankModal()">📚 PDF Bankam</button>
+                        <button class="btn btn-sm" onclick="openOpticHubModal('scan')">🎯 Optik & Analiz</button>
+
 
                         <button class="btn btn-soft" onclick="openExamBuilder()">📝 Deneme Oluştur</button>
                         <button class="btn btn-primary" onclick="openMistakeFormModal()">+ Soru Ekle</button>
@@ -1541,6 +1543,145 @@
             </div>
         </div>
     </div>
+    <!-- MODAL: OPTIK OKUYUCU, DENEME ARSIVI & EKSIK ANALIZI (ASAMA 7B) -->
+    <div class="modal-backdrop" id="opticHubModal">
+        <div class="modal-box wide">
+            <div class="modal-head">
+                <div>
+                    <h3 class="modal-title">🎯 Optik Okuyucu, Deneme Arşivi & Analiz</h3>
+                    <div style="font-size:12.5px; color:var(--text-muted); margin-top:3px;">Optik form fotoğrafını okut,
+                        eski denemelerini incele ve konu eksiklerini gör.</div>
+                </div>
+                <button type="button" class="btn btn-icon" onclick="closeModal('opticHubModal')">✕</button>
+            </div>
+
+            <div class="optic-tabs" id="opticHubTabs">
+                <button type="button" id="optTabScanBtn" class="active" onclick="switchOpticTab('scan')">📷 Optik
+                    Okut</button>
+                <button type="button" id="optTabArchiveBtn" onclick="switchOpticTab('archive')">🗂️ Deneme
+                    Arşivim</button>
+                <button type="button" id="optTabWeakBtn" onclick="switchOpticTab('weak')">📊 Konu Eksik Analizi</button>
+            </div>
+
+            <div id="opticScanPane">
+                <div class="field-group">
+                    <label class="field-label">Deneme Seçimi (Optik üzerindeki DNM kodu otomatik eşleşir, istersen
+                        buradan seç)</label>
+                    <select id="opticExamSelect" class="select">
+                        <option value="AUTO">🔍 Fotoğraftaki Deneme Kodundan Otomatik Bul</option>
+                    </select>
+                </div>
+
+                <input type="file" id="opticPhotoInput" accept="image/*" style="display:none;"
+                    onchange="handleOpticPhotoPicked(event)">
+                <div class="optic-upload-zone" onclick="document.getElementById('opticPhotoInput').click()">
+                    <div style="font-size:28px; margin-bottom:4px;">📷</div>
+                    <div style="font-weight:800; font-size:14px;">Optik Form Fotoğrafı Seç veya Ctrl+V ile Yapıştır
+                    </div>
+                    <div style="font-size:12px; color:var(--text-muted); margin-top:3px;">İyi ışıkta, 4 siyah köşe
+                        işareti ve DNM kodu görünecek şekilde çek.</div>
+                    <img id="opticPhotoPreview" alt="Optik önizleme" style="display:none;">
+                </div>
+
+                <div id="opticScanStatus" class="pdf-progress-bar">⏳ Optik okunuyor...</div>
+
+                <div style="display:flex; justify-content:flex-end; gap:8px;">
+                    <button type="button" class="btn btn-sm" onclick="clearOpticPhoto()">Temizle</button>
+                    <button type="button" class="btn btn-primary" id="opticScanRunBtn"
+                        onclick="scanOpticPhotoWithGemini()">🤖 Optiği Okut & Değerlendir</button>
+                </div>
+            </div>
+
+            <div id="opticArchivePane" style="display:none;">
+                <div class="pdf-book-list" id="opticArchiveList"></div>
+            </div>
+
+            <div id="opticWeakPane" style="display:none;">
+                <div id="opticWeakSummary" class="exam-notice-box">Analiz hazırlanıyor...</div>
+                <div id="opticWeakList"
+                    style="display:flex; flex-direction:column; gap:8px; max-height:320px; overflow-y:auto; margin-bottom:12px;">
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-soft btn-sm" onclick="askAssistantAboutWeakTopics()">💬
+                        Asistandan Eksiklere Göre Öneri İste</button>
+                </div>
+            </div>
+
+            <div id="opticReviewPane" style="display:none;">
+                <div
+                    style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                    <div>
+                        <strong id="optRevTitle" style="font-size:16px;">Deneme</strong>
+                        <div id="optRevMeta" style="font-size:12px; color:var(--text-muted);"></div>
+                    </div>
+                    <button type="button" class="btn btn-sm" onclick="switchOpticTab('archive')">← Arşive Dön</button>
+                </div>
+
+                <div class="solver-result-grid" style="margin:10px 0;">
+                    <div class="solver-result-box">
+                        <div class="solver-result-num" id="optRevCorrect" style="color:var(--success)">0</div>
+                        <div class="solver-result-lbl">Doğru</div>
+                    </div>
+                    <div class="solver-result-box">
+                        <div class="solver-result-num" id="optRevWrong" style="color:var(--danger)">0</div>
+                        <div class="solver-result-lbl">Yanlış</div>
+                    </div>
+                    <div class="solver-result-box">
+                        <div class="solver-result-num" id="optRevBlank" style="color:var(--warning)">0</div>
+                        <div class="solver-result-lbl">Boş</div>
+                    </div>
+                    <div class="solver-result-box">
+                        <div class="solver-result-num" id="optRevNet" style="color:var(--accent)">0.00</div>
+                        <div class="solver-result-lbl">YKS Net</div>
+                    </div>
+                </div>
+
+                <div style="display:flex; flex-wrap:wrap; gap:7px; margin-bottom:10px;">
+                    <button type="button" class="btn btn-soft btn-sm" onclick="saveAllWrongFromArchiveToMistakes()">📕
+                        Yanlış/Boşları Hata Defterine Ekle</button>
+                    <button type="button" class="btn btn-sm" id="optRevSolveMissingBtn"
+                        onclick="solveMissingKeysForActiveArchive()">🤖 Eksik Cevap Anahtarlarını AI ile Bul</button>
+                    <button type="button" class="btn btn-sm" onclick="exportArchivedExamPDF()">📄 PDF / Optik Tekrar
+                        Aç</button>
+                </div>
+
+                <div class="optic-q-list" id="optRevQuestionList"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: ARŞİVDEN TEK SORU İNCELEME & AI ÇÖZÜM -->
+    <div class="modal-backdrop" id="opticQuestionModal">
+        <div class="modal-box wide">
+            <div class="modal-head">
+                <div>
+                    <h3 class="modal-title" id="oqModalTitle">Soru İnceleme</h3>
+                    <div class="mistake-badges" id="oqModalBadges" style="margin-top:5px;"></div>
+                </div>
+                <button type="button" class="btn btn-icon" onclick="closeModal('opticQuestionModal')">✕</button>
+            </div>
+
+            <div class="mistake-detail-img-box" id="oqImgBox" onclick="this.classList.toggle('zoomed')"
+                title="Büyütmek/küçültmek için tıkla" style="display:none;">
+                <img id="oqImg" alt="Soru görseli">
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                <button type="button" class="btn btn-primary btn-sm" id="oqAiSolveBtn"
+                    onclick="solveArchivedQuestionWithAi()">🤖 AI ile Çözüm Çıkar</button>
+                <button type="button" class="btn btn-soft btn-sm" id="oqAddMistakeBtn"
+                    onclick="addArchivedQuestionToMistakes()">📌 Hata Defterine Ekle</button>
+                <button type="button" class="btn btn-sm" id="oqFullPageBtn" style="display:none;"
+                    onclick="openArchivedQuestionFullPage()">📄 Tam Sayfayı Gör</button>
+            </div>
+
+            <div id="oqSummaryBox"
+                style="background:var(--accent-soft); padding:10px 13px; border-radius:12px; font-size:13px; margin-bottom:10px; display:none;">
+            </div>
+            <div class="mistake-solution-box" id="oqSolutionBox" style="display:block;"></div>
+        </div>
+    </div>
+
 
     <!-- TOAST -->
     <div class="toast" id="toast"></div>
@@ -1559,6 +1700,8 @@
     <script src="js/solver.js"></script>
     <script src="js/pdfbank.js"></script>
     <script src="js/pdfcrop.js"></script>
+    <script src="js/optic.js"></script>
+
     <script src="js/main.js"></script>
 </body>
 

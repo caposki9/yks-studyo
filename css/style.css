@@ -1943,3 +1943,111 @@ button { cursor: pointer; }
 .pdf-progress-bar.show {
   display: flex;
 }
+/* =========================================================
+   18. OPTIK OKUYUCU, DENEME ARSIVI & KONU EKSIK ANALIZI (ASAMA 7B)
+   ========================================================= */
+.optic-tabs {
+  display: inline-flex;
+  background: var(--bg-subtle);
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.optic-tabs button {
+  border: none;
+  background: transparent;
+  padding: 7px 13px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  transition: var(--transition);
+}
+.optic-tabs button.active {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: var(--text-inv);
+  box-shadow: 0 4px 12px var(--accent-glow);
+}
+
+.optic-upload-zone {
+  border: 2px dashed var(--border);
+  border-radius: 16px;
+  background: var(--bg-subtle);
+  padding: 20px 16px;
+  text-align: center;
+  cursor: pointer;
+  transition: var(--transition);
+  margin-bottom: 12px;
+}
+.optic-upload-zone:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.optic-upload-zone img {
+  max-width: 100%;
+  max-height: 220px;
+  border-radius: 10px;
+  margin-top: 10px;
+  border: 1px solid var(--border);
+}
+
+.optic-q-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 330px;
+  overflow-y: auto;
+  margin-top: 10px;
+}
+.optic-q-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+.optic-q-row.row-correct { border-left: 4px solid var(--success); }
+.optic-q-row.row-wrong   { border-left: 4px solid var(--danger); }
+.optic-q-row.row-blank   { border-left: 4px solid var(--warning); }
+
+.optic-q-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.weak-topic-card {
+  padding: 11px 14px;
+  border-radius: 13px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.weak-topic-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.weak-bar-track {
+  height: 8px;
+  border-radius: 99px;
+  background: var(--bg-surface-solid);
+  overflow: hidden;
+}
+.weak-bar-fill {
+  height: 100%;
+  border-radius: 99px;
+  transition: width 0.35s ease;
+}

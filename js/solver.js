@@ -728,6 +728,7 @@ async function finalizeAndCloseSolver() {
     if (addedWrong > 0) showToast(`${addedWrong} yanlış/boş soru Hata Defterine eklendi! 📕`);
   }
 
+if (typeof archiveGeneratedExam === 'function') await archiveGeneratedExam(solverExam, { graded: true, gradedVia: 'app', choices: solverChoices, answerKeys: solverAnswerKeys });
 
   closeModal('solverFinishModal');
   closeExamSolverImmediate();

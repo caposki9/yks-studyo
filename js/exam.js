@@ -425,6 +425,8 @@ function launchExamSolver() {
   if (!currentPreparedExam || !currentPreparedExam.questions.length) return;
   currentPreparedExam.title = document.getElementById('exPreviewTitle').value.trim() || currentPreparedExam.title;
   recordExamHistory(currentPreparedExam.questions.map(q => q.id));
+  if (typeof archiveGeneratedExam === 'function') archiveGeneratedExam(currentPreparedExam);
+
   if (typeof markPdfExamQuestionsUsed === 'function') markPdfExamQuestionsUsed(currentPreparedExam);
   if (typeof openExamSolver === 'function') {
     closeModal('examBuilderModal');
