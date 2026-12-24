@@ -268,6 +268,7 @@ async function launchPdfReaderWithDoc(doc, sourceId, title, startPage = null, op
       prToc = outlineToc;
       await savePrMeta();
       renderPrTocPopover();
+      syncPrQuizTopicSelector();
       showToast(`🗂️ ${prToc.length} başlıklı konu haritası hazır!`);
     }
   }
@@ -291,8 +292,81 @@ function openPrOverlayChrome() {
   setPrTool('pen');
   switchPrAiTab('tutor');
   renderPrTocPopover();
+  syncPrQuizTopicSelector();
   renderPrTutorMessages();
   if (typeof renderCompanion === 'function') renderCompanion();
+}
+
+function syncPrQuizTopicSelector() {
+  const wrap = document.getElementById('prQuizTopicWrap');
+  const sel = document.getElementById('prQuizTopicSelect');
+  if (!wrap || !sel) return;
+  if (!Array.isArray(prToc) || prToc.length === 0) {
+    wrap.style.display = 'none';
+    return;
+  }
+  wrap.style.display = 'block';
+  sel.innerHTML = `<option value="">— Konu seçerek sayfa aralığını otomatik doldur —</option>` +
+    prToc.map((t, i) => `<option value="${i}">${esc(t.topic)} (s.${t.startPage || 1}${t.endPage && t.endPage !== t.startPage ? '-' + t.endPage : ''})</option>`).join('');
+}
+
+function onPrQuizTopicSelectChange(idxStr) {
+  if (idxStr === '' || idxStr === null || idxStr === undefined) return;
+  const item = prToc[Number(idxStr)];
+  if (!item) return;
+  const s = Math.max(1, Number(item.startPage) || 1);
+  const e = Math.max(s, Math.min(prTotalPages, Number(item.endPage) || Math.min(prTotalPages, s + 3)));
+  const sEl = document.getElementById('prQuizStart');
+  const eEl = document.getElementById('prQuizEnd');
+  if (sEl) sEl.value = s;
+  if (eEl) eEl.value = e;
+  goPrPage(s);
+}
+
+async function openPdfReaderAtTab(sourceType, id, tabName = 'quiz', opts = {}) {
+  const startPg = Number(opts.startPage) || null;
+  if (sourceType === 'bank') {
+    await openPdfReaderFromBank(id, startPg);
+  } else if (sourceType === 'workspace') {
+    await openPdfReaderFromWorkspace(id, opts.title || 'PDF Kaynak', startPg);
+  } else {
+    return;
+  }
+  togglePrAiPanel(true);
+  switchPrAiTab(tabName || 'quiz');
+  syncPrQuizTopicSelector();
+
+  let s = startPg || prPageNum || 1;
+  let e = Number(opts.endPage) || Math.min(prTotalPages, s + 2);
+  if (opts.topic && Array.isArray(prToc) && prToc.length > 0 && typeof trNorm === 'function') {
+    const q = trNorm(opts.topic);
+    const hitIdx = prToc.findIndex(t => trNorm(t.topic).includes(q) || q.includes(trNorm(t.topic)));
+    if (hitIdx !== -1) {
+      s = Math.max(1, Number(prToc[hitIdx].startPage) || 1);
+      e = Math.max(s, Math.min(prTotalPages, Number(prToc[hitIdx].endPage) || Math.min(prTotalPages, s + 3)));
+      const sel = document.getElementById('prQuizTopicSelect');
+      if (sel) sel.value = String(hitIdx);
+      await goPrPage(s);
+    }
+  }
+  const sEl = document.getElementById('prQuizStart');
+  const eEl = document.getElementById('prQuizEnd');
+  const cEl = document.getElementById('prQuizCount');
+  if (sEl) sEl.value = s;
+  if (eEl) eEl.value = Math.min(prTotalPages, Math.max(s, e));
+  if (cEl && opts.count) cEl.value = String(Math.max(3, Math.min(15, Number(opts.count) || 5)));
+
+  if (opts.autoRun && tabName === 'quiz') {
+    runPrGenerateQuiz();
+  }
+}
+
+async function openPdfStraightTestFromBank(bookId, opts = {}) {
+  return openPdfReaderAtTab('bank', bookId, 'quiz', opts);
+}
+
+async function openPdfStraightTestFromWorkspace(fileId, title = 'PDF Kaynak', opts = {}) {
+  return openPdfReaderAtTab('workspace', fileId, 'quiz', { ...opts, title });
 }
 
 async function savePrMeta() {

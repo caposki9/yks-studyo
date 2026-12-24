@@ -86,9 +86,13 @@ const OUTFIT_LIST = [
   { id: 'gothic',     label: '🖤 Gotik Lolita' },
   { id: 'cyber',      label: '⚡ Siber Neon' },
   { id: 'sporty',     label: '🏃 Spor Takım' },
-  { id: 'pajama',     label: '🌙 Pijama' },
-  { id: 'sundress',   label: '🌻 Yazlık Elbise' },
-  { id: 'trench',     label: '🧥 Kışlık Trençkot' }
+  { id: 'pajama',         label: '🌙 Pijama' },
+  { id: 'sundress',       label: '🌻 Yazlık Elbise' },
+  { id: 'trench',         label: '🧥 Kışlık Trençkot' },
+  { id: 'evening_dress',  label: '💃 Gece Elbisesi' },
+  { id: 'office',         label: '👔 Şık Ofis' },
+  { id: 'leather_jacket', label: '🖤 Deri Ceket' },
+  { id: 'kimono_modern',  label: '🌺 Modern Kimono' }
 ];
 
 const LEGWEAR_LIST = [
@@ -286,6 +290,9 @@ function buildArticulatedArmsSvg(mood, skin, sleeveCol, sleeveStroke, isShortSle
 }
 
 function buildAnimeSVG(cfg, mood = 'normal', idPrefix = 'main', mode = 'full') {
+  if (cfg && cfg.artStyle === 'vn' && typeof buildVisualNovelAnimeSVG === 'function') {
+    return buildVisualNovelAnimeSVG(cfg, mood, idPrefix, mode);
+  }
   const hc = cfg.hairColor || '#f48fb1';
   const hcDark = darkenHex(hc, 38);
   const hcLight = lightenHex(hc, 42);
@@ -474,11 +481,12 @@ function buildAnimeSVG(cfg, mood = 'normal', idPrefix = 'main', mode = 'full') {
   const sleeveColorMap = {
     sailor: '#ffffff', blazer: oc, hoodie: oc, cardigan: oc, yukata: oc,
     mage: oc, maid: '#1e1b2e', streetwear: oc, gothic: oc, cyber: oc,
-    sporty: oc, pajama: ocLight, sundress: skin.bottom, trench: oc
+    sporty: oc, pajama: ocLight, sundress: skin.bottom, trench: oc,
+    evening_dress: skin.bottom, office: '#ffffff', leather_jacket: '#18181b', kimono_modern: oc
   };
   const sleeveCol = sleeveColorMap[outfit] || oc;
-  const sleeveStroke = outfit === 'sundress' ? skin.stroke : ocDark;
-  const isShortSleeve = outfit === 'sundress' || outfit === 'maid' || outfit === 'sailor';
+  const sleeveStroke = (outfit === 'sundress' || outfit === 'evening_dress') ? skin.stroke : (outfit === 'leather_jacket' ? '#09090b' : ocDark);
+  const isShortSleeve = outfit === 'sundress' || outfit === 'evening_dress' || outfit === 'maid' || outfit === 'sailor';
 
   let propSvg = '';
   if (prop === 'coffee') {
@@ -636,6 +644,51 @@ function buildAnimeSVG(cfg, mood = 'normal', idPrefix = 'main', mode = 'full') {
         <path d="M94,194 Q120,204 146,194 L168,298 C140,308 100,308 72,298 Z" fill="${oc}" stroke="${ocDark}" stroke-width="1.9"/>
         <path d="M94,234 Q120,242 146,234" fill="none" stroke="${ac}" stroke-width="5"/>
         <path d="M76,288 Q120,298 164,288" fill="none" stroke="#ffffff" stroke-width="2.5" opacity="0.85"/>
+      </g>
+    `;
+  } else if (outfit === 'evening_dress') {
+    outfitSvg = `
+      <path d="M94,186 Q108,196 120,188 Q132,196 146,186 L142,238 L98,238 Z" fill="${oc}" stroke="${ocDark}" stroke-width="1.9"/>
+      <path d="M104,174 Q120,183 136,174" fill="none" stroke="#fde047" stroke-width="2"/>
+      <circle cx="120" cy="182" r="2.8" fill="${ac}"/>
+      <g class="rig-lower">
+        <path d="M98,236 L142,236 L160,322 C142,328 128,324 124,296 L118,324 C104,328 88,326 80,320 Z" fill="${oc}" stroke="${ocDark}" stroke-width="2"/>
+        <path d="M96,236 Q120,242 144,236" fill="none" stroke="#fde047" stroke-width="3"/>
+      </g>
+    `;
+  } else if (outfit === 'office') {
+    outfitSvg = `
+      <path d="M90,174 L150,174 L144,240 L96,240 Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.6"/>
+      <path d="M106,174 L120,206 L134,174" fill="none" stroke="${oc}" stroke-width="2.2"/>
+      <path d="M116,188 L124,188 L123,216 L120,222 L117,216 Z" fill="${ac}"/>
+      <g class="rig-lower">
+        <path d="M96,238 L144,238 L148,298 C132,302 108,302 92,298 Z" fill="${oc}" stroke="${ocDark}" stroke-width="1.9"/>
+        <rect x="95" y="236" width="50" height="6" rx="2" fill="#18181b"/>
+        <rect x="115" y="235" width="10" height="8" rx="1.5" fill="#fbbf24"/>
+      </g>
+    `;
+  } else if (outfit === 'leather_jacket') {
+    outfitSvg = `
+      <path d="M88,174 L152,174 L150,242 L90,242 Z" fill="#18181b" stroke="#09090b" stroke-width="2"/>
+      <polygon points="106,174 134,174 130,242 110,242" fill="${ac}"/>
+      <polygon points="92,174 108,186 104,202 90,192" fill="#27272a" stroke="#52525b" stroke-width="1.2"/>
+      <polygon points="148,174 132,186 136,202 150,192" fill="#27272a" stroke="#52525b" stroke-width="1.2"/>
+      <line x1="133" y1="184" x2="133" y2="240" stroke="#e4e4e7" stroke-width="1.6" stroke-dasharray="3 2"/>
+      <g class="rig-lower">
+        <path d="M94,240 L146,240 L152,286 L124,286 L120,270 L116,286 L88,286 Z" fill="${oc}" stroke="${ocDark}" stroke-width="1.8"/>
+        <rect x="92" y="238" width="56" height="6" rx="2" fill="#09090b"/>
+      </g>
+    `;
+  } else if (outfit === 'kimono_modern') {
+    outfitSvg = `
+      <path d="M88,174 L152,174 L148,236 L92,236 Z" fill="${oc}" stroke="${ocDark}" stroke-width="1.9"/>
+      <path d="M98,174 L134,226" stroke="#ffffff" stroke-width="5.5"/>
+      <path d="M142,174 L112,220" stroke="${acLight}" stroke-width="5.5"/>
+      <g class="rig-lower">
+        <path d="M92,234 L148,234 L168,292 C142,300 98,300 72,292 Z" fill="${ocDark}" stroke="#0f172a" stroke-width="1.9"/>
+        <rect x="90" y="224" width="60" height="18" rx="4" fill="${ac}" stroke="${acDark}" stroke-width="1.5"/>
+        <path d="M108,233 Q120,242 132,233" fill="none" stroke="#fde047" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M76,284 Q120,294 164,284" fill="none" stroke="${acLight}" stroke-width="2.6"/>
       </g>
     `;
   } else {
@@ -1047,7 +1100,9 @@ function renderCompanion() {
   initCompanionDrag();
 
   const isMin = !!state.companion.minimized;
+  const isVn = state.companion.artStyle === 'vn';
   stage.classList.toggle('minimized', isMin);
+  stage.classList.toggle('vn-mode', isVn && !isMin);
   applyMoodClassesToEl(stage, companionMood);
 
   const minBtn = document.getElementById('minCompBtn');
@@ -1226,7 +1281,7 @@ function playCompanionMicroAnim(animClass, ms = 1100) {
   const targets = [document.getElementById('companionStage'), document.getElementById('prCompanionStage')];
   targets.forEach(t => {
     if (!t) return;
-    t.classList.remove('anim-hop', 'anim-stretch', 'anim-twirl', 'anim-peek');
+    t.classList.remove('anim-hop', 'anim-stretch', 'anim-twirl', 'anim-peek', 'anim-nod');
     void t.offsetWidth;
     t.classList.add(animClass);
   });
@@ -1246,6 +1301,7 @@ function petCompanion() {
   // Üçlü okşama kombosu!
   if (petCombo >= 3) {
     petCombo = 0;
+    if (typeof addCompanionBondXp === 'function') addCompanionBondXp(6);
     const comboLines = {
       gf: 'Ayyy durma aşkım, eridim resmen! Seni çok ama çok seviyorum 💞💖✨',
       tsundere: 'Y-YETER ARTIK! Kalbim çıkacak şimdi... b-bu kadar şımartma beni! 😳💢💖',
@@ -1278,6 +1334,7 @@ function petCompanion() {
   const arr = lines[p] || lines.cheerful;
   const line = arr[petCount % arr.length];
   const mood = p === 'gf' ? 'affectionate' : (p === 'flirty' || p === 'yandere_lite' ? 'love' : 'shy');
+  if (typeof addCompanionBondXp === 'function') addCompanionBondXp(3);
   spawnCompanionBurst(['💖', '💕', '✨']);
   playCompanionMicroAnim('anim-twirl', 900);
   reactCompanion(mood, line);
@@ -1497,8 +1554,86 @@ function switchStudioTab(tab) {
   document.querySelectorAll('.studio-pane').forEach(p => { p.style.display = p.id === 'studioPane_' + tab ? 'block' : 'none'; });
 }
 
+function getCompanionBondInfo() {
+  const xp = Math.max(0, Number(state?.companion?.bondXp) || 0);
+  const tiers = [
+    { lv: 1, min: 0,   label: '🌱 Yeni Tanıştık' },
+    { lv: 2, min: 40,  label: '🌸 İyi Arkadaş' },
+    { lv: 3, min: 120, label: '✨ Yakın Dost' },
+    { lv: 4, min: 260, label: '💖 Sırdaş' },
+    { lv: 5, min: 500, label: '💞 Ruh İkizi' }
+  ];
+  let cur = tiers[0];
+  for (const t of tiers) { if (xp >= t.min) cur = t; }
+  return { ...cur, level: cur.lv, title: cur.label, xp };
+}
+
+function addCompanionBondXp(pts = 5) {
+  if (!state?.companion) return;
+  const before = getCompanionBondInfo().lv;
+  state.companion.bondXp = Math.max(0, (Number(state.companion.bondXp) || 0) + pts);
+  saveState();
+  const after = getCompanionBondInfo();
+  if (after.lv > before) {
+    showToast(`💞 Bağ Seviyesi Yükseldi: Lv.${after.lv} ${after.label}!`);
+    spawnCompanionBurst(['💖', '💞', '✨', '🎉']);
+  }
+}
+
+function addCompanionMemory(fact) {
+  const txt = String(fact || '').trim();
+  if (!txt || !state?.companion) return false;
+  if (!Array.isArray(state.companion.memories)) state.companion.memories = [];
+  if (state.companion.memories.some(m => trNorm(m.text) === trNorm(txt))) return false;
+  state.companion.memories.unshift({ id: 'mem_' + uid(), text: txt, at: Date.now() });
+  if (state.companion.memories.length > 40) state.companion.memories = state.companion.memories.slice(0, 40);
+  saveState();
+  renderCompanionMemoriesList();
+  return true;
+}
+
+function addCompanionMemoryFromInput() {
+  const inp = document.getElementById('compMemInput');
+  const txt = inp?.value.trim();
+  if (!txt) return;
+  inp.value = '';
+  addCompanionMemory(txt);
+  showToast('🧠 Asistanın hafızasına kaydedildi!');
+}
+
+function deleteCompanionMemory(id) {
+  if (!Array.isArray(state?.companion?.memories)) return;
+  state.companion.memories = state.companion.memories.filter(m => m.id !== id);
+  saveState();
+  renderCompanionMemoriesList();
+}
+
+function renderCompanionMemoriesList() {
+  const box = document.getElementById('compMemList');
+  if (!box) return;
+  const list = Array.isArray(state?.companion?.memories) ? state.companion.memories : [];
+  if (list.length === 0) {
+    box.innerHTML = '<div style="font-size:11.5px; color:var(--text-muted); padding:4px;">Henüz kayıtlı hafıza yok. Sohbette kendinden bahsettikçe asistanın önemli şeyleri otomatik hatırlar!</div>';
+    return;
+  }
+  box.innerHTML = list.map(m => `
+    <div class="ws-check-item" style="justify-content:space-between; padding:6px 9px; font-size:12px;">
+      <span>🧠 ${esc(m.text)}</span>
+      <button type="button" class="btn btn-icon" style="width:22px;height:22px;min-height:22px;" onclick="deleteCompanionMemory('${m.id}')">✕</button>
+    </div>
+  `).join('');
+}
+
 function renderStudioControls() {
   const c = state.companion;
+
+  const artRow = document.getElementById('artStyleOpts');
+  if (artRow) {
+    artRow.innerHTML = [
+      { id: 'chibi', label: '🌸 Tatlı Chibi' },
+      { id: 'vn',    label: '✨ Gerçekçi Anime (Visual Novel)' }
+    ].map(a => `<button type="button" class="pill-opt ${(c.artStyle || 'chibi') === a.id ? 'active' : ''}" onclick="updateCharField('artStyle','${a.id}')">${a.label}</button>`).join('');
+  }
 
   const moodRow = document.getElementById('studioMoodBtns');
   if (moodRow) {
@@ -1582,12 +1717,31 @@ function renderPersonaStudioSection() {
   const notesEl = document.getElementById('personaNotesInput');
   if (notesEl) notesEl.value = c.personaNotes || '';
 
+  const nickEl = document.getElementById('compNicknameInput');
+  if (nickEl) nickEl.value = c.userNickname || '';
+
+  const lenEl = document.getElementById('compRespLenSelect');
+  if (lenEl) lenEl.value = c.responseLength || 'medium';
+
+  const emoteChk = document.getElementById('compActionEmotesToggle');
+  if (emoteChk) emoteChk.checked = c.useActionEmotes !== false;
+
+  const exDlgEl = document.getElementById('compExampleDialogInput');
+  if (exDlgEl) exDlgEl.value = c.exampleDialogue || '';
+
+  const bondBadge = document.getElementById('compBondBadge');
+  if (bondBadge) {
+    const b = getCompanionBondInfo();
+    bondBadge.textContent = `Lv.${b.lv} ${b.label} (${b.xp} XP)`;
+  }
+
   const openChatChk = document.getElementById('openChatModeToggle');
   if (openChatChk) openChatChk.checked = c.openChatMode !== false;
 
   const idleChk = document.getElementById('idleLifeToggle');
   if (idleChk) idleChk.checked = c.idleLife !== false;
 
+  renderCompanionMemoriesList();
   renderCustomPersonasList();
 }
 

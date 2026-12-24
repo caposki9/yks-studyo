@@ -684,6 +684,8 @@ async function sendQuickChat(text, imagePayload = null) {
       state.chatHistory.push(botEntry);
       if (state.chatHistory.length > 60) state.chatHistory = state.chatHistory.slice(-60);
       trimChatThumbnails();
+      if (typeof addCompanionBondXp === 'function') addCompanionBondXp(2);
+      if (typeof playCompanionMicroAnim === 'function') playCompanionMicroAnim('anim-nod', 800);
       saveState();
       syncActiveChatSession();
       renderChatMessages();
@@ -707,6 +709,8 @@ async function sendQuickChat(text, imagePayload = null) {
   const reply = processBotMessage(text);
   state.chatHistory.push({ id: uid(), sender: 'bot', text: reply });
   if (state.chatHistory.length > 60) state.chatHistory = state.chatHistory.slice(-60);
+  if (typeof addCompanionBondXp === 'function') addCompanionBondXp(1);
+  if (typeof playCompanionMicroAnim === 'function') playCompanionMicroAnim('anim-nod', 750);
   saveState();
   syncActiveChatSession();
   renderChatMessages();

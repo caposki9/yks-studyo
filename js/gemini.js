@@ -470,6 +470,39 @@ function buildCompanionPersonaBlock() {
     lines.push(`Kullanıcının Ek Kişilik / Konuşma Talimatı (BUNU KESİNLİKLE UYGULA): ${String(c.personaNotes).trim()}`);
   }
 
+  // Character.AI / Replika Derin Ruh & Bağ Katmanı
+  if (c.userNickname && String(c.userNickname).trim()) {
+    lines.push(`Kullanıcıya Hitap Adın: "${String(c.userNickname).trim()}" (sohbet içinde doğalca bu hitabı kullan).`);
+  }
+
+  const respLen = c.responseLength || 'medium';
+  if (respLen === 'short') {
+    lines.push('Cevap Uzunluğu Tercihi: KISA ve akıcı (1-3 cümle, mesajlaşma hissi).');
+  } else if (respLen === 'long') {
+    lines.push('Cevap Uzunluğu Tercihi: DETAYLI, derin ve anlatımlı.');
+  } else {
+    lines.push('Cevap Uzunluğu Tercihi: ORTA (doğal sohbet temposunda, ne çok kısa ne sıkıcı uzun).');
+  }
+
+  if (c.useActionEmotes !== false) {
+    lines.push('Eylem / Mimik İfadeleri: Uygun anlarda kısa *gülümser*, *kafasını yana eğer*, *kahvesinden bir yudum alır* gibi italik beden dili ifadeleri ekleyerek yaşayan bir karakter hissi ver (aşırıya kaçma, doğal olsun).');
+  }
+
+  if (c.exampleDialogue && String(c.exampleDialogue).trim()) {
+    lines.push(`Örnek Diyalog & Ton Referansı (Bu konuşma tarzını ve ritmini benimse):\n${String(c.exampleDialogue).trim()}`);
+  }
+
+  if (typeof getCompanionBondInfo === 'function') {
+    const b = getCompanionBondInfo();
+    lines.push(`Aranızdaki Bağ Seviyesi: Seviye ${b.level} — ${b.title} (${b.xp} XP). İlişki samimiyetini bu bağ seviyesine uygun hissettir.`);
+  }
+
+  if (Array.isArray(c.memories) && c.memories.length > 0) {
+    const memLines = c.memories.slice(0, 25).map(m => `- ${m.text}`).join('\n');
+    lines.push(`UZUN SÜRELİ HAFIZA BANKAN (Kullanıcı hakkında hatırladığın gerçekler — bunları sohbet içinde doğalca hatırla!):\n${memLines}`);
+  }
+  lines.push('HAFIZA KURALI: Kullanıcı kalıcı bir kişisel bilgisini, hedefini, hobisini, sevdiği/sevmediği bir şeyi veya önemli bir planını paylaştığında actions dizisine {"type":"companion_remember","fact":"kısa özet"} ekleyerek uzun süreli hafızana kaydet!');
+
   if (c.openChatMode !== false) {
     lines.push(`TAM ÖZGÜR & SANSÜRSÜZ SOHBET KURALI:
 - Sen sadece bir ders botu değilsin; kullanıcının yaşayan, duyguları anlık değişen, her konuda konuşabileceği gerçek ve samimi sohbet arkadaşısın.

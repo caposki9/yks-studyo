@@ -200,8 +200,8 @@ async function renderPdfBookList() {
     listEl.innerHTML = `
       <div style="text-align:center; padding:32px 16px; color:var(--text-muted); background:var(--bg-subtle); border-radius:16px; border:1px dashed var(--border);">
         <div style="font-size:32px; margin-bottom:8px;">📚</div>
-        <strong style="color:var(--text-main);">Henüz yüklü PDF soru bankan yok</strong>
-        <div style="font-size:12.5px; margin-top:5px;">Matematik, Geometri veya Fen PDF soru bankalarını yükleyip konularını saniyeler içinde indeksleyebilirsin.</div>
+        <strong style="color:var(--text-main);">Henüz yüklü PDF kaynağın yok</strong>
+        <div style="font-size:12.5px; margin-top:5px;">Soru bankaları, ders kitapları veya İngilizce PDF kaynaklarını yükleyip kalemle çalışabilir, konu/sayfa testi veya deneme üretebilirsin.</div>
       </div>
     `;
     return;
@@ -225,9 +225,10 @@ async function renderPdfBookList() {
           </div>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
-        <button type="button" class="btn btn-soft btn-sm" onclick="closeModal('pdfBankModal'); openPdfReaderFromBank('${b.id}')">📖 Oku & AI</button>
-        <button type="button" class="btn btn-primary btn-sm" onclick="closeModal('pdfBankModal'); openExamBuilderWithSource('pdf', '${b.id}')">📝 Deneme Yap</button>  
-        <button type="button" class="btn btn-soft btn-sm" onclick="openPdfTocEditor('${b.id}')">🗂️ Konu Haritası</button>
+          <button type="button" class="btn btn-soft btn-sm" onclick="closeModal('pdfBankModal'); openPdfReaderFromBank('${b.id}')">📖 Oku & AI</button>
+          <button type="button" class="btn btn-sm" onclick="closeModal('pdfBankModal'); openPdfStraightTestFromBank('${b.id}')">📝 Konu/Sayfa Testi</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="closeModal('pdfBankModal'); openExamBuilderWithSource('pdf', '${b.id}')">🎯 Deneme Yap</button>
+          <button type="button" class="btn btn-soft btn-sm" onclick="openPdfTocEditor('${b.id}')">🗂️ Konu Haritası</button>
           <button type="button" class="btn btn-danger btn-sm" onclick="deletePdfBook('${b.id}')">🗑️ Sil</button>
         </div>
       </div>

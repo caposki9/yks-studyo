@@ -47,7 +47,10 @@ const CHAR_PRESETS = [
   { id: 'gothic_doll',    label: '🖤 Gotik Prenses',  hairStyle: 'hime', hairColor: '#1e1b2e', eyeStyle: 'sharp', eyeColor: '#e05a6d', skinTone: 'porcelain', outfit: 'gothic', outfitColor: '#271a2c', accentColor: '#e15b91', legwear: 'thighhigh', shoes: 'maryjane', accessory: 'horns', eyewear: 'none', backAcc: 'devil_wings', prop: 'none' },
   { id: 'street_vibe',    label: '🛹 Sokak Stili',    hairStyle: 'ponytail', hairColor: '#e05a6d', eyeStyle: 'cat', eyeColor: '#d97706', skinTone: 'warm', outfit: 'streetwear', outfitColor: '#334155', accentColor: '#ff8e72', legwear: 'ankle', shoes: 'sneakers', accessory: 'beret', eyewear: 'bandaid', backAcc: 'none', prop: 'coffee' },
   { id: 'night_pajama',   label: '🌙 Gece Kuşu',      hairStyle: 'buns', hairColor: '#b8a9f8', eyeStyle: 'gentle', eyeColor: '#9b7ef2', skinTone: 'fair', outfit: 'pajama', outfitColor: '#6366f1', accentColor: '#fde047', legwear: 'ankle', shoes: 'slippers', accessory: 'bunny', eyewear: 'round', backAcc: 'none', prop: 'plushie' },
-  { id: 'kitsune_spirit', label: '🦊 Tilki Ruhu',     hairStyle: 'braid', hairColor: '#f5f0eb', eyeStyle: 'cat', eyeColor: '#f59e0b', skinTone: 'porcelain', outfit: 'yukata', outfitColor: '#b91c1c', accentColor: '#fbbf24', legwear: 'knee', shoes: 'slippers', accessory: 'fox', eyewear: 'none', backAcc: 'fox_tail', prop: 'katana' }
+  { id: 'kitsune_spirit', label: '🦊 Tilki Ruhu',     hairStyle: 'braid', hairColor: '#f5f0eb', eyeStyle: 'cat', eyeColor: '#f59e0b', skinTone: 'porcelain', outfit: 'yukata', outfitColor: '#b91c1c', accentColor: '#fbbf24', legwear: 'knee', shoes: 'slippers', accessory: 'fox', eyewear: 'none', backAcc: 'fox_tail', prop: 'katana' },
+  { id: 'velvet_gala',    label: '💃 Gece Daveti',    artStyle: 'vn', hairStyle: 'wavy', hairColor: '#1e1b2e', eyeStyle: 'cat', eyeColor: '#e05a6d', skinTone: 'porcelain', outfit: 'evening_dress', outfitColor: '#9f1239', accentColor: '#fbbf24', legwear: 'thighhigh', shoes: 'maryjane', accessory: 'crown', eyewear: 'none', backAcc: 'none', prop: 'none' },
+  { id: 'rebel_leather',  label: '🖤 Asi Deri Stil',  artStyle: 'vn', hairStyle: 'wolf', hairColor: '#262436', eyeStyle: 'sharp', eyeColor: '#38bdf8', skinTone: 'fair', outfit: 'leather_jacket', outfitColor: '#18181b', accentColor: '#e11d48', legwear: 'tights', shoes: 'boots', accessory: 'none', eyewear: 'cat_glasses', backAcc: 'none', prop: 'coffee' },
+  { id: 'chic_office',    label: '👔 Şık Mentor',     artStyle: 'vn', hairStyle: 'ponytail', hairColor: '#7a4b3a', eyeStyle: 'gentle', eyeColor: '#2ea473', skinTone: 'peach', outfit: 'office', outfitColor: '#1e293b', accentColor: '#e15b91', legwear: 'tights', shoes: 'maryjane', accessory: 'none', eyewear: 'round', backAcc: 'none', prop: 'book' }
 ];
 
 const SKIN_TONES = [
@@ -210,6 +213,7 @@ function getDefaultState() {
     logs: [],
     companion: {
       name: 'Hana',
+      artStyle: 'chibi', // 'chibi' | 'vn' (Gerçekçi Anime / Visual Novel)
       personality: 'cheerful',
       skinTone: 'fair',
       hairStyle: 'long',
@@ -229,6 +233,12 @@ function getDefaultState() {
       warmth: 85,
       humor: 65,
       personaNotes: '',
+      userNickname: '',
+      responseLength: 'medium', // 'short' | 'medium' | 'long'
+      useActionEmotes: true,    // *gülümseyerek saçını düzeltir* tarzı canlı anlatım
+      exampleDialogue: '',      // Character.AI tarzı örnek diyalog
+      memories: [],             // Uzun süreli hafıza (Replika/Kindroid tarzı)
+      bondXp: 0,
       activeCustomPersonaId: '',
       customPersonas: [],
       openChatMode: true,
@@ -267,7 +277,8 @@ function loadState() {
       companion: {
         ...def.companion,
         ...(parsed.companion || {}),
-        customPersonas: Array.isArray(parsed.companion?.customPersonas) ? parsed.companion.customPersonas : []
+        customPersonas: Array.isArray(parsed.companion?.customPersonas) ? parsed.companion.customPersonas : [],
+        memories: Array.isArray(parsed.companion?.memories) ? parsed.companion.memories : []
       },
       schedule: sanitizeSchedule(parsed.schedule),
       logs: Array.isArray(parsed.logs) ? parsed.logs : [],

@@ -29,36 +29,15 @@
         <aside class="sidebar">
             <div class="brand">
                 <div class="brand-icon">🌸</div>
-                <div>
+                <div style="flex:1; min-width:0;">
                     <div class="brand-title">YKS Stüdyo</div>
                     <div class="brand-sub">Kişisel Çalışma Alanın</div>
                 </div>
+                <button type="button" class="btn btn-icon" style="width:28px;height:28px;min-height:28px;"
+                    onclick="toggleSidebarCollapsed(true)" title="Sol menüyü gizle">◀</button>
             </div>
 
-            <button class="nav-btn active" data-tab="program" onclick="switchTab('program')">
-                <span class="nav-ico">📅</span> Programım
-            </button>
-            <button class="nav-btn" data-tab="focus" onclick="switchTab('focus')">
-                <span class="nav-ico">⏱️</span> Odak & Sayaç
-            </button>
-            <button class="nav-btn" data-tab="history" onclick="switchTab('history')">
-                <span class="nav-ico">📊</span> Geçmiş & Analiz
-            </button>
-            <button class="nav-btn" data-tab="mistakes" onclick="switchTab('mistakes')">
-                <span class="nav-ico">📕</span> Hata Defteri
-            </button>
-            <button class="nav-btn" data-tab="curriculum" onclick="switchTab('curriculum')">
-                <span class="nav-ico">📚</span> Müfredat
-            </button>
-            <button class="nav-btn" data-tab="notebooks" onclick="switchTab('notebooks')">
-                <span class="nav-ico">📓</span> Not Defteri
-            </button>
-
-
-            <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')">
-                <span class="nav-ico">🎨</span> Temalar & Ayarlar
-            </button>
-            <div id="sidebarWorkspacesMount"></div>
+            <div id="sidebarNavTreeMount"></div>
 
             <div class="sidebar-footer">
                 <button class="btn btn-soft" style="width:100%;" onclick="openStudio()">
@@ -74,6 +53,8 @@
 
         <!-- MAIN WORKSPACE -->
         <main class="main-area">
+            <button type="button" id="sidebarToggleBtn" class="sidebar-reopen-btn" onclick="toggleSidebarCollapsed()"
+                title="Sol menüyü aç">☰ Menü</button>
             <div class="live-widget-bar" id="liveWidgetBar">
                 <div class="live-clock-wrap">
                     <span class="live-clock-time" id="liveClockTime">--:--</span>
@@ -336,7 +317,7 @@
                             title="Hata Defteri yedeği yükle">⬆️ Yükle</button>
                         <input type="file" id="importMistakesFile" accept=".json" style="display:none;"
                             onchange="importMistakesBackup(event)">
-                        <button class="btn btn-sm" onclick="openPdfBankModal()">📚 PDF Bankam</button>
+                        <button class="btn btn-sm" onclick="openPdfBankModal()">📚 PDF Kaynaklarım</button>
                         <button class="btn btn-sm" onclick="openOpticHubModal('scan')">🎯 Optik & Analiz</button>
 
 
@@ -386,9 +367,6 @@
                             <option value="Biyoloji">Biyoloji</option>
                             <option value="Türkçe">Türkçe</option>
                             <option value="Diğer">Diğer</option>
-                        </select>
-                        <select id="mFilterTopic" class="select" onchange="renderMistakes()">
-                            <option value="ALL">Tüm Konular</option>
                         </select>
                         <select id="mFilterTopic" class="select" onchange="renderMistakes()">
                             <option value="ALL">Tüm Konular</option>
@@ -496,7 +474,7 @@
                     <div class="top-actions">
                         <input type="file" id="nbQuickPdfInput" accept="application/pdf,.pdf,image/*" multiple style="display:none;" onchange="openPdfReaderFromLocalFile(event)">
                         <button type="button" class="btn btn-sm btn-soft" onclick="document.getElementById('nbQuickPdfInput').click()">📖 PDF / Fotoğraf Aç & AI Çalış</button>
-                        <button type="button" class="btn btn-sm" onclick="openPdfBankModal()">📚 PDF Bankam</button>
+                        <button type="button" class="btn btn-sm" onclick="openPdfBankModal()">📚 PDF Kaynaklarım</button>
                         <button type="button" class="btn btn-sm btn-primary" onclick="openCreateNotebookModal()">+ Yeni Defter</button>
                     </div>
                 </div>
@@ -688,22 +666,15 @@
         <button class="active" data-tab="program" onclick="switchTab('program')">
             <span class="m-ico">📅</span>Program
         </button>
+        <button data-tab="workspace" onclick="if(wsData.spaces.some(s=>s.id==='ws_yks')){openWorkspace('ws_yks');}else{openWsDrawerModal();}">
+            <span class="m-ico">🎯</span>YKS
+        </button>
         <button data-tab="focus" onclick="switchTab('focus')">
             <span class="m-ico">⏱️</span>Sayaç
-        </button>
-        <button data-tab="history" onclick="switchTab('history')">
-            <span class="m-ico">📊</span>Geçmiş
-        </button>
-        <button data-tab="mistakes" onclick="switchTab('mistakes')">
-            <span class="m-ico">📕</span>Defter
-        </button>
-        <button data-tab="curriculum" onclick="switchTab('curriculum')">
-            <span class="m-ico">📚</span>Müfredat
         </button>
         <button data-tab="notebooks" onclick="switchTab('notebooks')">
             <span class="m-ico">📓</span>Notlar
         </button>
-
         <button data-tab="settings" onclick="switchTab('settings')">
             <span class="m-ico">🎨</span>Temalar
         </button>
@@ -977,6 +948,11 @@
                     <!-- TAB 1: GORUNUS -->
                     <div class="studio-pane" id="studioPane_look">
                         <div class="field-group">
+                            <label class="field-label">🎨 Çizim Stili (Tatlı Chibi / Gerçekçi 2D Anime)</label>
+                            <div class="pill-select" id="artStyleOpts"></div>
+                        </div>
+
+                        <div class="field-group">
                             <label class="field-label">Hazır Tam Kombinler (Tek Tıkla Değiştir)</label>
                             <div class="pill-select" id="presetLooksRow"></div>
                         </div>
@@ -1016,7 +992,7 @@
                     <!-- TAB 2: GARDIROP -->
                     <div class="studio-pane" id="studioPane_wardrobe" style="display:none;">
                         <div class="field-group">
-                            <label class="field-label">Tam Vücut Kıyafetler (14 Stil)</label>
+                            <label class="field-label">Tam Vücut Kıyafetler (18 Stil)</label>
                             <div class="pill-select" id="outfitStyleOpts"></div>
                         </div>
 
@@ -1070,7 +1046,28 @@
                         </div>
 
                         <div class="custom-persona-box" style="margin-bottom:14px;">
-                            <div style="font-weight:800; font-size:13px; margin-bottom:10px;">🎛️ Seçili Kişilik İnce Ayarları</div>
+                            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+                                <div style="font-weight:800; font-size:13px;">🎛️ Seçili Kişilik & Derin Ruh Ayarları</div>
+                                <span id="compBondBadge" class="badge" style="color:var(--accent);">💞 Bağ Seviye 1</span>
+                            </div>
+
+                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+                                <div class="field-group" style="margin-bottom:0;">
+                                    <label class="field-label">Sana Nasıl Hitap Etsin?</label>
+                                    <input type="text" id="compNicknameInput" class="input" maxlength="24"
+                                        placeholder="Örn: Kanka, Aşkım, Şef, Adın..."
+                                        oninput="updateCharField('userNickname', this.value)">
+                                </div>
+                                <div class="field-group" style="margin-bottom:0;">
+                                    <label class="field-label">Cevap Uzunluğu</label>
+                                    <select id="compRespLenSelect" class="select" onchange="updateCharField('responseLength', this.value)">
+                                        <option value="short">⚡ Kısa & Mesajlaşma Tarzı</option>
+                                        <option value="medium" selected>💬 Orta & Doğal</option>
+                                        <option value="long">📖 Detaylı & Derin</option>
+                                    </select>
+                                </div>
+                            </div>
+
                             <div class="trait-slider-row">
                                 <div class="trait-slider-head">
                                     <span>⚡ Enerji (Sakin ↔ Hiperaktif)</span>
@@ -1103,7 +1100,20 @@
                                     oninput="updatePersonaNotes(this.value)"></textarea>
                             </div>
 
-                            <div style="display:flex; flex-direction:column; gap:7px;">
+                            <div class="field-group" style="margin-bottom:10px;">
+                                <label class="field-label">Örnek Diyalog (Character.AI Tarzı Ton Öğretimi — İsteğe Bağlı)</label>
+                                <textarea id="compExampleDialogInput" class="textarea" rows="2"
+                                    placeholder="Örn: Kullanıcı: Bugün çok yoruldum&#10;Asistan: *yanına oturup sıcak kahve uzatır* Gel biraz nefes al, bugün harika dayandın!"
+                                    oninput="updateCharField('exampleDialogue', this.value)"></textarea>
+                            </div>
+
+                            <div style="display:flex; flex-direction:column; gap:7px; margin-bottom:12px;">
+                                <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:700; cursor:pointer;">
+                                    <input type="checkbox" id="compActionEmotesToggle" checked
+                                        onchange="toggleCompanionFlag('useActionEmotes', this.checked)"
+                                        style="width:16px; height:16px; accent-color:var(--accent);">
+                                    🎭 Canlı Eylem & Mimik İfadeleri (*gülümser*, *kafasını yana eğer* gibi)
+                                </label>
                                 <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:700; cursor:pointer;">
                                     <input type="checkbox" id="openChatModeToggle" checked
                                         onchange="toggleCompanionFlag('openChatMode', this.checked)"
@@ -1116,6 +1126,15 @@
                                         style="width:16px; height:16px; accent-color:var(--accent);">
                                     ✨ Canlı Otonom Tepkiler (Kendiliğinden göz kırpma, mimik ve uyku/düşünme halleri)
                                 </label>
+                            </div>
+
+                            <div style="border-top:1px dashed var(--border); padding-top:10px;">
+                                <div style="font-weight:800; font-size:12.5px; margin-bottom:6px;">🧠 Uzun Süreli Hafıza Bankası (Replika Tarzı)</div>
+                                <div style="display:flex; gap:6px; margin-bottom:7px;">
+                                    <input type="text" id="compMemInput" class="input" placeholder="Örn: Hedefim ODTÜ Bilgisayar, sade kahve severim..." style="padding:7px 9px; font-size:12.5px;">
+                                    <button type="button" class="btn btn-soft btn-sm" onclick="addCompanionMemoryFromInput()">+ Ekle</button>
+                                </div>
+                                <div id="compMemList" style="display:flex; flex-direction:column; gap:5px; max-height:130px; overflow-y:auto;"></div>
                             </div>
                         </div>
 
@@ -1331,11 +1350,10 @@
             <div class="exam-source-switcher" id="examSourceSwitcher">
                 <button type="button" class="exam-source-btn active" id="exSrcMistakesBtn"
                     onclick="setExamSourceType('mistakes')">📕 Hata Defterim</button>
-                <button type="button" class="exam-source-btn" id="exSrcPdfBtn" onclick="setExamSourceType('pdf')">📚 PDF
-                    <button type="button" class="exam-source-btn" id="exSrcMixBtn" onclick="setExamSourceType('mix')">🧬
-                        Karma (Çoklu Kaynak)</button>
-
-                    Soru Bankalarım</button>
+                <button type="button" class="exam-source-btn" id="exSrcPdfBtn"
+                    onclick="setExamSourceType('pdf')">📚 PDF Kaynaklarım</button>
+                <button type="button" class="exam-source-btn" id="exSrcMixBtn"
+                    onclick="setExamSourceType('mix')">🧬 Karma (Çoklu Kaynak)</button>
             </div>
 
             <div id="examSetupStep">
@@ -1867,9 +1885,8 @@
         <div class="modal-box wide">
             <div class="modal-head">
                 <div>
-                    <h3 class="modal-title">📚 PDF Soru Bankalarım</h3>
-                    <div style="font-size:12.5px; color:var(--text-muted); margin-top:3px;">Soru bankası PDF'lerini
-                        sadece bu cihaza yükle; konularını otomatik çıkarıp deneme kaynağı yap.</div>
+                    <h3 class="modal-title">📚 PDF Kaynaklarım</h3>
+                    <div style="font-size:12.5px; color:var(--text-muted); margin-top:3px;">Soru bankaları, ders kitapları veya dil PDF'lerini cihaza yükle; kalemle çalış, konu/sayfa testi veya deneme üret.</div>
                 </div>
                 <button type="button" class="btn btn-icon" onclick="closeModal('pdfBankModal')">✕</button>
             </div>
@@ -2284,11 +2301,12 @@
                 <div class="field-group">
                     <label class="field-label">Başlangıç Şablonu</label>
                     <select id="wsNewTemplate" class="select">
+                        <option value="study">📚 Ders Çalışma (Analiz + Hata Defteri + Müfredat + AI & PDF)</option>
+                        <option value="language">🌍 Dil Öğrenme (Analiz + Pomodoro + Kelime Kutusu + Gramer Hataları + AI & PDF)</option>
                         <option value="checklist">✅ Liste / To-Do / Alışveriş</option>
-                        <option value="language">🌍 Dil Öğrenme (Kelime Kutusu + Yol Haritası + PDF + Pomodoro + Zincir)</option>
-                        <option value="study">📚 Ders Çalışma (Yol Haritası + Flashcards + PDF Kaynaklar + Notlar)</option>
                         <option value="notes">📝 Sadece Not & Pano</option>
-                        <option value="empty">⬜ Boş Alan (Blokları kendim seçeceğim)</option>
+                        <option value="empty">⬜ Boş Sayfa (Blokları kendim seçeceğim)</option>
+                        <option value="folder">📁 Klasör (Altına sayfalar sürüklemek için)</option>
                     </select>
                 </div>
 
@@ -2316,20 +2334,28 @@
             </div>
             <form onsubmit="saveNewWsBlockForm(event)">
                 <div class="field-group">
-                    <label class="field-label">Blok / Widget Türü (12 Modül)</label>
+                    <label class="field-label">Modüler Blok Türü</label>
                     <select id="wsBlockTypeInput" class="select" onchange="onWsBlockTypeChange()">
-                        <option value="vocab_box">🔤 Kelime Kutusu (DuoCards SRS • Kart/Hikaye/Soru)</option>
-                        <option value="flashcards">🃏 Flashcards Destesi (SM-2 Aralıklı Tekrar)</option>
-                        <option value="checklist">✅ Yapılacaklar / Liste</option>
-                        <option value="roadmap">🗺️ Yol Haritası / Müfredat</option>
-                        <option value="pdf_shelf">📚 PDF & Kaynak Rafı (Kalem + AI)</option>
-                        <option value="notes">📝 Not & Pano</option>
-                        <option value="tracker">📊 Hedef Sayacı</option>
-                        <option value="pomodoro">⏱️ Mini Odak & Pomodoro</option>
-                        <option value="habit">🔥 Haftalık Alışkanlık Zinciri (7 Gün)</option>
-                        <option value="countdown">⏳ Özel Geri Sayım</option>
-                        <option value="links">🔗 Hızlı Linkler & Kaynaklar</option>
-                        <option value="quote">✨ Günlük Hedef / Motivasyon Kartı</option>
+                        <optgroup label="📖 Çalışma & Yapay Zeka">
+                            <option value="ai_study">📖 AI ile Çalış & PDF / Fotoğraf Kaynakları</option>
+                            <option value="vocab_box">🔤 Kelime & Flashcard Kutusu (DuoCards SRS)</option>
+                            <option value="curriculum">🗺️ Müfredat & Yol Haritası</option>
+                            <option value="mistakes">📕 Hata Defteri & Tekrar (Sayfaya Özel)</option>
+                        </optgroup>
+                        <optgroup label="📊 Analiz & Odak">
+                            <option value="analytics">📊 Geçmiş & Çalışma Analizi (Sayfaya Özel)</option>
+                            <option value="pomodoro">⏱️ Odak & Pomodoro (+ Ortam Sesi)</option>
+                            <option value="habit">🔥 Haftalık Alışkanlık Zinciri (7 Gün)</option>
+                            <option value="tracker">🎯 Hedef Sayacı & İlerleme</option>
+                        </optgroup>
+                        <optgroup label="📋 Planlama & Bilgi">
+                            <option value="checklist">✅ Yapılacaklar Listesi</option>
+                            <option value="kanban">📋 Kanban Görev Panosu (3 Sütun)</option>
+                            <option value="table">📑 Özel Tablo & Net/Puan Takipçisi</option>
+                            <option value="notes">📝 Not, Pano & Zihin Haritası</option>
+                            <option value="links">🔗 Hızlı Linkler</option>
+                            <option value="countdown">⏳ Özel Geri Sayım</option>
+                        </optgroup>
                     </select>
                 </div>
                 <div style="display:grid; grid-template-columns:1.5fr 1fr; gap:10px;">
@@ -2578,7 +2604,10 @@
                 <!-- PANE 3: AI QUIZ GENERATOR -->
                 <div class="pr-ai-pane" id="prAiPane_quiz" style="display:none; padding:10px; gap:10px; overflow-y:auto;">
                     <div class="pr-range-box">
-                        <div style="font-size:12px; font-weight:800; margin-bottom:6px;">📝 PDF'ten İnteraktif Test Oluştur</div>
+                        <div style="font-size:12px; font-weight:800; margin-bottom:6px;">📝 PDF'ten Konu / Sayfa Düz Testi Oluştur</div>
+                        <div id="prQuizTopicWrap" style="display:none; margin-bottom:7px;">
+                            <select id="prQuizTopicSelect" class="select" style="padding:6px 8px; font-size:12px;" onchange="onPrQuizTopicSelectChange(this.value)"></select>
+                        </div>
                         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:6px;">
                             <div>
                                 <span style="font-size:11px; color:var(--text-muted); font-weight:700;">Başlangıç s.</span>
@@ -2691,6 +2720,7 @@
     <!-- JS Modülleri (Bağımlılık sırasıyla yüklenir — Unity scriptleri gibi) -->
     <script src="js/state.js"></script>
     <script src="js/themes.js"></script>
+    <script src="js/companion_vn.js"></script>
     <script src="js/companion.js"></script>
     <script src="js/program.js"></script>
     <script src="js/timer.js"></script>
