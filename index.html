@@ -55,6 +55,7 @@
             <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')">
                 <span class="nav-ico">🎨</span> Temalar & Ayarlar
             </button>
+            <div id="sidebarWorkspacesMount"></div>
 
             <div class="sidebar-footer">
                 <button class="btn btn-soft" style="width:100%;" onclick="openStudio()">
@@ -70,6 +71,19 @@
 
         <!-- MAIN WORKSPACE -->
         <main class="main-area">
+            <div class="live-widget-bar" id="liveWidgetBar">
+                <div class="live-clock-wrap">
+                    <span class="live-clock-time" id="liveClockTime">--:--</span>
+                    <span class="live-clock-date" id="liveClockDate">...</span>
+                </div>
+                <div class="live-weather-wrap">
+                    <span id="liveWeatherText">🌤️ Hava durumu yükleniyor...</span>
+                    <button type="button" class="btn btn-sm" onclick="changeLiveWeatherCity()" title="Şehri değiştir">📍
+                        Şehir</button>
+                    <button type="button" class="btn btn-icon" style="width:28px;height:28px;min-height:28px;"
+                        onclick="toggleLiveWidgetBar(false)" title="Üst şeridi gizle">✕</button>
+                </div>
+            </div>
 
             <!-- ================= TAB 1: PROGRAM ================= -->
             <section id="tab-program" class="tab-panel active">
@@ -469,6 +483,28 @@
                 <div class="curr-accordion-list" id="currAccordionList"></div>
             </section>
 
+            <!-- ================= TAB 5: DINAMIK ALAN GORUNUMU (ASAMA 10A) ================= -->
+            <section id="tab-workspace" class="tab-panel">
+                <div class="top-bar">
+                    <div>
+                        <h1 class="page-title" id="wsPageTitle">🧩 Özel Alan</h1>
+                        <div class="page-subtitle" id="wsPageSub">Kişisel çalışma ve düzenleme alanı</div>
+                    </div>
+                    <div class="top-actions">
+                        <button type="button" class="btn btn-sm btn-soft" id="wsPinToggleBtn"
+                            onclick="toggleActiveWorkspacePin()">📌 Menüye Sabitle</button>
+                        <button type="button" class="btn btn-sm btn-primary" onclick="openWsAddBlockModal()">+ Blok
+                            Ekle</button>
+                        <button type="button" class="btn btn-sm" onclick="askAssistantAboutActiveWorkspace()">💬
+                            Asistana Sor</button>
+                        <button type="button" class="btn btn-sm btn-danger" onclick="deleteActiveWorkspace()">🗑️
+                            Sil</button>
+                    </div>
+                </div>
+
+                <div class="ws-blocks-grid" id="wsBlocksContainer"></div>
+            </section>
+
 
             <!-- ================= TAB 4: TEMALAR & AYARLAR ================= -->
             <section id="tab-settings" class="tab-panel">
@@ -608,6 +644,8 @@
     </div>
 
     <!-- MOBILE BOTTOM NAVIGATION -->
+    <button type="button" class="ws-mobile-fab" id="wsMobileFab" onclick="openWsDrawerModal()">🧩 Alanlar</button>
+
     <nav class="mobile-nav">
         <button class="active" data-tab="program" onclick="switchTab('program')">
             <span class="m-ico">📅</span>Program
@@ -1983,6 +2021,117 @@
             </form>
         </div>
     </div>
+    <!-- MODAL: YENI OZEL ALAN OLUSTUR -->
+    <div class="modal-backdrop" id="wsCreateModal">
+        <div class="modal-box" style="max-width:460px;">
+            <div class="modal-head">
+                <h3 class="modal-title">🧩 Yeni Özel Alan Oluştur</h3>
+                <button type="button" class="btn btn-icon" onclick="closeModal('wsCreateModal')">✕</button>
+            </div>
+            <form onsubmit="saveNewWorkspaceForm(event)">
+                <div style="display:grid; grid-template-columns: 76px 1fr; gap:10px;">
+                    <div class="field-group">
+                        <label class="field-label">İkon</label>
+                        <input type="text" id="wsNewIcon" class="input" value="📘" maxlength="4"
+                            style="text-align:center; font-size:18px;">
+                    </div>
+                    <div class="field-group">
+                        <label class="field-label">Alan Adı</label>
+                        <input type="text" id="wsNewTitle" class="input"
+                            placeholder="Örn: İngilizce, Alışveriş, Günlük To-Do" required>
+                    </div>
+                </div>
+
+                <div class="field-group">
+                    <label class="field-label">Başlangıç Şablonu</label>
+                    <select id="wsNewTemplate" class="select">
+                        <option value="checklist">✅ Liste / To-Do / Alışveriş</option>
+                        <option value="study">📚 Ders & Dil Çalışma (Yol Haritası + PDF Kaynaklar + Notlar)</option>
+                        <option value="notes">📝 Sadece Not & Pano</option>
+                        <option value="empty">⬜ Boş Alan (Blokları kendim seçeceğim)</option>
+                    </select>
+                </div>
+
+                <label
+                    style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; cursor:pointer; margin-bottom:14px;">
+                    <input type="checkbox" id="wsNewPinned"
+                        style="width:16px; height:16px; accent-color:var(--accent);">
+                    Sol ana menüye doğrudan sabitle (işaretli değilse "Diğer Alanlar" alt menüsünde gizli durur)
+                </label>
+
+                <div style="display:flex; justify-content:flex-end; gap:8px;">
+                    <button type="button" class="btn" onclick="closeModal('wsCreateModal')">İptal</button>
+                    <button type="submit" class="btn btn-primary">Oluştur</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: ALANA YENI BLOK EKLE -->
+    <div class="modal-backdrop" id="wsAddBlockModal">
+        <div class="modal-box" style="max-width:440px;">
+            <div class="modal-head">
+                <h3 class="modal-title">➕ Alana Yeni Blok Ekle</h3>
+                <button type="button" class="btn btn-icon" onclick="closeModal('wsAddBlockModal')">✕</button>
+            </div>
+            <form onsubmit="saveNewWsBlockForm(event)">
+                <div class="field-group">
+                    <label class="field-label">Blok Türü</label>
+                    <select id="wsBlockTypeInput" class="select" onchange="onWsBlockTypeChange()">
+                        <option value="checklist">✅ Yapılacaklar / Liste</option>
+                        <option value="roadmap">🗺️ Yol Haritası / Müfredat</option>
+                        <option value="pdf_shelf">📚 PDF & Kaynak Rafı</option>
+                        <option value="notes">📝 Not & Pano</option>
+                        <option value="tracker">📊 Hedef Sayacı</option>
+                    </select>
+                </div>
+                <div class="field-group">
+                    <label class="field-label">Blok Başlığı</label>
+                    <input type="text" id="wsBlockTitleInput" class="input"
+                        placeholder="Örn: Kaynaklarım, Kelime Hedefi, Alınacaklar" required>
+                </div>
+                <div id="wsTrackerFields"
+                    style="display:none; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;">
+                    <div class="field-group" style="margin-bottom:0;">
+                        <label class="field-label">Hedef Sayı</label>
+                        <input type="number" id="wsBlockTargetInput" class="input" min="1" value="100">
+                    </div>
+                    <div class="field-group" style="margin-bottom:0;">
+                        <label class="field-label">Birim</label>
+                        <input type="text" id="wsBlockUnitInput" class="input" placeholder="Örn: kelime, sayfa, dk"
+                            value="adet">
+                    </div>
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:8px;">
+                    <button type="button" class="btn" onclick="closeModal('wsAddBlockModal')">İptal</button>
+                    <button type="submit" class="btn btn-primary">Bloğu Ekle</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: MOBIL / HIZLI ALANLARIM CEKMECESI -->
+    <div class="modal-backdrop" id="wsDrawerModal">
+        <div class="modal-box" style="max-width:460px;">
+            <div class="modal-head">
+                <h3 class="modal-title">🧩 Özel Alanlarım & Widget</h3>
+                <button type="button" class="btn btn-icon" onclick="closeModal('wsDrawerModal')">✕</button>
+            </div>
+            <div
+                style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding:10px 12px; border-radius:12px; background:var(--bg-subtle); border:1px solid var(--border); margin-bottom:12px;">
+                <label
+                    style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; cursor:pointer;">
+                    <input type="checkbox" id="wsLiveBarToggleChk" onchange="toggleLiveWidgetBar(this.checked)"
+                        style="width:16px; height:16px; accent-color:var(--accent);">
+                    🕒 Üstte Canlı Saat & Hava Durumu
+                </label>
+                <button type="button" class="btn btn-primary btn-sm"
+                    onclick="closeModal('wsDrawerModal'); openWsCreateModal();">+ Yeni Alan</button>
+            </div>
+            <div id="wsDrawerList"
+                style="display:flex; flex-direction:column; gap:7px; max-height:320px; overflow-y:auto;"></div>
+        </div>
+    </div>
 
 
     <!-- TOAST -->
@@ -2006,6 +2155,7 @@
     <script src="js/mixexam.js"></script>
     <script src="js/curriculum.js"></script>
     <script src="js/assistant_actions.js"></script>
+    <script src="js/workspace.js"></script>
 
     <script src="js/main.js"></script>
 </body>
