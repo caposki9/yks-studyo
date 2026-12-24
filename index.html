@@ -949,6 +949,13 @@
                 <button class="btn btn-icon" onclick="closeModal('examBuilderModal')">✕</button>
             </div>
 
+            <div class="exam-source-switcher" id="examSourceSwitcher">
+                <button type="button" class="exam-source-btn active" id="exSrcMistakesBtn"
+                    onclick="setExamSourceType('mistakes')">📕 Hata Defterim</button>
+                <button type="button" class="exam-source-btn" id="exSrcPdfBtn" onclick="setExamSourceType('pdf')">📚 PDF
+                    Soru Bankalarım</button>
+            </div>
+
             <div id="examSetupStep">
                 <div class="exam-mode-tabs">
                     <button type="button" id="examModeSimpleBtn" class="active" onclick="setExamBuilderMode('simple')">⚡
@@ -1075,6 +1082,68 @@
                     <button type="button" class="btn" onclick="closeModal('examBuilderModal')">İptal</button>
                     <button type="button" class="btn btn-primary" onclick="buildAndPreviewExam()">✨ Denemeyi
                         Hazırla</button>
+                </div>
+            </div>
+
+            <div id="examPdfPane" style="display:none;">
+                <div style="display:grid; grid-template-columns: 1.5fr 1fr; gap:10px; margin-bottom:12px;">
+                    <div class="field-group" style="margin-bottom:0;">
+                        <label class="field-label">PDF Soru Bankası Seç</label>
+                        <select id="exPdfBookSelect" class="select" onchange="onExamPdfBookChange()"></select>
+                    </div>
+                    <div class="field-group" style="margin-bottom:0;">
+                        <label class="field-label">Soru Sayısı</label>
+                        <input type="number" id="exPdfCount" class="input" min="1" max="40" value="6">
+                    </div>
+                </div>
+
+                <div class="field-group" style="margin-bottom:12px;">
+                    <div
+                        style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:8px; flex-wrap:wrap;">
+                        <label class="field-label" style="margin-bottom:0;">Konu Seçimi (Birden fazla
+                            seçebilirsin)</label>
+                        <div style="display:flex; gap:6px;">
+                            <button type="button" class="btn btn-sm"
+                                onclick="selectAllExamPdfTopics(true)">Tümü</button>
+                            <button type="button" class="btn btn-sm"
+                                onclick="selectAllExamPdfTopics(false)">Temizle</button>
+                        </div>
+                    </div>
+                    <div class="pdf-topic-chips" id="exPdfTopicChips"></div>
+                </div>
+
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-bottom:12px;">
+                    <div class="field-group" style="margin-bottom:0;">
+                        <label class="field-label">Zorluk Tercihi</label>
+                        <select id="exPdfDiffSelect" class="select" onchange="refreshExamPdfSummary()">
+                            <option value="ALL">Akıllı Karışık (Tüm Seviyeler)</option>
+                            <option value="Kolay">Kolay (Konu Başı / Kazanım)</option>
+                            <option value="Orta">Orta (Standart / ÖSYM)</option>
+                            <option value="Zor">Zor (Konu Sonu / İleri)</option>
+                        </select>
+                    </div>
+                    <div class="field-group" style="margin-bottom:0; display:flex; align-items:flex-end;">
+                        <label
+                            style="display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:700; cursor:pointer; padding:10px 4px;">
+                            <input type="checkbox" id="exPdfOnlyUnused" checked onchange="refreshExamPdfSummary()"
+                                style="width:17px; height:17px; accent-color:var(--accent);">
+                            Daha önce çözdüklerimi atla
+                        </label>
+                    </div>
+                </div>
+
+                <div id="exPdfPoolSummary" class="exam-notice-box">Kitap seçildiğinde önbellek ve sayfa aralığı burada
+                    görünür.</div>
+                <div id="exPdfProgress" class="pdf-progress-bar">⏳ Hazırlanıyor...</div>
+
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                    <button type="button" class="btn btn-sm" onclick="resetSelectedPdfBookHistory()"
+                        title="Bu kitaptaki 'çözüldü' işaretlerini sıfırlar">♻️ Çözüldü Geçmişini Sıfırla</button>
+                    <div style="display:flex; gap:8px;">
+                        <button type="button" class="btn" onclick="closeModal('examBuilderModal')">İptal</button>
+                        <button type="button" class="btn btn-primary" id="exPdfGenerateBtn"
+                            onclick="buildPdfExamAndPreview()">✂️ Soruları Kırp & Deneme Hazırla</button>
+                    </div>
                 </div>
             </div>
 
@@ -1282,6 +1351,13 @@
                         style="width:16px; height:16px; accent-color:var(--accent);">
                     Doğru yaptıklarımı "Öğrenildi" olarak işaretle
                 </label>
+                <label id="sfSaveWrongPdfWrap"
+                    style="display:none; align-items:center; gap:8px; font-size:13px; font-weight:700; cursor:pointer;">
+                    <input type="checkbox" id="sfSaveWrongPdf" checked
+                        style="width:16px; height:16px; accent-color:var(--accent);">
+                    📕 Yanlış/Boş PDF sorularını Hata Defterine ekle
+                </label>
+
                 <label
                     style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; cursor:pointer;">
                     <input type="checkbox" id="sfSaveLog" checked
@@ -1299,119 +1375,138 @@
     </div>
 
     <!-- MODAL: PDF SORU BANKASI KUTUPHANESI (ASAMA 6A) -->
-<div class="modal-backdrop" id="pdfBankModal">
-  <div class="modal-box wide">
-    <div class="modal-head">
-      <div>
-        <h3 class="modal-title">📚 PDF Soru Bankalarım</h3>
-        <div style="font-size:12.5px; color:var(--text-muted); margin-top:3px;">Soru bankası PDF'lerini sadece bu cihaza yükle; konularını otomatik çıkarıp deneme kaynağı yap.</div>
-      </div>
-      <button type="button" class="btn btn-icon" onclick="closeModal('pdfBankModal')">✕</button>
+    <div class="modal-backdrop" id="pdfBankModal">
+        <div class="modal-box wide">
+            <div class="modal-head">
+                <div>
+                    <h3 class="modal-title">📚 PDF Soru Bankalarım</h3>
+                    <div style="font-size:12.5px; color:var(--text-muted); margin-top:3px;">Soru bankası PDF'lerini
+                        sadece bu cihaza yükle; konularını otomatik çıkarıp deneme kaynağı yap.</div>
+                </div>
+                <button type="button" class="btn btn-icon" onclick="closeModal('pdfBankModal')">✕</button>
+            </div>
+
+            <div id="pdfBankListView">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                    <div id="pdfBankQuotaNote" style="font-size:12.5px; color:var(--text-muted);">
+                        PDF'ler yalnızca tarayıcının yerel IndexedDB deposunda saklanır.
+                    </div>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="openPdfUploadForm()">+ Yeni PDF Kitap
+                        Ekle</button>
+                </div>
+                <div class="pdf-book-list" id="pdfBookList"></div>
+            </div>
+
+            <div id="pdfBankUploadView" style="display:none;">
+                <form onsubmit="saveNewPdfBook(event)">
+                    <div class="field-group">
+                        <label class="field-label">PDF Dosyası Seç</label>
+                        <input type="file" id="pdfFileInput" accept="application/pdf,.pdf" class="input"
+                            onchange="onPdfFilePicked(event)" required>
+                        <div id="pdfFileInfo" style="font-size:12px; color:var(--text-muted); margin-top:5px;"></div>
+                    </div>
+
+                    <div style="display:grid; grid-template-columns: 1.4fr 1fr 1fr; gap:10px;">
+                        <div class="field-group">
+                            <label class="field-label">Kitap Adı</label>
+                            <input type="text" id="pdfBookTitleInput" class="input" placeholder="Örn: 345 TYT Matematik"
+                                required>
+                        </div>
+                        <div class="field-group">
+                            <label class="field-label">Sınav</label>
+                            <select id="pdfBookExamInput" class="select">
+                                <option value="TYT">TYT</option>
+                                <option value="AYT">AYT</option>
+                            </select>
+                        </div>
+                        <div class="field-group">
+                            <label class="field-label">Ders</label>
+                            <select id="pdfBookSubjectInput" class="select">
+                                <option value="Matematik">Matematik</option>
+                                <option value="Geometri">Geometri</option>
+                                <option value="Fizik">Fizik</option>
+                                <option value="Kimya">Kimya</option>
+                                <option value="Biyoloji">Biyoloji</option>
+                                <option value="Türkçe">Türkçe</option>
+                                <option value="Diğer">Diğer</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div style="display:flex; justify-content:space-between; gap:8px; margin-top:10px;">
+                        <button type="button" class="btn" onclick="showPdfBankListView()">← Listeye Dön</button>
+                        <button type="submit" class="btn btn-primary" id="pdfSaveBookBtn">💾 Kitabı Yükle & Konu
+                            Haritasına Geç</button>
+                    </div>
+                </form>
+            </div>
+
+            <div id="pdfBankTocView" style="display:none;">
+                <div
+                    style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+                    <div>
+                        <strong id="pdfTocBookName" style="font-size:15.5px;">Kitap</strong>
+                        <div id="pdfTocBookMeta" style="font-size:12px; color:var(--text-muted);"></div>
+                    </div>
+                    <button type="button" class="btn btn-sm" onclick="showPdfBankListView()">← Kitaplarım</button>
+                </div>
+
+                <div class="exam-notice-box" style="margin-bottom:12px;">
+                    <div style="font-weight:800; margin-bottom:6px;">🤖 Otomatik İçindekiler İndeksleme (Tek Seferlik)
+                    </div>
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <span style="font-size:12px;">İçindekiler PDF sayfa aralığı:</span>
+                        <input type="number" id="pdfTocStartPg" class="input" min="1" value="2"
+                            style="width:68px; padding:6px 8px;">
+                        <span>–</span>
+                        <input type="number" id="pdfTocEndPg" class="input" min="1" value="5"
+                            style="width:68px; padding:6px 8px;">
+                        <button type="button" class="btn btn-primary btn-sm" id="pdfAutoIndexBtn"
+                            onclick="autoIndexPdfTocWithGemini()">✨ İçindekileri AI ile Oku</button>
+                    </div>
+                </div>
+
+                <div
+                    style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+                    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                        <span style="font-size:12px; font-weight:700; color:var(--text-muted);">Sayfa Kayması (PDF −
+                            Kitap):</span>
+                        <input type="number" id="pdfOffsetInput" class="input" value="0"
+                            style="width:70px; padding:6px 8px;" onchange="savePdfOffsetOnly()">
+                        <span style="font-size:11.5px; color:var(--text-muted);">(Örn: Kitapta s.10, PDF'te s.13 ise +3
+                            yaz)</span>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:6px;">
+                        <input type="number" id="pdfCheckPageInput" class="input" min="1" value="10"
+                            style="width:68px; padding:6px 8px;" title="Kontrol edilecek kitap sayfası">
+                        <button type="button" class="btn btn-soft btn-sm" onclick="previewPdfCheckPage()">👁️ Sayfayı
+                            Kontrol Et</button>
+                    </div>
+                </div>
+
+                <div class="pdf-preview-box" id="pdfPreviewBox">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                        <span id="pdfPreviewLabel" style="font-size:12px; font-weight:700;">Sayfa Önizleme</span>
+                        <button type="button" class="btn btn-sm"
+                            onclick="document.getElementById('pdfPreviewBox').style.display='none'">Gizle</button>
+                    </div>
+                    <img id="pdfPreviewImg" alt="PDF Sayfa Önizleme">
+                </div>
+
+                <div style="display:flex; justify-content:space-between; align-items:center; margin:12px 0 6px;">
+                    <label class="field-label" style="margin-bottom:0;">Konu Haritası (Konu Adı • Kitap Başlangıç •
+                        Kitap Bitiş)</label>
+                    <button type="button" class="btn btn-sm" onclick="addManualPdfTocRow()">+ Konu Satırı Ekle</button>
+                </div>
+                <div class="pdf-toc-list" id="pdfTocList"></div>
+
+                <div style="display:flex; justify-content:flex-end; gap:8px;">
+                    <button type="button" class="btn btn-primary" onclick="savePdfTocChanges()">💾 Konu Haritasını
+                        Kaydet</button>
+                </div>
+            </div>
+        </div>
     </div>
-
-    <div id="pdfBankListView">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-        <div id="pdfBankQuotaNote" style="font-size:12.5px; color:var(--text-muted);">
-          PDF'ler yalnızca tarayıcının yerel IndexedDB deposunda saklanır.
-        </div>
-        <button type="button" class="btn btn-primary btn-sm" onclick="openPdfUploadForm()">+ Yeni PDF Kitap Ekle</button>
-      </div>
-      <div class="pdf-book-list" id="pdfBookList"></div>
-    </div>
-
-    <div id="pdfBankUploadView" style="display:none;">
-      <form onsubmit="saveNewPdfBook(event)">
-        <div class="field-group">
-          <label class="field-label">PDF Dosyası Seç</label>
-          <input type="file" id="pdfFileInput" accept="application/pdf,.pdf" class="input" onchange="onPdfFilePicked(event)" required>
-          <div id="pdfFileInfo" style="font-size:12px; color:var(--text-muted); margin-top:5px;"></div>
-        </div>
-
-        <div style="display:grid; grid-template-columns: 1.4fr 1fr 1fr; gap:10px;">
-          <div class="field-group">
-            <label class="field-label">Kitap Adı</label>
-            <input type="text" id="pdfBookTitleInput" class="input" placeholder="Örn: 345 TYT Matematik" required>
-          </div>
-          <div class="field-group">
-            <label class="field-label">Sınav</label>
-            <select id="pdfBookExamInput" class="select">
-              <option value="TYT">TYT</option>
-              <option value="AYT">AYT</option>
-            </select>
-          </div>
-          <div class="field-group">
-            <label class="field-label">Ders</label>
-            <select id="pdfBookSubjectInput" class="select">
-              <option value="Matematik">Matematik</option>
-              <option value="Geometri">Geometri</option>
-              <option value="Fizik">Fizik</option>
-              <option value="Kimya">Kimya</option>
-              <option value="Biyoloji">Biyoloji</option>
-              <option value="Türkçe">Türkçe</option>
-              <option value="Diğer">Diğer</option>
-            </select>
-          </div>
-        </div>
-
-        <div style="display:flex; justify-content:space-between; gap:8px; margin-top:10px;">
-          <button type="button" class="btn" onclick="showPdfBankListView()">← Listeye Dön</button>
-          <button type="submit" class="btn btn-primary" id="pdfSaveBookBtn">💾 Kitabı Yükle & Konu Haritasına Geç</button>
-        </div>
-      </form>
-    </div>
-
-    <div id="pdfBankTocView" style="display:none;">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
-        <div>
-          <strong id="pdfTocBookName" style="font-size:15.5px;">Kitap</strong>
-          <div id="pdfTocBookMeta" style="font-size:12px; color:var(--text-muted);"></div>
-        </div>
-        <button type="button" class="btn btn-sm" onclick="showPdfBankListView()">← Kitaplarım</button>
-      </div>
-
-      <div class="exam-notice-box" style="margin-bottom:12px;">
-        <div style="font-weight:800; margin-bottom:6px;">🤖 Otomatik İçindekiler İndeksleme (Tek Seferlik)</div>
-        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-          <span style="font-size:12px;">İçindekiler PDF sayfa aralığı:</span>
-          <input type="number" id="pdfTocStartPg" class="input" min="1" value="2" style="width:68px; padding:6px 8px;">
-          <span>–</span>
-          <input type="number" id="pdfTocEndPg" class="input" min="1" value="5" style="width:68px; padding:6px 8px;">
-          <button type="button" class="btn btn-primary btn-sm" id="pdfAutoIndexBtn" onclick="autoIndexPdfTocWithGemini()">✨ İçindekileri AI ile Oku</button>
-        </div>
-      </div>
-
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
-        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-          <span style="font-size:12px; font-weight:700; color:var(--text-muted);">Sayfa Kayması (PDF − Kitap):</span>
-          <input type="number" id="pdfOffsetInput" class="input" value="0" style="width:70px; padding:6px 8px;" onchange="savePdfOffsetOnly()">
-          <span style="font-size:11.5px; color:var(--text-muted);">(Örn: Kitapta s.10, PDF'te s.13 ise +3 yaz)</span>
-        </div>
-        <div style="display:flex; align-items:center; gap:6px;">
-          <input type="number" id="pdfCheckPageInput" class="input" min="1" value="10" style="width:68px; padding:6px 8px;" title="Kontrol edilecek kitap sayfası">
-          <button type="button" class="btn btn-soft btn-sm" onclick="previewPdfCheckPage()">👁️ Sayfayı Kontrol Et</button>
-        </div>
-      </div>
-
-      <div class="pdf-preview-box" id="pdfPreviewBox">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-          <span id="pdfPreviewLabel" style="font-size:12px; font-weight:700;">Sayfa Önizleme</span>
-          <button type="button" class="btn btn-sm" onclick="document.getElementById('pdfPreviewBox').style.display='none'">Gizle</button>
-        </div>
-        <img id="pdfPreviewImg" alt="PDF Sayfa Önizleme">
-      </div>
-
-      <div style="display:flex; justify-content:space-between; align-items:center; margin:12px 0 6px;">
-        <label class="field-label" style="margin-bottom:0;">Konu Haritası (Konu Adı • Kitap Başlangıç • Kitap Bitiş)</label>
-        <button type="button" class="btn btn-sm" onclick="addManualPdfTocRow()">+ Konu Satırı Ekle</button>
-      </div>
-      <div class="pdf-toc-list" id="pdfTocList"></div>
-
-      <div style="display:flex; justify-content:flex-end; gap:8px;">
-        <button type="button" class="btn btn-primary" onclick="savePdfTocChanges()">💾 Konu Haritasını Kaydet</button>
-      </div>
-    </div>
-  </div>
-</div>
 
     <!-- TOAST -->
     <div class="toast" id="toast"></div>
@@ -1429,6 +1524,7 @@
     <script src="js/exam.js"></script>
     <script src="js/solver.js"></script>
     <script src="js/pdfbank.js"></script>
+    <script src="js/pdfcrop.js"></script>
     <script src="js/main.js"></script>
 </body>
 

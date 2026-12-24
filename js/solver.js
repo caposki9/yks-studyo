@@ -50,7 +50,7 @@ function loadSolverToolSizes() {
 function saveSolverToolSizes() {
   try {
     localStorage.setItem(SOLVER_SIZES_KEY, JSON.stringify(solverToolSizes));
-  } catch (e) {}
+  } catch (e) { }
 }
 
 function extractAnswerKeyFromText(solText) {
@@ -188,7 +188,7 @@ function renderSolverQuestion() {
   document.getElementById('solverProgressLabel').textContent = `${solverIndex + 1} / ${total}`;
 
   const fullBtn = document.getElementById('solverFullPageBtn');
-  if (fullBtn) fullBtn.style.display = q.fullPageDataUrl ? 'inline-flex' : 'none';
+  if (fullBtn) fullBtn.style.display = (q.fullPageDataUrl || q.pdfPageKey) ? 'inline-flex' : 'none';
 
   const contentEl = document.getElementById('solverPaperContent');
   if (q.imageDataUrl) {
@@ -268,6 +268,7 @@ function toggleSolverSolution(forceState = null) {
 
 function openSolverFullPage() {
   const q = solverExam?.questions?.[solverIndex];
+  if (q && q.pdfPageKey && typeof openPdfFullPageByKey === 'function') { openPdfFullPageByKey(q.pdfPageKey); return; }
   if (!q || !q.fullPageDataUrl) return;
   const win = window.open('', '_blank');
   if (win) {
@@ -435,7 +436,7 @@ function bindSolverCanvasEvents() {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
 
     e.preventDefault();
-    try { canvasEl.setPointerCapture(e.pointerId); } catch (err) {}
+    try { canvasEl.setPointerCapture(e.pointerId); } catch (err) { }
     solverIsDrawing = true;
     solverActivePointerId = e.pointerId;
 
@@ -546,6 +547,8 @@ async function setFinishAnswerKey(qIdx, letter) {
 function renderSolverFinishSummary() {
   if (!solverExam) return;
   computeAutoGrades();
+  const wpWrap = document.getElementById('sfSaveWrongPdfWrap'); if (wpWrap) wpWrap.style.display = solverExam.source === 'pdf' ? 'flex' : 'none';
+
 
   const elapsed = solverTimerRunning ? (Date.now() - solverTimerStart) : solverElapsedMs;
   const correct = solverResults.filter(r => r === 'correct').length;
@@ -582,10 +585,10 @@ function renderSolverFinishSummary() {
       const statusBadge = res === 'correct'
         ? '<span class="badge" style="color:var(--success)">✅ Doğru</span>'
         : res === 'wrong'
-        ? '<span class="badge" style="color:var(--danger)">❌ Yanlış</span>'
-        : res === 'pending'
-        ? '<span class="badge" style="color:var(--warning)">❓ Anahtar Seç</span>'
-        : '<span class="badge">⬜ Boş</span>';
+          ? '<span class="badge" style="color:var(--danger)">❌ Yanlış</span>'
+          : res === 'pending'
+            ? '<span class="badge" style="color:var(--warning)">❓ Anahtar Seç</span>'
+            : '<span class="badge">⬜ Boş</span>';
 
       const keyPicker = !key
         ? `<div style="display:flex; align-items:center; gap:4px; margin-top:6px; flex-wrap:wrap;">
@@ -676,6 +679,11 @@ async function finalizeAndCloseSolver() {
   if (saveLog && solverElapsedMs >= 30000 && typeof addLogEntry === 'function') {
     addLogEntry('Deneme', elapsedMins, solverExam.title, 'Deneme', `${correct}D / ${wrong}Y / ${blank}B • ${net} Net`);
   }
+  if (solverExam.source === 'pdf' && document.getElementById('sfSaveWrongPdf')?.checked && typeof saveWrongPdfQuestionsToMistakes === 'function') {
+    const addedWrong = await saveWrongPdfQuestionsToMistakes(solverExam, solverResults, solverAnswerKeys);
+    if (addedWrong > 0) showToast(`${addedWrong} yanlış/boş soru Hata Defterine eklendi! 📕`);
+  }
+
 
   closeModal('solverFinishModal');
   closeExamSolverImmediate();

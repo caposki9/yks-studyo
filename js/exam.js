@@ -28,10 +28,11 @@ function recordExamHistory(questionIds) {
   hist.unshift({ at: Date.now(), ids: questionIds });
   try {
     localStorage.setItem(EXAM_HISTORY_KEY, JSON.stringify(hist.slice(0, 8)));
-  } catch (e) {}
+  } catch (e) { }
 }
 
 async function openExamBuilder() {
+  if (typeof openExamBuilderWithSource === 'function') return openExamBuilderWithSource();
   await ensureMistakesLoaded();
   if (mistakesCache.length === 0) {
     showToast('Deneme oluşturmak için önce Hata Defterine en az 1 soru eklemelisin! 📕');
@@ -147,9 +148,9 @@ function refreshExamBuilderPools() {
   if (topicEl) {
     topicEl.innerHTML = topicRows.length > 0
       ? topicRows.map(tr => {
-          const val = examTopicCounts[tr.key] || 0;
-          const encKey = encodeURIComponent(tr.key);
-          return `
+        const val = examTopicCounts[tr.key] || 0;
+        const encKey = encodeURIComponent(tr.key);
+        return `
             <div class="exam-topic-row">
               <div style="min-width:0;">
                 <span class="badge" style="margin-right:5px;">${esc(tr.subject)}</span>
@@ -163,7 +164,7 @@ function refreshExamBuilderPools() {
               </div>
             </div>
           `;
-        }).join('')
+      }).join('')
       : '<div style="text-align:center; padding:14px; font-size:12.5px; color:var(--text-muted);">Üstten en az bir ders seç.</div>';
   }
 
@@ -258,6 +259,7 @@ function orderExamQuestions(questions, orderMode) {
 }
 
 function buildAndPreviewExam(isReshuffle = false) {
+  if (typeof examSourceType !== 'undefined' && examSourceType === 'pdf' && typeof buildPdfExamAndPreview === 'function') return buildPdfExamAndPreview();
   const basePool = getBaseExamPool();
   const orderMode = document.getElementById('exOrderMode')?.value || 'interleave';
   const recentExams = loadExamHistory();
@@ -310,7 +312,7 @@ function buildAndPreviewExam(isReshuffle = false) {
     }
 
     const wantEasy = Math.max(0, Number(document.getElementById('exDetEasy')?.value) || 0);
-    const wantMed  = Math.max(0, Number(document.getElementById('exDetMedium')?.value) || 0);
+    const wantMed = Math.max(0, Number(document.getElementById('exDetMedium')?.value) || 0);
     const wantHard = Math.max(0, Number(document.getElementById('exDetHard')?.value) || 0);
     const diffQuotas = { Kolay: wantEasy, Orta: wantMed, Zor: wantHard };
     const diffSum = wantEasy + wantMed + wantHard;
@@ -373,6 +375,8 @@ function buildAndPreviewExam(isReshuffle = false) {
 function renderExamPreview() {
   if (!currentPreparedExam) return;
   document.getElementById('examSetupStep').style.display = 'none';
+  const pPane = document.getElementById('examPdfPane'); if (pPane) pPane.style.display = 'none';
+  const swEl = document.getElementById('examSourceSwitcher'); if (swEl) swEl.style.display = 'none';
   document.getElementById('examPreviewStep').style.display = 'block';
   document.getElementById('exPreviewTitle').value = currentPreparedExam.title;
 
@@ -411,14 +415,17 @@ function renderExamPreview() {
 
 function backToExamSetup() {
   document.getElementById('examPreviewStep').style.display = 'none';
-  document.getElementById('examSetupStep').style.display = 'block';
+  const swEl = document.getElementById('examSourceSwitcher'); if (swEl) swEl.style.display = 'grid';
+  if (typeof setExamSourceType === 'function' && typeof examSourceType !== 'undefined') setExamSourceType(examSourceType);
+  else document.getElementById('examSetupStep').style.display = 'block';
 }
+
 
 function launchExamSolver() {
   if (!currentPreparedExam || !currentPreparedExam.questions.length) return;
   currentPreparedExam.title = document.getElementById('exPreviewTitle').value.trim() || currentPreparedExam.title;
   recordExamHistory(currentPreparedExam.questions.map(q => q.id));
-
+  if (typeof markPdfExamQuestionsUsed === 'function') markPdfExamQuestionsUsed(currentPreparedExam);
   if (typeof openExamSolver === 'function') {
     closeModal('examBuilderModal');
     openExamSolver(currentPreparedExam);
@@ -444,8 +451,8 @@ function buildExamPrintHTML(exam, layoutMode, includeSolutions) {
         <span class="q-diff q-diff-${trNorm(q.difficulty)}">${esc(q.difficulty)}</span>
       </div>
       ${q.imageDataUrl
-        ? `<div class="q-img-wrap"><img src="${q.imageDataUrl}" alt="Soru ${i + 1}"></div>`
-        : `<div class="q-text-fallback">${esc(q.summary || q.solution || 'Metin sorusu')}</div>`}
+      ? `<div class="q-img-wrap"><img src="${q.imageDataUrl}" alt="Soru ${i + 1}"></div>`
+      : `<div class="q-text-fallback">${esc(q.summary || q.solution || 'Metin sorusu')}</div>`}
       ${!isTwoCol ? '<div class="q-scratch-space">Çözüm Alanı</div>' : ''}
     </article>
   `).join('');
@@ -564,6 +571,7 @@ function exportActiveExamPDF(customExam = null) {
   const includeSol = document.getElementById('exPdfIncludeSol') ? document.getElementById('exPdfIncludeSol').checked : true;
 
   recordExamHistory(exam.questions.map(q => q.id));
+  if (typeof markPdfExamQuestionsUsed === 'function') markPdfExamQuestionsUsed(currentPreparedExam)
   const printHtml = buildExamPrintHTML(exam, layoutMode, includeSol);
 
   const win = window.open('', '_blank');
