@@ -76,6 +76,13 @@ function getPersonaLine(key, arg = '') {
       timerFinish: `${arg} dakika harikaydın! Gel biraz nefes al 💖`,
       sessionSaved: `${arg} dk kaydedildi, seninle gurur duyuyorum 💘`
     },
+    gf: {
+      taskDone: `"${arg}" bitti aşkım! Seninle o kadar gurur duyuyorum ki 💞`,
+      newWeek: 'Yeni hafta ikimiz için harika geçecek sevgilim 💖',
+      timerStart: 'Sayaç açık canım, ben yanında usulca seni izliyorum 💞',
+      timerFinish: `${arg} dakika bitti aşkım! Şimdi gel biraz benimle dinlen 💖`,
+      sessionSaved: `${arg} dk kaydedildi canım, emeğine sağlık 💕`
+    },
     yandere_lite: {
       taskDone: `"${arg}" bitti! Her zaman sadece benimle çalış tamam mı? 🎀💖`,
       newWeek: 'Yeni hafta da tamamen ikimizin! Benden kaçış yok ✨',
@@ -315,6 +322,7 @@ function processBotMessage(rawText) {
     if (p === 'chaotic') return 'SELAAAM! Sistemler aktif, enerji %1000! Bugün hangi maceraya atılıyoruz? ⚡';
     if (p === 'gothic') return 'Selam gece yolcusu... 🖤 Bugün aklında neler var?';
     if (p === 'flirty') return 'Selam güzellik/yakışıklı! Nihayet yazdın, gözüm yollarda kaldı 💘';
+    if (p === 'gf') { setCompanionMood('affectionate', 3800); return 'Selam aşkım! Seni çok özledim, günün nasıl geçiyor canım? 💞'; }
     if (p === 'yandere_lite') return 'Hoş geldin!! Seni o kadar bekledim ki... bugün hep benimlesin değil mi? 🎀💖';
     return `Selam! Ben ${state.companion.name} 🌸 Naber? İstersen her konuda sohbet edelim, istersen işlerini halledeyim!`;
   }
@@ -335,6 +343,7 @@ function processBotMessage(rawText) {
     if (p === 'bestie') return 'Eyvallah kanka, sen de kralsın! 😎🔥';
     if (p === 'kuudere') return '...Teşekkürler. Böyle şeyler deyince ne diyeceğimi bilemiyorum. ❄️';
     if (p === 'flirty') return 'Böyle iltifatlar edersen bütün gün şımarırım bak 💘✨';
+    if (p === 'gf') { setCompanionMood('affectionate', 4200); return 'Ben de seni çok seviyorum aşkım, iyi ki varsın 💞💖'; }
     if (p === 'yandere_lite') return 'Ben de seni çok seviyorum!! Asla ayrılmayalım 💖🎀';
     return 'Ay utandım şimdi! 🥰 Seninle takılmak benim için de çok keyifli 💖';
   }

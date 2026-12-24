@@ -1,7 +1,7 @@
 // =========================================================
-// MODUL: pdfreader.js — İnteraktif PDF Kitap Okuyucu (Kalem/Silgi + Kayıtlı Notlar)
-//                       & NotebookLM AI Stüdyo (Çok Sayfalı Hafızalı AI Eğitmen, Özet, Harita, Kart, Test)
-// Unity karşılığı: PdfStudyStudioController
+// MODUL: pdfreader.js — İnteraktif PDF & Fotoğraf Çalışma Stüdyosu
+// (Kalem/Silgi + Kayıtlı Notlar + Konu Haritası + Canlı Hana & Model Seçici + Tam Yetkili Çok Sayfalı AI Eğitmen)
+// Unity karşılığı: PdfPhotoStudyStudioController
 // =========================================================
 
 // === [BASLA: PDF_OKUYUCU_VE_AI_STUDYO] ===
@@ -10,13 +10,17 @@ const PR_STORE_INK = 'ink_pages';
 const PR_STORE_META = 'book_meta';
 const PR_MAX_MEMORY_PAGES = 4;
 
+let prMode = 'pdf'; // 'pdf' | 'photo'
 let prDoc = null;
+let prPhotoPages = []; // [{ dataUrl, name }]
 let prSourceId = '';
+let prBankBookId = '';
 let prTitle = '';
 let prPageNum = 1;
 let prTotalPages = 1;
 let prZoom = 1.0;
 let prBookmarks = [];
+let prToc = []; // [{ topic, startPage, endPage }]
 
 let prTool = 'pen'; // 'pen' | 'highlighter' | 'eraser' | 'pan'
 let prColor = '#1e293b';
@@ -31,7 +35,7 @@ let prEventsBound = false;
 let prCurrentPageDataUrl = '';
 let prCurrentPageText = '';
 let prPageMemory = []; // Rolling LRU array of { pageNum, text, thumbUrl } (max 4 pages)
-let prTutorHistory = []; // { role: 'user'|'model', text }
+let prTutorHistory = []; // { role: 'user'|'model', text, actionLogs, generatedMindMap, generatedVisual }
 let prTutorBusy = false;
 let prActiveAiTab = 'tutor'; // 'tutor' | 'notebooklm' | 'quiz'
 let prLastSummary = null;
@@ -40,7 +44,7 @@ let prLastFlashcards = [];
 let prQuizState = null;
 
 // =========================================================
-// 1. INDEXEDDB (SAYFA BAZLI KALEM NOTLARI & YER İMLERİ)
+// 1. INDEXEDDB (SAYFA BAZLI KALEM NOTLARI, YER İMLERİ & KONU HARİTASI)
 // =========================================================
 function openPrDB() {
   return new Promise((resolve, reject) => {
@@ -80,8 +84,21 @@ async function prDbPut(store, val) {
   } catch (e) {}
 }
 
+function readImageFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    if (typeof compressImageFile === 'function') {
+      compressImageFile(file, 1400, 0.84).then(r => resolve(r.fullDataUrl)).catch(reject);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error('Görsel okunamadı'));
+    reader.readAsDataURL(file);
+  });
+}
+
 // =========================================================
-// 2. OKUYUCUYU AÇMA (PDF BANKAM / ÖZEL ALAN / YEREL DOSYA)
+// 2. OKUYUCUYU AÇMA (PDF BANKAM / ÖZEL ALAN / YEREL PDF VEYA FOTOĞRAF)
 // =========================================================
 async function openPdfReaderFromBank(bookId, startPage = null) {
   try {
@@ -89,7 +106,10 @@ async function openPdfReaderFromBank(bookId, startPage = null) {
     await ensurePdfBooksLoaded();
     const book = pdfBooksCache.find(b => b.id === bookId);
     const doc = await getPdfDocumentForBook(bookId);
-    await launchPdfReaderWithDoc(doc, 'bank_' + bookId, book ? book.title : 'PDF Kitabı', startPage);
+    await launchPdfReaderWithDoc(doc, 'bank_' + bookId, book ? book.title : 'PDF Kitabı', startPage, {
+      bankBookId: bookId,
+      initialToc: Array.isArray(book?.toc) ? book.toc : []
+    });
   } catch (err) {
     showToast('PDF açılamadı: ' + (err.message || err));
   }
@@ -109,23 +129,116 @@ async function openPdfReaderFromWorkspace(fileId, title = 'PDF Kaynak', startPag
 }
 
 async function openPdfReaderFromLocalFile(event) {
-  const file = event?.target?.files?.[0];
+  const files = event?.target?.files ? Array.from(event.target.files) : [];
   if (event?.target) event.target.value = '';
-  if (!file) return;
+  if (files.length === 0) return;
+
+  const first = files[0];
+  const isPdf = first.type === 'application/pdf' || /\.pdf$/i.test(first.name || '');
+  if (isPdf) {
+    try {
+      showToast('PDF yükleniyor... 📖');
+      const buf = await first.arrayBuffer();
+      const doc = await openPdfBytesSafe(new Uint8Array(buf));
+      const safeId = 'local_' + first.name.replace(/[^\w]+/g, '_') + '_' + first.size;
+      await launchPdfReaderWithDoc(doc, safeId, first.name.replace(/\.pdf$/i, ''), 1);
+    } catch (err) {
+      showToast('PDF açılamadı: ' + (err.message || err));
+    }
+    return;
+  }
+
+  // Fotoğraf(lar) ile Çalışma Modu!
+  const imgFiles = files.filter(f => f.type && f.type.startsWith('image/'));
+  if (imgFiles.length === 0) {
+    showToast('Lütfen PDF veya fotoğraf dosyası seç.');
+    return;
+  }
   try {
-    showToast('PDF yükleniyor... 📖');
-    const buf = await file.arrayBuffer();
-    const doc = await openPdfBytesSafe(new Uint8Array(buf));
-    const safeId = 'local_' + file.name.replace(/[^\w]+/g, '_') + '_' + file.size;
-    await launchPdfReaderWithDoc(doc, safeId, file.name.replace(/\.pdf$/i, ''), 1);
+    showToast(`${imgFiles.length} fotoğraf çalışma stüdyosuna açılıyor... 🖼️`);
+    const pages = [];
+    for (const f of imgFiles) {
+      const dataUrl = await readImageFileAsDataUrl(f);
+      pages.push({ dataUrl, name: f.name.replace(/\.[^.]+$/, '') });
+    }
+    const safeId = 'photo_' + Date.now().toString(36);
+    await launchPhotoStudyReader(pages, safeId, pages.length === 1 ? pages[0].name : `${pages[0].name} (+${pages.length - 1})`);
   } catch (err) {
-    showToast('PDF açılamadı: ' + (err.message || err));
+    showToast('Fotoğraf açılamadı: ' + err.message);
   }
 }
 
-async function launchPdfReaderWithDoc(doc, sourceId, title, startPage = null) {
-  prDoc = doc;
+async function openStudyReaderWithPhotoDataUrl(dataUrl, title = 'Fotoğraf Çalışması', sourceId = '') {
+  if (!dataUrl) {
+    showToast('Çalışılacak fotoğraf bulunamadı.');
+    return;
+  }
+  const sid = sourceId || ('photo_img_' + Date.now().toString(36));
+  await launchPhotoStudyReader([{ dataUrl, name: title }], sid, title);
+}
+
+async function addPhotoPageToActiveStudy(event) {
+  const files = event?.target?.files ? Array.from(event.target.files) : [];
+  if (event?.target) event.target.value = '';
+  const imgFiles = files.filter(f => f.type && f.type.startsWith('image/'));
+  if (imgFiles.length === 0) return;
+
+  if (prMode !== 'photo') {
+    await openPdfReaderFromLocalFile({ target: { files: imgFiles } });
+    return;
+  }
+  for (const f of imgFiles) {
+    const dataUrl = await readImageFileAsDataUrl(f);
+    prPhotoPages.push({ dataUrl, name: f.name.replace(/\.[^.]+$/, '') });
+  }
+  prTotalPages = prPhotoPages.length;
+  document.getElementById('prPageTotalLabel').textContent = `/ ${prTotalPages}`;
+  prPageNum = prTotalPages;
+  await renderPrCurrentPage();
+  showToast(`+${imgFiles.length} fotoğraf eklendi (Toplam ${prTotalPages} sayfa) 🖼️`);
+}
+
+function syncPrModelSelectors() {
+  if (typeof loadGeminiConfig !== 'function') return;
+  const cfg = loadGeminiConfig();
+  if (cfg.cachedModels && cfg.cachedModels.length > 0 && typeof populateModelSelects === 'function') {
+    populateModelSelects(cfg.cachedModels, cfg.model);
+  }
+  const tSel = document.getElementById('prThinkingSelect');
+  if (tSel) tSel.value = cfg.thinking || 'off';
+}
+
+async function launchPhotoStudyReader(pages, sourceId, title) {
+  prMode = 'photo';
+  prDoc = null;
+  prPhotoPages = Array.isArray(pages) ? pages : [];
   prSourceId = sourceId;
+  prBankBookId = '';
+  prTitle = title || 'Fotoğraf Çalışması';
+  prTotalPages = Math.max(1, prPhotoPages.length);
+  prZoom = 1.0;
+  prPageMemory = [];
+  prTutorHistory = [];
+  prLastSummary = null;
+  prLastMindMap = null;
+  prLastFlashcards = [];
+  prQuizState = null;
+  prToc = [];
+
+  const meta = await prDbGet(PR_STORE_META, prSourceId);
+  prBookmarks = Array.isArray(meta?.bookmarks) ? meta.bookmarks : [];
+  prPageNum = 1;
+
+  openPrOverlayChrome();
+  await renderPrCurrentPage();
+}
+
+async function launchPdfReaderWithDoc(doc, sourceId, title, startPage = null, opts = {}) {
+  prMode = 'pdf';
+  prDoc = doc;
+  prPhotoPages = [];
+  prSourceId = sourceId;
+  prBankBookId = opts.bankBookId || '';
   prTitle = title || 'PDF Kitabı';
   prTotalPages = doc.numPages || 1;
   prZoom = 1.0;
@@ -138,24 +251,63 @@ async function launchPdfReaderWithDoc(doc, sourceId, title, startPage = null) {
 
   const meta = await prDbGet(PR_STORE_META, prSourceId);
   prBookmarks = Array.isArray(meta?.bookmarks) ? meta.bookmarks : [];
+  prToc = Array.isArray(opts.initialToc) && opts.initialToc.length > 0
+    ? opts.initialToc
+    : (Array.isArray(meta?.toc) ? meta.toc : []);
+
   const initPage = startPage ? Number(startPage) : (meta?.lastPage || 1);
   prPageNum = Math.max(1, Math.min(prTotalPages, Math.round(initPage)));
 
-  document.getElementById('prBookTitle').textContent = prTitle;
+  openPrOverlayChrome();
+  await renderPrCurrentPage();
+
+  // Eğer PDF'in yerleşik PDF Outline'ı varsa anında (ücretsiz) konu haritası çıkar!
+  if (prToc.length === 0) {
+    const outlineToc = await extractBuiltInPdfOutline(prDoc);
+    if (outlineToc.length > 0) {
+      prToc = outlineToc;
+      await savePrMeta();
+      renderPrTocPopover();
+      showToast(`🗂️ ${prToc.length} başlıklı konu haritası hazır!`);
+    }
+  }
+}
+
+function openPrOverlayChrome() {
+  document.getElementById('prBookTitle').textContent = (prMode === 'photo' ? '🖼️ ' : '📖 ') + prTitle;
   document.getElementById('prPageTotalLabel').textContent = `/ ${prTotalPages}`;
+  const tocBtn = document.getElementById('prTocToggleBtn');
+  if (tocBtn) tocBtn.style.display = prMode === 'pdf' ? 'inline-flex' : 'none';
+  const addPhotoBtn = document.getElementById('prAddPhotoBtn');
+  if (addPhotoBtn) addPhotoBtn.style.display = prMode === 'photo' ? 'inline-flex' : 'none';
+  document.getElementById('prTocDrawer')?.classList.remove('open');
+
   document.getElementById('pdfReaderOverlay').classList.add('open');
   document.body.style.overflow = 'hidden';
 
   if (typeof toggleChat === 'function') toggleChat(false);
+  syncPrModelSelectors();
   bindPrCanvasEvents();
   setPrTool('pen');
   switchPrAiTab('tutor');
+  renderPrTocPopover();
   renderPrTutorMessages();
-  await renderPrCurrentPage();
+  if (typeof renderCompanion === 'function') renderCompanion();
+}
+
+async function savePrMeta() {
+  if (!prSourceId) return;
+  await prDbPut(PR_STORE_META, {
+    id: prSourceId,
+    lastPage: prPageNum,
+    bookmarks: prBookmarks,
+    toc: prToc
+  });
 }
 
 function closePdfReader() {
   document.getElementById('pdfReaderOverlay')?.classList.remove('open');
+  document.getElementById('prTocDrawer')?.classList.remove('open');
   document.body.style.overflow = '';
 }
 
@@ -165,6 +317,8 @@ function togglePrAiPanel(forceOpen = null) {
   const next = forceOpen !== null ? forceOpen : !panel.classList.contains('open');
   panel.classList.toggle('open', next);
   if (next) {
+    syncPrModelSelectors();
+    if (typeof renderCompanion === 'function') renderCompanion();
     setTimeout(() => document.getElementById('prTutorInput')?.focus(), 80);
   }
 }
@@ -178,7 +332,149 @@ function switchPrAiTab(tab) {
 }
 
 // =========================================================
-// 3. SAYFA RENDER, METİN ÇIKARMA & ÇOK SAYFALI HAFIZA
+// 2B. KONU HARİTASI (YERLEŞİK OUTLINE + AI OTOMATİK ÇIKARIM)
+// =========================================================
+async function extractBuiltInPdfOutline(doc) {
+  if (!doc || typeof doc.getOutline !== 'function') return [];
+  try {
+    const outline = await doc.getOutline();
+    if (!Array.isArray(outline) || outline.length === 0) return [];
+    const items = [];
+    const walk = async (nodes) => {
+      for (const node of nodes) {
+        if (items.length >= 60) break;
+        try {
+          let dest = node.dest;
+          if (typeof dest === 'string') dest = await doc.getDestination(dest);
+          if (Array.isArray(dest) && dest[0]) {
+            const pageIdx = await doc.getPageIndex(dest[0]);
+            const title = String(node.title || '').trim();
+            if (title) items.push({ topic: title, startPage: pageIdx + 1, endPage: pageIdx + 1 });
+          }
+        } catch (e) {}
+        if (Array.isArray(node.items) && node.items.length > 0 && items.length < 60) {
+          await walk(node.items);
+        }
+      }
+    };
+    await walk(outline);
+    for (let i = 0; i < items.length; i++) {
+      items[i].endPage = i < items.length - 1
+        ? Math.max(items[i].startPage, items[i + 1].startPage - 1)
+        : (doc.numPages || items[i].startPage);
+    }
+    return items;
+  } catch (e) {
+    return [];
+  }
+}
+
+async function autoExtractPdfTocForDoc(doc, title = 'PDF', maxScanPages = 6) {
+  const builtIn = await extractBuiltInPdfOutline(doc);
+  if (builtIn.length >= 2) return builtIn;
+
+  if (typeof geminiGenerateJsonWithFallback !== 'function') return [];
+  const total = doc.numPages || 1;
+  const scanEnd = Math.min(total, Math.max(2, maxScanPages));
+  const parts = [];
+  let textDump = '';
+
+  for (let p = 1; p <= scanEnd; p++) {
+    const page = await doc.getPage(p);
+    const txt = await extractPdfPageTextSafe(page);
+    if (txt.length >= 120) {
+      textDump += `\n[PDF Sayfa ${p}]:\n${txt.slice(0, 2200)}\n`;
+    } else {
+      const vp1 = page.getViewport({ scale: 1 });
+      const scale = Math.min(1.5, Math.max(0.8, 900 / vp1.width));
+      const vp = page.getViewport({ scale });
+      const c = document.createElement('canvas');
+      c.width = Math.round(vp.width);
+      c.height = Math.round(vp.height);
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      parts.push({ text: `PDF Sayfa ${p}:` });
+      parts.push({ inline_data: { mime_type: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.7).split(',')[1] } });
+    }
+  }
+
+  parts.push({
+    text: `Bu sayfalar "${title}" (toplam ${total} sayfa) PDF kitabının ilk sayfalarıdır.
+İçindekiler / üniteler / ana konular listesini ve başlangıç-bitiş sayfa numaralarını çıkar.
+Eğer kitapta belirgin bir İçindekiler sayfası yoksa bile görülen ana bölüm başlıklarını çıkar.
+SADECE geçerli JSON döndür:
+{"topics":[{"topic":"Ünite / Konu Adı","startPage":1,"endPage":12}]}`
+  });
+
+  const aiRes = await geminiGenerateJsonWithFallback(parts, { temperature: 0.1 });
+  let cleaned = String(aiRes.text || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
+  const fb = cleaned.indexOf('{'); const lb = cleaned.lastIndexOf('}');
+  if (fb !== -1 && lb > fb) cleaned = cleaned.slice(fb, lb + 1);
+  const parsed = JSON.parse(cleaned);
+  return (Array.isArray(parsed.topics) ? parsed.topics : [])
+    .map(t => ({
+      topic: String(t.topic || '').trim(),
+      startPage: Math.max(1, Math.min(total, Number(t.startPage) || 1)),
+      endPage: Math.max(1, Math.min(total, Number(t.endPage) || Number(t.startPage) || 1))
+    }))
+    .filter(t => t.topic);
+}
+
+function togglePrTocDrawer() {
+  const dr = document.getElementById('prTocDrawer');
+  if (!dr) return;
+  dr.classList.toggle('open');
+  if (dr.classList.contains('open')) renderPrTocPopover();
+}
+
+function renderPrTocPopover() {
+  const listEl = document.getElementById('prTocList');
+  if (!listEl) return;
+  if (!Array.isArray(prToc) || prToc.length === 0) {
+    listEl.innerHTML = `
+      <div style="text-align:center; padding:14px 8px; font-size:12px; color:var(--text-muted);">
+        Bu PDF için henüz konu haritası çıkarılmadı.<br>Yukarıdaki <b>"✨ Otomatik Çıkar"</b> butonuna basarak ilk sayfalardan içindekileri anında çıkarabilirsin.
+      </div>
+    `;
+    return;
+  }
+  listEl.innerHTML = prToc.map(t => `
+    <button type="button" class="pr-toc-item ${prPageNum >= t.startPage && prPageNum <= t.endPage ? 'active' : ''}" onclick="goPrPage(${t.startPage}); document.getElementById('prTocDrawer').classList.remove('open');">
+      <span style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(t.topic)}</span>
+      <span class="badge">s.${t.startPage}</span>
+    </button>
+  `).join('');
+}
+
+async function runPrAutoExtractToc() {
+  if (prMode !== 'pdf' || !prDoc) return;
+  const btn = document.getElementById('prTocExtractBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Çıkarılıyor...'; }
+  try {
+    const topics = await autoExtractPdfTocForDoc(prDoc, prTitle, 6);
+    if (topics.length === 0) {
+      showToast('İlk sayfalarda içindekiler bulunamadı.');
+    } else {
+      prToc = topics;
+      await savePrMeta();
+      if (prBankBookId && typeof pdfBooksCache !== 'undefined' && typeof pdfDbPut === 'function') {
+        const b = pdfBooksCache.find(x => x.id === prBankBookId);
+        if (b) { b.toc = topics; await pdfDbPut(PDF_STORE_BOOKS, b); }
+      }
+      renderPrTocPopover();
+      showToast(`🗂️ ${topics.length} konuluk harita çıkarıldı!`);
+    }
+  } catch (err) {
+    showToast('Konu haritası çıkarılamadı: ' + err.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '✨ Otomatik Çıkar'; }
+  }
+}
+
+// =========================================================
+// 3. SAYFA RENDER (PDF + FOTOĞRAF), METİN ÇIKARMA & 4 SAYFALIK HAFIZA
 // =========================================================
 async function extractPdfPageTextSafe(page) {
   try {
@@ -206,15 +502,22 @@ function pushPageToRollingMemory(pageNum, text, thumbUrl) {
   }
 }
 
+function prLoadImageElement(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('Görsel yüklenemedi'));
+    img.src = src;
+  });
+}
+
 async function renderPrCurrentPage() {
-  if (!prDoc) return;
   const pageInput = document.getElementById('prPageInput');
   if (pageInput) {
     pageInput.value = String(prPageNum);
     pageInput.max = String(prTotalPages);
   }
 
-  // Update range defaults in NotebookLM & Quiz tabs
   const setRangeDefaults = (sId, eId) => {
     const sEl = document.getElementById(sId);
     const eEl = document.getElementById(eId);
@@ -231,48 +534,67 @@ async function renderPrCurrentPage() {
     bmBtn.classList.toggle('btn-soft', isBm);
   }
 
-  await prDbPut(PR_STORE_META, { id: prSourceId, lastPage: prPageNum, bookmarks: prBookmarks });
-
-  const page = await prDoc.getPage(prPageNum);
-  const vp1 = page.getViewport({ scale: 1 });
-  const baseTargetW = Math.min(980, Math.max(640, (window.innerWidth - 60) * 1.15));
-  const scale = Math.min(2.4, Math.max(0.9, (baseTargetW / vp1.width) * prZoom));
-  const viewport = page.getViewport({ scale });
+  await savePrMeta();
 
   const pdfCanvas = document.getElementById('prPdfCanvas');
   const inkCanvas = document.getElementById('prInkCanvas');
   const stage = document.getElementById('prPageStage');
   if (!pdfCanvas || !inkCanvas || !stage) return;
 
-  pdfCanvas.width = Math.round(viewport.width);
-  pdfCanvas.height = Math.round(viewport.height);
-  const ctx = pdfCanvas.getContext('2d');
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, pdfCanvas.width, pdfCanvas.height);
+  if (prMode === 'photo') {
+    const curPhoto = prPhotoPages[prPageNum - 1];
+    if (!curPhoto) return;
+    const img = await prLoadImageElement(curPhoto.dataUrl);
+    const maxW = 1400;
+    const scale = img.naturalWidth > maxW ? (maxW / img.naturalWidth) : 1;
+    pdfCanvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    pdfCanvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const ctx = pdfCanvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, pdfCanvas.width, pdfCanvas.height);
+    ctx.drawImage(img, 0, 0, pdfCanvas.width, pdfCanvas.height);
 
-  await page.render({ canvasContext: ctx, viewport }).promise;
+    prCurrentPageDataUrl = curPhoto.dataUrl;
+    prCurrentPageText = '';
+    pushPageToRollingMemory(prPageNum, '', curPhoto.dataUrl);
 
-  // Capture image + text for AI Tutor rolling memory
-  prCurrentPageDataUrl = pdfCanvas.toDataURL('image/jpeg', 0.78);
-  prCurrentPageText = await extractPdfPageTextSafe(page);
+    const baseDisplayW = Math.min(860, window.innerWidth - 44);
+    stage.style.width = `${Math.round(baseDisplayW * prZoom)}px`;
+  } else {
+    if (!prDoc) return;
+    const page = await prDoc.getPage(prPageNum);
+    const vp1 = page.getViewport({ scale: 1 });
+    const baseTargetW = Math.min(980, Math.max(640, (window.innerWidth - 60) * 1.15));
+    const scale = Math.min(2.4, Math.max(0.9, (baseTargetW / vp1.width) * prZoom));
+    const viewport = page.getViewport({ scale });
 
-  // Compact thumbnail for older memory slots (when PDF is scanned / low text)
-  let thumbUrl = '';
-  if (prCurrentPageText.length < 180) {
-    const tc = document.createElement('canvas');
-    const ratio = Math.min(1, 680 / pdfCanvas.width);
-    tc.width = Math.round(pdfCanvas.width * ratio);
-    tc.height = Math.round(pdfCanvas.height * ratio);
-    tc.getContext('2d').drawImage(pdfCanvas, 0, 0, tc.width, tc.height);
-    thumbUrl = tc.toDataURL('image/jpeg', 0.62);
+    pdfCanvas.width = Math.round(viewport.width);
+    pdfCanvas.height = Math.round(viewport.height);
+    const ctx = pdfCanvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, pdfCanvas.width, pdfCanvas.height);
+
+    await page.render({ canvasContext: ctx, viewport }).promise;
+
+    prCurrentPageDataUrl = pdfCanvas.toDataURL('image/jpeg', 0.78);
+    prCurrentPageText = await extractPdfPageTextSafe(page);
+
+    let thumbUrl = '';
+    if (prCurrentPageText.length < 180) {
+      const tc = document.createElement('canvas');
+      const ratio = Math.min(1, 680 / pdfCanvas.width);
+      tc.width = Math.round(pdfCanvas.width * ratio);
+      tc.height = Math.round(pdfCanvas.height * ratio);
+      tc.getContext('2d').drawImage(pdfCanvas, 0, 0, tc.width, tc.height);
+      thumbUrl = tc.toDataURL('image/jpeg', 0.62);
+    }
+    pushPageToRollingMemory(prPageNum, prCurrentPageText, thumbUrl);
+
+    stage.style.width = `${Math.round(vp1.width * Math.min(1.6, Math.max(0.65, (Math.min(860, window.innerWidth - 44) / vp1.width) * prZoom)))}px`;
   }
-  pushPageToRollingMemory(prPageNum, prCurrentPageText, thumbUrl);
 
-  // Load saved strokes for this page
   const savedInk = await prDbGet(PR_STORE_INK, `${prSourceId}::${prPageNum}`);
   prStrokes = Array.isArray(savedInk?.strokes) ? savedInk.strokes : [];
-
-  stage.style.width = `${Math.round(vp1.width * Math.min(1.6, Math.max(0.65, (Math.min(860, window.innerWidth - 44) / vp1.width) * prZoom)))}px`;
   syncPrInkCanvasSize();
 
   const ws = document.getElementById('prCanvasScroll');
@@ -280,7 +602,7 @@ async function renderPrCurrentPage() {
 }
 
 function goPrPage(nextPage) {
-  if (!prDoc) return;
+  if (prMode === 'pdf' && !prDoc) return;
   const clamped = Math.max(1, Math.min(prTotalPages, Math.round(Number(nextPage) || 1)));
   if (clamped === prPageNum) return;
   prPageNum = clamped;
@@ -303,7 +625,7 @@ async function togglePrBookmark() {
     prBookmarks.sort((a, b) => a - b);
     showToast(`Sayfa ${prPageNum} yer imlerine eklendi ⭐`);
   }
-  await prDbPut(PR_STORE_META, { id: prSourceId, lastPage: prPageNum, bookmarks: prBookmarks });
+  await savePrMeta();
   const bmBtn = document.getElementById('prBookmarkBtn');
   if (bmBtn) {
     const isBm = prBookmarks.includes(prPageNum);
@@ -471,7 +793,8 @@ function bindPrCanvasEvents() {
 }
 
 // =========================================================
-// 5. ÇOK SAYFALI HAFIZALI AI EĞİTMEN ("BU SAYFADA ASİSTANLA ÇALIŞ")
+// 5. TAM YETKİLİ & ÇOK SAYFALI HAFIZALI AI EĞİTMEN
+//    (PDF/Fotoğraftan çıkmadan Özel Alanlara, Kelime Kutuna, Programa, Not Defterine müdahale eder!)
 // =========================================================
 function studyCurrentPageWithAssistant(quickPrompt = '') {
   togglePrAiPanel(true);
@@ -483,6 +806,19 @@ function studyCurrentPageWithAssistant(quickPrompt = '') {
   }
 }
 
+function openPrTutorVisualLightbox(idx) {
+  const m = prTutorHistory[idx];
+  if (!m || !m.generatedVisual || typeof openVisualLightbox !== 'function') return;
+  const v = m.generatedVisual;
+  openVisualLightbox(v.kind === 'image' ? 'image' : 'svg', v.kind === 'image' ? v.dataUrl : v.svg, v.title || 'AI Görseli');
+}
+
+function openPrTutorMindMapLightbox(idx) {
+  const m = prTutorHistory[idx];
+  if (!m || !m.generatedMindMap || typeof openVisualLightbox !== 'function' || typeof renderMindMapSVG !== 'function') return;
+  openVisualLightbox('svg', renderMindMapSVG(m.generatedMindMap), m.generatedMindMap.root);
+}
+
 function renderPrTutorMessages() {
   const box = document.getElementById('prTutorMessages');
   if (!box) return;
@@ -490,17 +826,32 @@ function renderPrTutorMessages() {
     const name = state?.companion?.name || 'Hana';
     box.innerHTML = `
       <div class="msg msg-bot">
-        Merhaba! Ben ${esc(name)} 📖<br>Şu an <b>${esc(prTitle)}</b> kitabının <b>${prPageNum}. sayfasını</b> canlı olarak görüyorum ve son gezdiğin birkaç sayfayı da aklımda tutuyorum.<br>Aşağıdaki hızlı butonlara basabilir ya da bu sayfayla ilgili istediğini sorabilirsin!
+        Merhaba! Ben ${esc(name)} 📖<br>Şu an <b>${esc(prTitle)}</b> — <b>${prPageNum}. sayfayı</b> canlı olarak görüyorum ve son 4 sayfayı aklımda tutuyorum.<br>Benden sayfayı anlatmamı isteyebilir, hatta buradan çıkmadan <b>"Bu kelimeyi İngilizce notlarıma/kelime kutuma kaydet"</b> veya <b>"Programıma ekle"</b> diyebilirsin!
       </div>
     `;
     return;
   }
-  box.innerHTML = prTutorHistory.map((m, idx) => `
-    <div class="msg ${m.role === 'user' ? 'msg-user' : 'msg-bot'}">
-      ${esc(m.text)}
-      ${m.role === 'model' ? `<div style="margin-top:6px;"><button type="button" class="btn btn-sm" style="min-height:24px; padding:2px 8px; font-size:11px;" onclick="savePrTutorReplyToNotebook(${idx})">📓 Not Defterine Kaydet</button></div>` : ''}
-    </div>
-  `).join('');
+  box.innerHTML = prTutorHistory.map((m, idx) => {
+    const actHtml = (m.role === 'model' && Array.isArray(m.actionLogs) && m.actionLogs.length > 0)
+      ? `<div class="msg-action-log">⚡ Uygulandı: ${esc(m.actionLogs.join(' • '))}</div>`
+      : '';
+
+    let richHtml = '';
+    if (m.role === 'model' && m.generatedMindMap && typeof renderMindMapSVG === 'function') {
+      richHtml += `<div class="msg-visual-box" onclick="openPrTutorMindMapLightbox(${idx})">${renderMindMapSVG(m.generatedMindMap)}</div>`;
+    }
+    if (m.role === 'model' && m.generatedVisual) {
+      const v = m.generatedVisual;
+      richHtml += `<div class="msg-visual-box" onclick="openPrTutorVisualLightbox(${idx})">${v.kind === 'image' ? `<img src="${v.dataUrl}">` : v.svg}</div>`;
+    }
+
+    return `
+      <div class="msg ${m.role === 'user' ? 'msg-user' : 'msg-bot'}">
+        ${esc(m.text)}${richHtml}${actHtml}
+        ${m.role === 'model' ? `<div style="margin-top:6px;"><button type="button" class="btn btn-sm" style="min-height:24px; padding:2px 8px; font-size:11px;" onclick="savePrTutorReplyToNotebook(${idx})">📓 Deftere Kaydet</button></div>` : ''}
+      </div>
+    `;
+  }).join('');
   box.scrollTop = box.scrollHeight;
 }
 
@@ -511,7 +862,9 @@ function savePrTutorReplyToNotebook(idx) {
     notebook: prTitle,
     title: `${prTitle} — s.${prPageNum} Çalışma Notu`,
     content: m.text,
-    tags: ['PDF', `s.${prPageNum}`]
+    tags: [prMode === 'photo' ? 'Fotoğraf' : 'PDF', `s.${prPageNum}`],
+    mindMap: m.generatedMindMap || null,
+    visual: m.generatedVisual || null
   });
   showToast('Not Defterine kaydedildi! 📓✨');
 }
@@ -536,6 +889,7 @@ async function sendPrTutorMessage(userText) {
   prTutorHistory.push({ role: 'user', text: userText });
   renderPrTutorMessages();
   prTutorBusy = true;
+  if (typeof setCompanionMood === 'function') setCompanionMood('thinking', 0);
 
   const box = document.getElementById('prTutorMessages');
   const typing = document.createElement('div');
@@ -552,31 +906,40 @@ async function sendPrTutorMessage(userText) {
 
     const priorPages = prPageMemory.filter(m => m.pageNum !== prPageNum);
     const memoryTextBlock = priorPages.length > 0
-      ? priorPages.map(m => `[Önceki Sayfa s.${m.pageNum}]: ${m.text || '(Görsel sayfa - aşağıda eklendi)'}`).join('\n')
+      ? priorPages.map(m => `[Önceki Sayfa s.${m.pageNum}]: ${m.text || '(Görsel sayfa)'}`).join('\n')
       : 'Henüz önceki sayfa yok.';
 
-    const systemPrompt = `Sen "${name}" adlı canlı çalışma arkadaşısın. Şu an öğrenciyle birlikte "${prTitle}" adlı PDF kitabının ${prPageNum}. sayfası (toplam ${prTotalPages} sayfa) üzerinde çalışıyorsun.
-Kişilik:
+    const wsInfo = typeof getWorkspacesPromptSummary === 'function' ? getWorkspacesPromptSummary() : '';
+    const nbInfo = typeof getNotebooksPromptSummary === 'function' ? getNotebooksPromptSummary() : '';
+    const actionsSpec = typeof getAssistantActionsPromptSpec === 'function' ? getAssistantActionsPromptSpec() : '';
+
+    const systemPrompt = `Sen "${name}" adlı canlı çalışma arkadaşısın. Şu an öğrenciyle birlikte "${prTitle}" (${prMode === 'photo' ? 'Fotoğraf' : 'PDF'}) kaynağının ${prPageNum}. sayfası (toplam ${prTotalPages} sayfa) üzerinde çalışıyorsun.
+
+KİŞİLİK:
 ${persona}
 
-ÖNCEKİ SAYFA HAFIZAN (Bağlamı kaybetme, önceki sayfalara atıf yapabilirsin):
+ÖNCEKİ SAYFA HAFIZAN (Son 4 sayfa bağlamı):
 ${memoryTextBlock}
 
+${wsInfo ? 'ÖZEL ALANLAR (Buradan çıkmadan kelime/not/madde ekleyebilirsin!):\n' + wsInfo + '\n' : ''}
+${nbInfo ? 'NOT DEFTERLERİ:\n' + nbInfo + '\n' : ''}
+
 KURALLAR:
-- Öğrencinin şu an açık olan ${prPageNum}. sayfasının görselini ve metnini doğrudan görüyorsun.
-- İngilizce/dil kitabıysa kelimeleri, gramer kurallarını, örnek cümleleri ve alıştırmaları açık ve öğretici anlat.
-- Soru/alıştırma sorulduysa adım adım net çöz.
-- Doğal, sıcak ve sade Türkçe yaz; gereksiz JSON etiketi ekleme.`;
+- Öğrencinin açık olan ${prPageNum}. sayfasını görsel ve metin olarak doğrudan görüyorsun.
+- Öğrenci bu sayfadan bir kelimeyi, notu, görevi veya zihin haritasını herhangi bir Özel Alana (örn. İngilizce Kelime Notları, To-Do, sayaç) veya Not Defterine ya da Haftalık Programa kaydetmeni isterse HEMEN aşağıdaki actions içine koyup uygula!
+- Cevabını normal metin olarak yaz ve EN SONUNA tek satır gizli komut etiketi ekle:
+  [[CMD:{"mood":"happy","actions":[]}]]
+- Geçerli mood: "normal","happy","excited","laughing","love","affectionate","playful","smug","shy","surprised","pouting","angry","focus","thinking","sad","sleepy".
+
+${actionsSpec}`;
 
     const parts = [];
-    // Attach compact thumbs of up to 2 recent scanned pages without text
     for (const pm of priorPages.slice(-2)) {
       if (pm.thumbUrl && pm.thumbUrl.includes(',')) {
         parts.push({ text: `Önceki sayfa görseli (Sayfa ${pm.pageNum}):` });
         parts.push({ inline_data: { mime_type: 'image/jpeg', data: pm.thumbUrl.split(',')[1] } });
       }
     }
-    // Attach current page full clarity image
     if (prCurrentPageDataUrl && prCurrentPageDataUrl.includes(',')) {
       parts.push({ text: `ŞU AN AÇIK OLAN SAYFA (Sayfa ${prPageNum}):` });
       parts.push({ inline_data: { mime_type: 'image/jpeg', data: prCurrentPageDataUrl.split(',')[1] } });
@@ -590,10 +953,18 @@ KURALLAR:
       text: `${recentChat ? 'Önceki Sohbet:\n' + recentChat + '\n\n' : ''}Öğrencinin Şu Anki Sorusu / İsteği:\n${userText}`
     });
 
-    const candidates = await getGeminiFallbackCandidates('');
-    let reply = '';
+    const chosenModel = document.getElementById('prModelSelect')?.value || cfg.model || '';
+    const candidates = await getGeminiFallbackCandidates(chosenModel);
+    let rawReply = '';
+
     for (let i = 0; i < candidates.length; i++) {
       const modelId = candidates[i];
+      const genCfg = { temperature: 0.5 };
+      const thinkLvl = document.getElementById('prThinkingSelect')?.value || cfg.thinking || 'off';
+      if (typeof buildThinkingConfig === 'function') {
+        const tc = buildThinkingConfig(modelId, thinkLvl);
+        if (tc) genCfg.thinkingConfig = tc;
+      }
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
       const res = await fetch(url, {
         method: 'POST',
@@ -601,23 +972,66 @@ KURALLAR:
         body: JSON.stringify({
           system_instruction: { parts: [{ text: systemPrompt }] },
           contents: [{ role: 'user', parts }],
-          generationConfig: { temperature: 0.45 }
+          generationConfig: genCfg,
+          safetySettings: typeof buildGeminiSafetySettings === 'function' ? buildGeminiSafetySettings(false) : undefined
         })
       });
       if (res.ok) {
         const data = await res.json();
         const outParts = data?.candidates?.[0]?.content?.parts || [];
         const txtPart = outParts.find(p => !p.thought && typeof p.text === 'string') || outParts.find(p => typeof p.text === 'string');
-        if (txtPart?.text) { reply = txtPart.text.trim(); break; }
+        if (txtPart?.text) { rawReply = txtPart.text.trim(); break; }
+      } else if (res.status === 400 && i === 0) {
+        // Retry without thinkingConfig/strict safety if model rejected it
+        const retryRes = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            system_instruction: { parts: [{ text: systemPrompt }] },
+            contents: [{ role: 'user', parts }],
+            generationConfig: { temperature: 0.5 }
+          })
+        });
+        if (retryRes.ok) {
+          const data = await retryRes.json();
+          const outParts = data?.candidates?.[0]?.content?.parts || [];
+          const txtPart = outParts.find(p => !p.thought && typeof p.text === 'string') || outParts.find(p => typeof p.text === 'string');
+          if (txtPart?.text) { rawReply = txtPart.text.trim(); break; }
+        }
       } else if (i === candidates.length - 1) {
         const err = await res.json().catch(() => ({}));
         throw new Error(err?.error?.message || `HTTP ${res.status}`);
       }
     }
 
-    prTutorHistory.push({ role: 'model', text: reply || 'Bu sayfayı inceledim, başka ne sorarsın?' });
+    const { visible, cmd } = typeof splitVisibleAndCmd === 'function'
+      ? splitVisibleAndCmd(rawReply)
+      : { visible: rawReply, cmd: null };
+    const replyText = (visible || '').trim() || 'İşlemi tamamladım! ✨';
+
+    let actionLogs = [];
+    let generatedVisual = null;
+    let generatedMindMap = null;
+    if (cmd && Array.isArray(cmd.actions) && cmd.actions.length > 0 && typeof executeAssistantActionsBatch === 'function') {
+      const actRes = await executeAssistantActionsBatch(cmd.actions, {
+        replyText,
+        imageDataUrl: prCurrentPageDataUrl
+      });
+      actionLogs = Array.isArray(actRes.logs) ? actRes.logs : [];
+      generatedVisual = actRes.generatedVisual || null;
+      generatedMindMap = actRes.generatedMindMap || null;
+    }
+
+    const nextMood = cmd && typeof VALID_COMPANION_MOODS !== 'undefined' && VALID_COMPANION_MOODS.includes(cmd.mood)
+      ? cmd.mood
+      : 'happy';
+    if (typeof setCompanionMood === 'function') setCompanionMood(nextMood, 5200);
+    if (typeof triggerCompanionTalking === 'function') triggerCompanionTalking(1600);
+
+    prTutorHistory.push({ role: 'model', text: replyText, actionLogs, generatedVisual, generatedMindMap });
     if (prTutorHistory.length > 30) prTutorHistory = prTutorHistory.slice(-30);
   } catch (err) {
+    if (typeof setCompanionMood === 'function') setCompanionMood('sad', 3000);
     prTutorHistory.push({ role: 'model', text: '⚠️ Yanıt alınamadı: ' + (err.message || 'Bağlantını kontrol et.') });
   } finally {
     prTutorBusy = false;
@@ -627,10 +1041,9 @@ KURALLAR:
 }
 
 // =========================================================
-// 6. NOTEBOOKLM STÜDYO (SAYFA ARALIĞINDAN ÖZET, ZİHİN HARİTASI, KARTLAR, TEST)
+// 6. NOTEBOOKLM STÜDYO (PDF + FOTOĞRAFTAN ÖZET, ZİHİN HARİTASI, KART, TEST)
 // =========================================================
 async function collectPdfPagesPayload(startPg, endPg, maxPages = 8) {
-  if (!prDoc) throw new Error('Açık PDF yok.');
   const s = Math.max(1, Math.min(prTotalPages, Number(startPg) || prPageNum));
   const e = Math.max(s, Math.min(prTotalPages, Number(endPg) || s));
   if (e - s + 1 > maxPages) {
@@ -639,13 +1052,25 @@ async function collectPdfPagesPayload(startPg, endPg, maxPages = 8) {
 
   const parts = [];
   let combinedText = '';
+
+  if (prMode === 'photo') {
+    for (let p = s; p <= e; p++) {
+      const ph = prPhotoPages[p - 1];
+      if (ph && ph.dataUrl && ph.dataUrl.includes(',')) {
+        parts.push({ text: `Fotoğraf Sayfa ${p}:` });
+        parts.push({ inline_data: { mime_type: 'image/jpeg', data: ph.dataUrl.split(',')[1] } });
+      }
+    }
+    return { start: s, end: e, parts, combinedText };
+  }
+
+  if (!prDoc) throw new Error('Açık PDF yok.');
   for (let p = s; p <= e; p++) {
     const page = await prDoc.getPage(p);
     const txt = await extractPdfPageTextSafe(page);
     if (txt.length >= 160) {
       combinedText += `\n--- Sayfa ${p} ---\n${txt.slice(0, 3200)}\n`;
     } else {
-      // Scanned or image-rich page: render JPEG so Gemini reads visually!
       const vp1 = page.getViewport({ scale: 1 });
       const scale = Math.min(1.6, Math.max(0.8, 920 / vp1.width));
       const vp = page.getViewport({ scale });
@@ -673,9 +1098,10 @@ async function runPrNotebookLmSummary() {
 
   try {
     const payload = await collectPdfPagesPayload(s, e, 8);
+    const chosenModel = document.getElementById('prModelSelect')?.value || '';
     const parts = [...payload.parts, {
       text: `Sen NotebookLM tarzında çalışan üst düzey bir ders çalışma asistanısın.
-"${prTitle}" kitabının ${payload.start}–${payload.end}. sayfalarını analiz et ve kapsamlı ama akıcı bir çalışma rehberi çıkar.
+"${prTitle}" kaynağının ${payload.start}–${payload.end}. sayfalarını analiz et ve kapsamlı ama akıcı bir çalışma rehberi çıkar.
 ${payload.combinedText ? 'Sayfa Metinleri:\n' + payload.combinedText : ''}
 
 SADECE geçerli JSON döndür:
@@ -688,7 +1114,7 @@ SADECE geçerli JSON döndür:
 }`
     }];
 
-    const aiRes = await geminiGenerateJsonWithFallback(parts, { temperature: 0.25 });
+    const aiRes = await geminiGenerateJsonWithFallback(parts, { temperature: 0.25, preferredModel: chosenModel });
     let cleaned = String(aiRes.text || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
     const fb = cleaned.indexOf('{'); const lb = cleaned.lastIndexOf('}');
     if (fb !== -1 && lb > fb) cleaned = cleaned.slice(fb, lb + 1);
@@ -737,10 +1163,10 @@ function savePrSummaryToNotebook() {
     notebook: prTitle,
     title: `${prLastSummary.title || prTitle} (${prLastSummary.range})`,
     content: lines,
-    tags: ['PDF Özeti', prLastSummary.range],
+    tags: [prMode === 'photo' ? 'Fotoğraf Özeti' : 'PDF Özeti', prLastSummary.range],
     mindMap: prLastMindMap || null
   });
-  showToast('PDF özeti Not Defterine kaydedildi! 📓✨');
+  showToast('Özet Not Defterine kaydedildi! 📓✨');
 }
 
 async function runPrNotebookLmMindMap() {
@@ -751,13 +1177,14 @@ async function runPrNotebookLmMindMap() {
 
   try {
     const payload = await collectPdfPagesPayload(s, e, 6);
+    const chosenModel = document.getElementById('prModelSelect')?.value || '';
     const parts = [...payload.parts, {
-      text: `"${prTitle}" kitabının ${payload.start}–${payload.end}. sayfaları için net, Türkçe bir Zihin Haritası (Mind Map) çıkar.
+      text: `"${prTitle}" kaynağının ${payload.start}–${payload.end}. sayfaları için net, Türkçe bir Zihin Haritası (Mind Map) çıkar.
 ${payload.combinedText ? 'Sayfa Metinleri:\n' + payload.combinedText : ''}
 SADECE geçerli JSON döndür:
 {"root":"Ana Konu","branches":[{"title":"Dal 1","color":"#e15b91","children":["Alt madde 1","Alt madde 2"]}]}`
     }];
-    const aiRes = await geminiGenerateJsonWithFallback(parts, { temperature: 0.25 });
+    const aiRes = await geminiGenerateJsonWithFallback(parts, { temperature: 0.25, preferredModel: chosenModel });
     let cleaned = String(aiRes.text || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
     const fb = cleaned.indexOf('{'); const lb = cleaned.lastIndexOf('}');
     if (fb !== -1 && lb > fb) cleaned = cleaned.slice(fb, lb + 1);
@@ -789,7 +1216,7 @@ function savePrMindMapToNotebook(s, e) {
   saveStructuredNoteToNotebook({
     notebook: prTitle,
     title: `${prLastMindMap.root} — Zihin Haritası (s.${s}-${e})`,
-    content: `${prTitle} kitabının ${s}-${e}. sayfalarından çıkarılan zihin haritası.`,
+    content: `${prTitle} kaynağının ${s}-${e}. sayfalarından çıkarılan zihin haritası.`,
     tags: ['Zihin Haritası', `s.${s}-${e}`],
     mindMap: prLastMindMap
   });
@@ -804,13 +1231,14 @@ async function runPrNotebookLmFlashcards() {
 
   try {
     const payload = await collectPdfPagesPayload(s, e, 6);
+    const chosenModel = document.getElementById('prModelSelect')?.value || '';
     const parts = [...payload.parts, {
-      text: `"${prTitle}" kitabının ${payload.start}–${payload.end}. sayfalarından ezberlemeye/tekrara uygun 8 adet Bilgi Kartı (Flashcard) oluştur.
+      text: `"${prTitle}" kaynağının ${payload.start}–${payload.end}. sayfalarından ezberlemeye/tekrara uygun 8 adet Bilgi Kartı (Flashcard) oluştur.
 ${payload.combinedText ? 'Sayfa Metinleri:\n' + payload.combinedText : ''}
 SADECE geçerli JSON döndür:
 {"cards":[{"front":"Soru / Kelime / Kavram","back":"Net cevap / Türkçe anlamı / Kısa örnek"}]}`
     }];
-    const aiRes = await geminiGenerateJsonWithFallback(parts, { temperature: 0.3 });
+    const aiRes = await geminiGenerateJsonWithFallback(parts, { temperature: 0.3, preferredModel: chosenModel });
     let cleaned = String(aiRes.text || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
     const fb = cleaned.indexOf('{'); const lb = cleaned.lastIndexOf('}');
     if (fb !== -1 && lb > fb) cleaned = cleaned.slice(fb, lb + 1);
@@ -848,8 +1276,9 @@ async function runPrGenerateQuiz() {
 
   try {
     const payload = await collectPdfPagesPayload(s, e, 8);
+    const chosenModel = document.getElementById('prModelSelect')?.value || '';
     const parts = [...payload.parts, {
-      text: `"${prTitle}" kitabının ${payload.start}–${payload.end}. sayfalarındaki bilgilere dayanarak ${count} adet özgün, kaliteli çoktan seçmeli test sorusu oluştur. Zorluk: ${diff}.
+      text: `"${prTitle}" kaynağının ${payload.start}–${payload.end}. sayfalarındaki bilgilere dayanarak ${count} adet özgün, kaliteli çoktan seçmeli test sorusu oluştur. Zorluk: ${diff}.
 ${payload.combinedText ? 'Sayfa Metinleri:\n' + payload.combinedText : ''}
 
 SADECE geçerli JSON döndür:
@@ -866,7 +1295,7 @@ SADECE geçerli JSON döndür:
 }`
     }];
 
-    const aiRes = await geminiGenerateJsonWithFallback(parts, { temperature: 0.35 });
+    const aiRes = await geminiGenerateJsonWithFallback(parts, { temperature: 0.35, preferredModel: chosenModel });
     let cleaned = String(aiRes.text || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
     const fb = cleaned.indexOf('{'); const lb = cleaned.lastIndexOf('}');
     if (fb !== -1 && lb > fb) cleaned = cleaned.slice(fb, lb + 1);
@@ -959,13 +1388,13 @@ function savePrQuizToNotebook() {
     notebook: prTitle,
     title: `${prQuizState.title}`,
     content: text,
-    tags: ['PDF Test', prQuizState.range]
+    tags: [prMode === 'photo' ? 'Fotoğraf Test' : 'PDF Test', prQuizState.range]
   });
   showToast('Test ve çözümleri Not Defterine kaydedildi! 📓');
 }
 
 // =========================================================
-// 7. KLAVYE KISAYOLLARI (OK TUŞLARI İLE SAYFA GEÇİŞİ)
+// 7. KLAVYE KISAYOLLARI & CTRL+V FOTOĞRAF YAPIŞTIRMA
 // =========================================================
 document.addEventListener('keydown', e => {
   const overlay = document.getElementById('pdfReaderOverlay');
@@ -974,5 +1403,32 @@ document.addEventListener('keydown', e => {
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
   if (e.key === 'ArrowRight') goPrPage(prPageNum + 1);
   else if (e.key === 'ArrowLeft') goPrPage(prPageNum - 1);
+});
+
+document.addEventListener('paste', async e => {
+  const overlay = document.getElementById('pdfReaderOverlay');
+  if (!overlay || !overlay.classList.contains('open')) return;
+  const items = e.clipboardData && e.clipboardData.items;
+  if (!items) return;
+  for (const item of items) {
+    if (item.type && item.type.startsWith('image/')) {
+      const file = item.getAsFile();
+      if (file) {
+        e.preventDefault();
+        const dataUrl = await readImageFileAsDataUrl(file);
+        if (prMode === 'photo') {
+          prPhotoPages.push({ dataUrl, name: `Yapıştırılan #${prPhotoPages.length + 1}` });
+          prTotalPages = prPhotoPages.length;
+          document.getElementById('prPageTotalLabel').textContent = `/ ${prTotalPages}`;
+          prPageNum = prTotalPages;
+          await renderPrCurrentPage();
+          showToast(`Fotoğraf sayfa ${prTotalPages} olarak eklendi! 🖼️`);
+        } else {
+          await openStudyReaderWithPhotoDataUrl(dataUrl, 'Yapıştırılan Fotoğraf');
+        }
+      }
+      break;
+    }
+  }
 });
 // === [BITIS: PDF_OKUYUCU_VE_AI_STUDYO] ===

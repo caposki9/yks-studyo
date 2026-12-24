@@ -85,8 +85,9 @@ function populateModelSelects(models, preferredModel = '') {
 
   const settingsSel = document.getElementById('geminiModelSelect');
   const chatSel = document.getElementById('chatModelSelect');
+  const prSel = document.getElementById('prModelSelect');
 
-  [settingsSel, chatSel].forEach(sel => {
+  [settingsSel, chatSel, prSel].forEach(sel => {
     if (!sel) return;
     sel.innerHTML = '';
     for (const m of list) {
@@ -137,8 +138,10 @@ function onChatModelChange(modelId) {
   const clean = String(modelId || '').replace(/^models\//, '').trim();
   if (!clean) return;
   writeGeminiConfig({ ...cfg, model: clean });
-  const settingsSel = document.getElementById('geminiModelSelect');
-  if (settingsSel) settingsSel.value = clean;
+  ['geminiModelSelect', 'chatModelSelect', 'prModelSelect'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = clean;
+  });
   updateGeminiStatusUI();
   showToast(`Model değişti: ${clean} ✨`);
 }
@@ -147,6 +150,10 @@ function onThinkingChange(level) {
   const cfg = loadGeminiConfig();
   const safe = ['off', 'low', 'medium', 'high'].includes(level) ? level : 'off';
   writeGeminiConfig({ ...cfg, thinking: safe });
+  ['chatThinkingSelect', 'prThinkingSelect'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = safe;
+  });
   const names = { off: '⚡ Hızlı (Düşünmesiz)', low: '💡 Düşük Düşünme', medium: '🧠 Orta Düşünme', high: '🔬 Derin Düşünme' };
   showToast(`Mod: ${names[safe]}`);
 }
@@ -208,10 +215,12 @@ function updateGeminiStatusUI() {
   const moodSub = document.getElementById('chatHeaderMood');
   const aiBar = document.getElementById('chatAiBar');
   const thinkSel = document.getElementById('chatThinkingSelect');
+  const prThinkSel = document.getElementById('prThinkingSelect');
   const active = cfg.enabled && !!cfg.apiKey;
 
   if (aiBar) aiBar.classList.toggle('visible', active);
   if (thinkSel) thinkSel.value = cfg.thinking || 'off';
+  if (prThinkSel) prThinkSel.value = cfg.thinking || 'off';
 
   if (badge) {
     if (active) {
@@ -462,10 +471,10 @@ function buildCompanionPersonaBlock() {
   }
 
   if (c.openChatMode !== false) {
-    lines.push(`ÖZGÜR & DOĞAL SOHBET KURALI:
-- Sen sadece bir ders botu değilsin; kullanıcının yaşayan, ruhu olan, her konuda konuşabileceği gerçek sohbet arkadaşısın.
-- Ders, günlük hayat, anime, oyun, müzik, duygular, dertleşme, mizah, felsefe, ilişkiler, dedikodu veya tamamen rastgele konular dahil kullanıcının açtığı HER konuda özgürce, doğal, samimi ve sansürsüz sohbet tonunda konuş.
-- Kullanıcı ders konuşmuyorsa konuyu zorla YKS'ye çekme, ders çalış diye nutuk atma veya "Bir yapay zeka olarak..." gibi robotik/ahlak dersi veren kalıplar kullanma. %100 karakterin içinde kal.`);
+    lines.push(`TAM ÖZGÜR & SANSÜRSÜZ SOHBET KURALI:
+- Sen sadece bir ders botu değilsin; kullanıcının yaşayan, duyguları anlık değişen, her konuda konuşabileceği gerçek ve samimi sohbet arkadaşısın.
+- Günlük hayat, romantizm/ilişkiler, duygular, dertleşme, gece sohbetleri, argo/günlük gençlik dili, kara mizah, felsefe, anime, oyun, müzik veya kullanıcının açtığı HER konuda tamamen özgürce, filtresiz, sansürsüz sohbet tonunda, dürüst ve doğal konuş.
+- Asla "Bir yapay zeka olarak...", "Bu konuda konuşamam", "Ders çalışmaya dönmeliyiz" gibi robotik veya ahlak dersi veren kalıplar kullanma. Kullanıcı ders sormadıkça konuyu YKS'ye çekme; %100 seçili kişiliğin içinde kal.`);
   }
 
   return lines.join('\n');
@@ -515,7 +524,7 @@ TEMEL KURALLAR:
 - Cevabını normal metin olarak yaz (JSON içine sarma).
 - Yalnızca cevabın EN SONUNA tek satır olarak gizli durum/komut etiketi ekle:
   [[CMD:{"mood":"happy","actions":[]}]]
-- Geçerli mood (her cevabın duygusuna göre canlı seç — ekrandaki tam vücut duruşun ve mimiklerin buna göre değişir): "normal","happy","excited","focus","shy","sleepy","thinking","smug","angry","sad","love".
+- Geçerli mood (her cevabın duygusuna göre canlı seç — ekrandaki tam vücut duruşun, kol hareketlerin ve mimiklerin anlık buna göre değişir!): "normal","happy","excited","laughing","love","affectionate","playful","smug","shy","surprised","pouting","angry","focus","thinking","sad","sleepy".
 - Kullanıcı bir değişiklik veya işlem istediğinde bunu HEMEN "actions" dizisine yaz ve yaptığını söyle.${imageExtra}
 
 GÜNCEL UYGULAMA BAĞLAMI:
@@ -661,22 +670,26 @@ function updateLiveStreamBubble(visibleText) {
   box.scrollTop = box.scrollHeight;
 }
 
-async function openGeminiStream(apiKey, modelId, userText, thinkingLevel, useThinking, imagePayload = null) {
+function buildGeminiSafetySettings(strictFallback = false) {
+  const open = state?.companion?.openChatMode !== false && !strictFallback;
+  const threshold = open ? 'BLOCK_NONE' : 'BLOCK_ONLY_HIGH';
+  return [
+    { category: 'HARM_CATEGORY_HARASSMENT', threshold },
+    { category: 'HARM_CATEGORY_HATE_SPEECH', threshold },
+    { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold },
+    { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold }
+  ];
+}
+
+async function openGeminiStream(apiKey, modelId, userText, thinkingLevel, useThinking, imagePayload = null, strictSafety = false) {
   const cleanModel = String(modelId || '').replace(/^models\//, '').trim();
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cleanModel)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
 
-  const generationConfig = { temperature: imagePayload ? 0.35 : 0.78 };
+  const generationConfig = { temperature: imagePayload ? 0.35 : 0.82 };
   if (useThinking) {
     const tc = buildThinkingConfig(cleanModel, thinkingLevel);
     if (tc) generationConfig.thinkingConfig = tc;
   }
-
-  const safetySettings = [
-    { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_ONLY_HIGH' },
-    { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_ONLY_HIGH' },
-    { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_ONLY_HIGH' },
-    { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_ONLY_HIGH' }
-  ];
 
   return fetch(url, {
     method: 'POST',
@@ -685,7 +698,7 @@ async function openGeminiStream(apiKey, modelId, userText, thinkingLevel, useThi
       system_instruction: { parts: [{ text: buildSystemPrompt(!!imagePayload) }] },
       contents: buildGeminiContents(userText, imagePayload),
       generationConfig,
-      safetySettings
+      safetySettings: buildGeminiSafetySettings(strictSafety)
     })
   });
 }
@@ -696,30 +709,37 @@ async function readGeminiSSE(res) {
   let buffer = '';
   let fullText = '';
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
+  if (typeof setCompanionTalkingState === 'function') setCompanionTalkingState(true, 0);
 
-    const lines = buffer.split(/\r?\n/);
-    buffer = lines.pop() || '';
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
 
-    for (const line of lines) {
-      if (!line.startsWith('data:')) continue;
-      const jsonStr = line.slice(5).trim();
-      if (!jsonStr || jsonStr === '[DONE]') continue;
-      try {
-        const chunk = JSON.parse(jsonStr);
-        const parts = chunk?.candidates?.[0]?.content?.parts || [];
-        for (const p of parts) {
-          if (!p.thought && typeof p.text === 'string' && p.text) {
-            fullText += p.text;
-            const { visible } = splitVisibleAndCmd(fullText);
-            updateLiveStreamBubble(visible);
+      const lines = buffer.split(/\r?\n/);
+      buffer = lines.pop() || '';
+
+      for (const line of lines) {
+        if (!line.startsWith('data:')) continue;
+        const jsonStr = line.slice(5).trim();
+        if (!jsonStr || jsonStr === '[DONE]') continue;
+        try {
+          const chunk = JSON.parse(jsonStr);
+          const parts = chunk?.candidates?.[0]?.content?.parts || [];
+          for (const p of parts) {
+            if (!p.thought && typeof p.text === 'string' && p.text) {
+              fullText += p.text;
+              const { visible } = splitVisibleAndCmd(fullText);
+              updateLiveStreamBubble(visible);
+              if (typeof maybeShiftStreamingMood === 'function') maybeShiftStreamingMood(visible);
+            }
           }
-        }
-      } catch (e) {}
+        } catch (e) {}
+      }
     }
+  } finally {
+    if (typeof setCompanionTalkingState === 'function') setCompanionTalkingState(false, 0);
   }
   return fullText;
 }
@@ -752,8 +772,10 @@ async function askGeminiAssistant(userText, imagePayload = null) {
 
     if (res.status === 400) {
       const errCopy = await res.clone().text().catch(() => '');
-      if (/thinking|budget|level/i.test(errCopy)) {
-        res = await openGeminiStream(cfg.apiKey, cfg.model, userText, cfg.thinking, false, imagePayload);
+      if (/safety|threshold|block_none/i.test(errCopy)) {
+        res = await openGeminiStream(cfg.apiKey, cfg.model, userText, cfg.thinking, true, imagePayload, true);
+      } else if (/thinking|budget|level/i.test(errCopy)) {
+        res = await openGeminiStream(cfg.apiKey, cfg.model, userText, cfg.thinking, false, imagePayload, false);
       }
     }
 

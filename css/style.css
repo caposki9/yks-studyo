@@ -729,11 +729,15 @@ button { cursor: pointer; }
   position: fixed;
   right: 22px;
   bottom: 20px;
-  z-index: 60;
+  z-index: 86;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   pointer-events: none;
+}
+.companion-dock.is-dragging {
+  z-index: 112;
+  transition: none !important;
 }
 
 .companion-bubble {
@@ -762,16 +766,21 @@ button { cursor: pointer; }
 .companion-stage {
   pointer-events: auto;
   position: relative;
-  width: 146px;
-  height: 236px;
-  cursor: pointer;
+  width: 152px;
+  height: 244px;
+  cursor: grab;
   user-select: none;
+  touch-action: none;
   -webkit-tap-highlight-color: transparent;
   transition: transform 0.22s ease, width 0.22s ease, height 0.22s ease;
   filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.14));
 }
-.companion-stage:hover { transform: scale(1.04) translateY(-2px); }
-.companion-stage:active { transform: scale(0.96); }
+.companion-stage:hover { transform: scale(1.03) translateY(-2px); }
+.companion-stage.is-dragging {
+  cursor: grabbing;
+  transform: scale(1.07) rotate(-2deg);
+  filter: drop-shadow(0 18px 26px rgba(0, 0, 0, 0.24));
+}
 
 .companion-stage.minimized {
   width: 64px;
@@ -821,69 +830,138 @@ button { cursor: pointer; }
   100% { opacity: 0; transform: translate(var(--bx, 0px), var(--by, -60px)) scale(0.85); }
 }
 
-/* Full-Body Anime SVG Animations */
-@keyframes chibiBreathe {
-  0%, 100% { transform: translateY(0px) scaleY(1); }
-  50% { transform: translateY(-4px) scaleY(1.012); }
+/* Living Multi-Part Full-Body Anime SVG Rig Animations (Live2D-style follow-through) */
+@keyframes rigRootIdle {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  25% { transform: translateY(-2.5px) rotate(-0.8deg); }
+  50% { transform: translateY(-1px) rotate(0deg); }
+  75% { transform: translateY(-3px) rotate(0.9deg); }
 }
-@keyframes chibiJump {
-  0%, 100% { transform: translateY(0) scale(1); }
-  30% { transform: translateY(-16px) scale(1.03, 0.98); }
-  58% { transform: translateY(-2px) scale(0.98, 1.02); }
-  78% { transform: translateY(-8px) scale(1.01); }
+@keyframes rigTorsoBreathe {
+  0%, 100% { transform: scaleY(1) scaleX(1); }
+  50% { transform: scaleY(1.022) scaleX(1.012); }
 }
-@keyframes chibiBounceHappy {
-  0%, 100% { transform: translateY(0) rotate(0deg); }
-  25% { transform: translateY(-7px) rotate(-1.5deg); }
-  75% { transform: translateY(-5px) rotate(1.5deg); }
+@keyframes rigLowerSway {
+  0%, 100% { transform: rotate(-1.2deg); }
+  50% { transform: rotate(1.4deg); }
 }
-@keyframes chibiShySway {
-  0%, 100% { transform: rotate(-2.2deg) translateY(0); }
-  50% { transform: rotate(2.2deg) translateY(-2px); }
+@keyframes rigHeadBob {
+  0%, 100% { transform: translateY(0px) rotate(-1.2deg); }
+  35% { transform: translateY(-2.2px) rotate(1.8deg); }
+  70% { transform: translateY(0.8px) rotate(-1.6deg); }
 }
-@keyframes chibiAngryShake {
-  0%, 100% { transform: translateX(0); }
-  20% { transform: translateX(-3px) rotate(-1deg); }
-  40% { transform: translateX(3px) rotate(1deg); }
-  60% { transform: translateX(-2px); }
-  80% { transform: translateX(2px); }
+@keyframes rigHairFollow {
+  0%, 100% { transform: rotate(-1.8deg) skewX(-0.8deg); }
+  50% { transform: rotate(2.2deg) skewX(0.9deg); }
 }
-@keyframes chibiSleepNod {
-  0%, 100% { transform: rotate(0deg) translateY(0); }
-  50% { transform: rotate(5deg) translateY(4px); }
+@keyframes rigArmIdleL {
+  0%, 100% { transform: rotate(-1.5deg); }
+  50% { transform: rotate(3.2deg); }
 }
-@keyframes chibiHeadIdle {
+@keyframes rigArmIdleR {
+  0%, 100% { transform: rotate(1.5deg); }
+  50% { transform: rotate(-3.2deg); }
+}
+@keyframes rigLegShiftL {
   0%, 100% { transform: rotate(0deg); }
-  35% { transform: rotate(1.8deg); }
-  70% { transform: rotate(-1.5deg); }
+  50% { transform: rotate(-1.3deg); }
 }
-@keyframes chibiHeadThink {
-  0%, 100% { transform: rotate(-6deg) translateY(0); }
-  50% { transform: rotate(-9deg) translateY(-2px); }
-}
-@keyframes chibiWaveR {
+@keyframes rigLegShiftR {
   0%, 100% { transform: rotate(0deg); }
-  50% { transform: rotate(-16deg); }
+  50% { transform: rotate(1.3deg); }
 }
-@keyframes chibiWaveL {
+@keyframes rigDangleRoot {
+  0%, 100% { transform: rotate(-5deg) translateY(-6px); }
+  50% { transform: rotate(5deg) translateY(-2px); }
+}
+@keyframes rigDangleLegL {
+  0%, 100% { transform: rotate(-14deg); }
+  50% { transform: rotate(10deg); }
+}
+@keyframes rigDangleLegR {
+  0%, 100% { transform: rotate(12deg); }
+  50% { transform: rotate(-12deg); }
+}
+@keyframes rigDangleArmL {
+  0%, 100% { transform: rotate(24deg); }
+  50% { transform: rotate(-8deg); }
+}
+@keyframes rigDangleArmR {
+  0%, 100% { transform: rotate(-24deg); }
+  50% { transform: rotate(8deg); }
+}
+@keyframes rigJumpJoy {
+  0%, 100% { transform: translateY(0) scaleX(1) scaleY(1); }
+  14% { transform: translateY(3px) scaleX(1.06) scaleY(0.94); }
+  40% { transform: translateY(-20px) scaleX(0.96) scaleY(1.05); }
+  65% { transform: translateY(2px) scaleX(1.04) scaleY(0.96); }
+  82% { transform: translateY(-9px) scaleX(0.99) scaleY(1.02); }
+}
+@keyframes rigHappyStep {
+  0%, 100% { transform: translateY(0) rotate(-1.4deg); }
+  25% { transform: translateY(-6px) rotate(1.6deg); }
+  50% { transform: translateY(-1px) rotate(1.4deg); }
+  75% { transform: translateY(-6px) rotate(-1.6deg); }
+}
+@keyframes rigWaveArmR {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-14deg); }
+}
+@keyframes rigWaveArmL {
   0%, 100% { transform: rotate(0deg); }
   50% { transform: rotate(14deg); }
 }
-@keyframes chibiArmIdleL {
-  0%, 100% { transform: rotate(0deg); }
-  50% { transform: rotate(2.5deg); }
+@keyframes rigLaughShake {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  25% { transform: translateY(-5px) scaleY(1.02) rotate(-1.2deg); }
+  50% { transform: translateY(1px) scaleY(0.97) rotate(1.2deg); }
+  75% { transform: translateY(-4px) scaleY(1.02) rotate(-0.8deg); }
 }
-@keyframes chibiArmIdleR {
-  0%, 100% { transform: rotate(0deg); }
-  50% { transform: rotate(-2.5deg); }
+@keyframes rigShyFidget {
+  0%, 100% { transform: rotate(-2.5deg) translateY(0); }
+  50% { transform: rotate(2.5deg) translateY(-2px); }
 }
-@keyframes chibiTailWag {
-  0%, 100% { transform: rotate(-5deg); }
-  50% { transform: rotate(9deg); }
+@keyframes rigSurprisedPop {
+  0% { transform: translateY(0) scale(1); }
+  30% { transform: translateY(-14px) scale(1.04, 0.96); }
+  65% { transform: translateY(2px) scale(0.98, 1.02); }
+  100% { transform: translateY(0) scale(1); }
 }
-@keyframes chibiWingFlutter {
-  0%, 100% { transform: scaleX(1); }
-  50% { transform: scaleX(0.92) translateY(-2px); }
+@keyframes rigAngryTremble {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  20% { transform: translateX(-3px) rotate(-1.2deg); }
+  40% { transform: translateX(3px) rotate(1.2deg); }
+  60% { transform: translateX(-2.5px) rotate(-0.8deg); }
+  80% { transform: translateX(2.5px) rotate(0.8deg); }
+}
+@keyframes rigPoutSway {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(2.5deg) translateY(-2px); }
+}
+@keyframes rigSadSigh {
+  0%, 100% { transform: translateY(2px) scaleY(0.99); }
+  50% { transform: translateY(5px) scaleY(0.97); }
+}
+@keyframes rigSleepNod {
+  0%, 100% { transform: rotate(-1deg) translateY(0); }
+  65% { transform: rotate(7deg) translateY(5px); }
+  78% { transform: rotate(1deg) translateY(1px); }
+}
+@keyframes rigThinkTilt {
+  0%, 100% { transform: rotate(-6deg) translateY(0); }
+  50% { transform: rotate(-10deg) translateY(-2px); }
+}
+@keyframes rigPlayfulTilt {
+  0%, 100% { transform: rotate(5deg) translateY(0); }
+  50% { transform: rotate(-5deg) translateY(-4px); }
+}
+@keyframes rigTailWag {
+  0%, 100% { transform: rotate(-7deg); }
+  50% { transform: rotate(11deg); }
+}
+@keyframes rigWingFlutter {
+  0%, 100% { transform: scaleX(1) rotate(0deg); }
+  50% { transform: scaleX(0.9) rotate(-2deg) translateY(-2px); }
 }
 @keyframes chibiAuraSpin {
   0% { transform: rotate(0deg); }
@@ -891,13 +969,9 @@ button { cursor: pointer; }
 }
 @keyframes chibiTalk {
   0%, 100% { transform: scaleY(1); }
-  25% { transform: scaleY(1.45); }
-  50% { transform: scaleY(0.75); }
-  75% { transform: scaleY(1.3); }
-}
-@keyframes hairSway {
-  0%, 100% { transform: rotate(0deg); }
-  50% { transform: rotate(1.8deg); }
+  25% { transform: scaleY(1.48); }
+  50% { transform: scaleY(0.72); }
+  75% { transform: scaleY(1.32); }
 }
 @keyframes fxFloat {
   0% { opacity: 0; transform: translateY(6px) scale(0.7); }
@@ -906,37 +980,64 @@ button { cursor: pointer; }
 }
 @keyframes shadowPulse {
   0%, 100% { transform: scaleX(1); opacity: 0.16; }
-  50% { transform: scaleX(0.9); opacity: 0.11; }
+  50% { transform: scaleX(0.88); opacity: 0.11; }
 }
 
-.chibi-body-anim { animation: chibiBreathe 3.2s ease-in-out infinite; transform-origin: 120px 380px; }
-.chibi-head-anim { animation: chibiHeadIdle 5.2s ease-in-out infinite; transform-origin: 120px 158px; }
-.chibi-hair-back { animation: hairSway 4.0s ease-in-out infinite; transform-origin: 120px 64px; }
-.chibi-arm-l { animation: chibiArmIdleL 3.4s ease-in-out infinite; transform-origin: 93px 184px; }
-.chibi-arm-r { animation: chibiArmIdleR 3.4s ease-in-out infinite; transform-origin: 147px 184px; }
-.chibi-tail { animation: chibiTailWag 2.2s ease-in-out infinite; transform-origin: 140px 260px; }
-.chibi-wings { animation: chibiWingFlutter 2.8s ease-in-out infinite; transform-origin: 120px 205px; }
+.rig-root { animation: rigRootIdle 4.4s ease-in-out infinite; transform-origin: 120px 380px; }
+.rig-torso { animation: rigTorsoBreathe 3.2s ease-in-out infinite; transform-origin: 120px 236px; }
+.rig-lower { animation: rigLowerSway 4.4s ease-in-out 0.18s infinite; transform-origin: 120px 236px; }
+.rig-head-parallax { transform: translate(var(--head-x, 0px), var(--head-y, 0px)) rotate(var(--head-rot, 0deg)); transform-origin: 120px 156px; transition: transform 0.14s ease-out; }
+.rig-head { animation: rigHeadBob 4.4s ease-in-out 0.14s infinite; transform-origin: 120px 156px; }
+.rig-hair-back { animation: rigHairFollow 4.4s ease-in-out 0.28s infinite; transform-origin: 120px 64px; }
+.rig-hair-side { animation: rigHairFollow 4.4s ease-in-out 0.32s infinite; transform-origin: 120px 92px; }
+.rig-arm-l { animation: rigArmIdleL 3.6s ease-in-out 0.1s infinite; transform-origin: 94px 182px; }
+.rig-arm-r { animation: rigArmIdleR 3.6s ease-in-out 0.1s infinite; transform-origin: 146px 182px; }
+.rig-leg-l { animation: rigLegShiftL 4.4s ease-in-out infinite; transform-origin: 105px 270px; }
+.rig-leg-r { animation: rigLegShiftR 4.4s ease-in-out infinite; transform-origin: 135px 270px; }
+.rig-tail { animation: rigTailWag 2.0s ease-in-out infinite; transform-origin: 140px 260px; }
+.rig-wings { animation: rigWingFlutter 2.6s ease-in-out infinite; transform-origin: 120px 205px; }
 .chibi-aura { animation: chibiAuraSpin 20s linear infinite; transform-origin: 120px 190px; }
-.chibi-halo { animation: chibiBreathe 2.6s ease-in-out infinite; transform-origin: 120px 20px; }
+.chibi-halo { animation: rigRootIdle 2.6s ease-in-out infinite; transform-origin: 120px 20px; }
 .chibi-shadow { animation: shadowPulse 3.2s ease-in-out infinite; transform-origin: 120px 386px; }
 .chibi-fx { animation: fxFloat 1.8s ease-in-out infinite; }
-.chibi-pupil { transform: translate(var(--eye-x, 0px), var(--eye-y, 0px)); transition: transform 0.09s ease-out; }
+.chibi-pupil { transform: translate(var(--eye-x, 0px), var(--eye-y, 0px)); transition: transform 0.08s ease-out; }
 .chibi-mouth { transform-box: fill-box; transform-origin: 50% 50%; }
-.talking .chibi-mouth { animation: chibiTalk 0.28s ease-in-out infinite; }
+.talking .chibi-mouth { animation: chibiTalk 0.24s ease-in-out infinite; }
 
-/* Mood-Specific Animations */
-.mood-excited .chibi-body-anim,
-.chibi-excited .chibi-body-anim { animation: chibiJump 0.72s ease-in-out 2; }
-.mood-happy .chibi-body-anim,
-.mood-love .chibi-body-anim { animation: chibiBounceHappy 1.9s ease-in-out infinite; }
-.mood-happy .chibi-arm-r,
-.mood-excited .chibi-arm-r { animation: chibiWaveR 0.65s ease-in-out infinite; }
-.mood-excited .chibi-arm-l { animation: chibiWaveL 0.65s ease-in-out infinite; }
-.mood-shy .chibi-body-anim { animation: chibiShySway 2.1s ease-in-out infinite; }
-.mood-angry .chibi-body-anim { animation: chibiAngryShake 0.45s ease-in-out 2; }
-.mood-sleepy .chibi-head-anim { animation: chibiSleepNod 3.8s ease-in-out infinite; }
-.mood-thinking .chibi-head-anim { animation: chibiHeadThink 2.6s ease-in-out infinite; }
-.mood-sad .chibi-head-anim { transform: translateY(3px) rotate(-3deg); }
+/* Picked-up Dangling Physics while Dragging! */
+.is-dragging .rig-root { animation: rigDangleRoot 0.55s ease-in-out infinite !important; transform-origin: 120px 70px !important; }
+.is-dragging .rig-leg-l { animation: rigDangleLegL 0.42s ease-in-out infinite !important; }
+.is-dragging .rig-leg-r { animation: rigDangleLegR 0.42s ease-in-out infinite !important; }
+.is-dragging .rig-arm-l { animation: rigDangleArmL 0.38s ease-in-out infinite !important; }
+.is-dragging .rig-arm-r { animation: rigDangleArmR 0.38s ease-in-out infinite !important; }
+.is-dragging .chibi-shadow { opacity: 0.04 !important; transform: scaleX(0.6) !important; }
+
+/* 16 Emotion-Specific Full-Body Animations */
+.mood-excited .rig-root,
+.chibi-excited .rig-root { animation: rigJumpJoy 0.85s ease-in-out infinite; }
+.mood-excited .rig-arm-l, .mood-laughing .rig-arm-l { animation: rigWaveArmL 0.5s ease-in-out infinite; }
+.mood-excited .rig-arm-r, .mood-laughing .rig-arm-r { animation: rigWaveArmR 0.5s ease-in-out infinite; }
+.mood-excited .rig-tail, .mood-happy .rig-tail, .mood-love .rig-tail { animation-duration: 0.85s; }
+
+.mood-happy .rig-root,
+.mood-love .rig-root,
+.mood-affectionate .rig-root { animation: rigHappyStep 1.9s ease-in-out infinite; }
+.mood-happy .rig-arm-r,
+.mood-playful .rig-arm-r { animation: rigWaveArmR 0.65s ease-in-out infinite; }
+
+.mood-laughing .rig-root { animation: rigLaughShake 0.46s ease-in-out infinite; }
+.mood-playful .rig-head { animation: rigPlayfulTilt 1.7s ease-in-out infinite; }
+.mood-surprised .rig-root { animation: rigSurprisedPop 0.6s ease-out 1; }
+.mood-shy .rig-root { animation: rigShyFidget 2.0s ease-in-out infinite; }
+.mood-shy .rig-leg-l { transform: rotate(-3deg); }
+.mood-shy .rig-leg-r { transform: rotate(3deg); }
+.mood-pouting .rig-root { animation: rigPoutSway 1.8s ease-in-out infinite; }
+.mood-angry .rig-root { animation: rigAngryTremble 0.42s ease-in-out infinite; }
+.mood-sleepy .rig-head { animation: rigSleepNod 3.8s ease-in-out infinite; }
+.mood-thinking .rig-head { animation: rigThinkTilt 2.5s ease-in-out infinite; }
+.mood-sad .rig-root { animation: rigSadSigh 3.4s ease-in-out infinite; }
+.mood-sad .rig-head { transform: translateY(4px) rotate(-4deg); }
+.mood-sad .rig-tail, .mood-sleepy .rig-tail { animation-duration: 4.5s; }
 
 .eye-open { transition: transform 0.08s ease; transform-box: fill-box; transform-origin: 50% 50%; }
 .blinking .eye-open { transform: scaleY(0.08); }
@@ -3302,9 +3403,69 @@ button { cursor: pointer; }
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 12px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--border);
   background: linear-gradient(135deg, var(--accent-soft), transparent);
+}
+.pr-companion-live {
+  width: 64px;
+  height: 98px;
+  flex-shrink: 0;
+  cursor: pointer;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.14));
+}
+.pr-model-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-surface-solid);
+}
+.pr-toc-drawer {
+  display: none;
+  position: absolute;
+  top: 56px;
+  left: 14px;
+  width: min(340px, calc(100vw - 28px));
+  max-height: 62vh;
+  overflow-y: auto;
+  z-index: 25;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--bg-surface-solid);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
+}
+.pr-toc-drawer.open {
+  display: block;
+  animation: fadeIn 0.18s ease;
+}
+.pr-toc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.pr-toc-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: left;
+  transition: var(--transition);
+}
+.pr-toc-item:hover,
+.pr-toc-item.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 .pr-ai-tabs {
   display: grid;

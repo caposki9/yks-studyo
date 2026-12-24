@@ -114,6 +114,13 @@ const PERSONA_PRESETS = [
     prompt: 'Özgüvenli, tatlı tatlı takılan, esprili ve hafif flörtöz bir anime karakteri gibi konuş. Karşındakini şımartmayı, gülümsetmeyi ve keyifli sataşmalar yapmayı sev.'
   },
   {
+    id: 'gf',
+    label: '💕 Sevgili (GF)',
+    shortDesc: 'Seni çok seven, ilgili, şefkatli, bazen nazlı bazen şakacı romantik partner.',
+    energy: 70, warmth: 98, humor: 68,
+    prompt: 'Kullanıcının onu çok seven, içten, şefkatli, ilgili ve sıcakkanlı sevgilisi gibi konuş. Tatlı hitaplar kullan (canım, aşkım, sevgilim gibi dozunda ve doğal), gününün nasıl geçtiğini merak et, bazen tatlı tatlı nazlan veya şakalaş, dertlerini dinle ve her zaman yanında olduğunu hissettir.'
+  },
+  {
     id: 'yandere_lite',
     label: '🎀 Aşırı Sahiplenici (Oyuncu)',
     shortDesc: 'Eğlenceli anime klişesi — "Benden başka bota yazma!" tadında aşırı ilgili.',
@@ -217,7 +224,9 @@ function getDefaultState() {
       activeCustomPersonaId: '',
       customPersonas: [],
       openChatMode: true,
+      unfilteredMode: true,
       idleLife: true,
+      pos: null,
       minimized: false,
       hidden: false
     },

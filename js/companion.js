@@ -1,10 +1,11 @@
 // =========================================================
-// MODUL: companion.js — Tam Vücut Anime Asistan Motoru, Canlı Animasyonlar & Karakter Atölyesi
-// Unity karşılığı: CharacterController / CustomizationUI
+// MODUL: companion.js — Canlı Tam Vücut Anime Motoru (16 Duygu, Live2D-Tarzı Rig,
+//                       Sürükle-Bırak, Fare Baş/Göz Takibi & Karakter Atölyesi)
+// Unity karşılığı: CharacterController / LiveRig / CustomizationUI
 // =========================================================
 
 /* =========================================================
-   7. EXPRESSIVE FULL-BODY ANIME COMPANION SVG ENGINE
+   7. EXPRESSIVE FULL-BODY ANIME COMPANION SVG ENGINE (v3 LIVING RIG)
    ========================================================= */
 function darkenHex(hex, amount = 28) {
   let c = String(hex || '#f48fb1').replace('#', '');
@@ -29,22 +30,28 @@ function lightenHex(hex, amount = 34) {
 }
 
 const VALID_COMPANION_MOODS = [
-  'normal', 'happy', 'excited', 'focus', 'shy',
-  'sleepy', 'thinking', 'smug', 'angry', 'sad', 'love'
+  'normal', 'happy', 'excited', 'focus', 'shy', 'smug',
+  'love', 'affectionate', 'playful', 'surprised', 'laughing',
+  'pouting', 'angry', 'thinking', 'sad', 'sleepy'
 ];
 
 const MOOD_META = [
-  { id: 'normal',   label: '😊 Normal' },
-  { id: 'happy',    label: '🥰 Mutlu' },
-  { id: 'excited',  label: '🤩 Heyecanlı' },
-  { id: 'focus',    label: '🔥 Odak' },
-  { id: 'shy',      label: '😳 Utangaç' },
-  { id: 'smug',     label: '😏 Sırıtma' },
-  { id: 'love',     label: '😍 Hayran' },
-  { id: 'thinking', label: '💭 Düşünceli' },
-  { id: 'angry',    label: '💢 Sinirli' },
-  { id: 'sad',      label: '🥺 Üzgün' },
-  { id: 'sleepy',   label: '😴 Uykulu' }
+  { id: 'normal',       label: '😊 Normal' },
+  { id: 'happy',        label: '🥰 Mutlu' },
+  { id: 'excited',      label: '🤩 Heyecanlı' },
+  { id: 'laughing',     label: '😂 Kahkaha' },
+  { id: 'love',         label: '😍 Aşık' },
+  { id: 'affectionate', label: '💞 Şefkatli' },
+  { id: 'playful',      label: '😜 Şakacı' },
+  { id: 'smug',         label: '😏 Sırıtma' },
+  { id: 'shy',          label: '😳 Utangaç' },
+  { id: 'surprised',    label: '😮 Şaşkın' },
+  { id: 'pouting',      label: '😤 Nazlı' },
+  { id: 'angry',        label: '💢 Sinirli' },
+  { id: 'focus',        label: '🔥 Odak' },
+  { id: 'thinking',     label: '💭 Düşünceli' },
+  { id: 'sad',          label: '🥺 Üzgün' },
+  { id: 'sleepy',       label: '😴 Uykulu' }
 ];
 
 const HAIR_STYLE_LIST = [
@@ -150,6 +157,9 @@ let blinkTimer = null;
 let idleLifeTimer = null;
 let talkingTimer = null;
 let typingMoodTimer = null;
+let companionDragMoved = false;
+let companionDragging = false;
+let lastStreamMoodShiftAt = 0;
 
 function getSkinPalette(skinId) {
   const list = typeof SKIN_TONES !== 'undefined' ? SKIN_TONES : [];
@@ -182,6 +192,99 @@ function getActivePersonaInfo() {
   return { ...found, custom: null };
 }
 
+function buildArticulatedArmsSvg(mood, skin, sleeveCol, sleeveStroke, isShortSleeve, propSvg) {
+  // Custom expressive arm paths (natural bent elbows, palms, gestures per emotion!)
+  let lPath = 'M94,182 Q76,210 80,244';
+  let lHand = { x: 80, y: 247 };
+  let rPath = 'M146,182 Q164,210 160,244';
+  let rHand = { x: 160, y: 247 };
+  let lSleeve = 'M94,182 Q84,194 81,208';
+  let rSleeve = 'M146,182 Q156,194 159,208';
+
+  if (mood === 'happy' || mood === 'playful') {
+    lPath = 'M94,182 Q75,212 83,242';
+    lHand = { x: 83, y: 245 };
+    rPath = 'M146,182 Q176,178 184,136';
+    rHand = { x: 184, y: 132 };
+    rSleeve = 'M146,182 Q162,180 172,166';
+  } else if (mood === 'excited' || mood === 'laughing') {
+    lPath = 'M94,182 Q62,172 56,126';
+    lHand = { x: 56, y: 122 };
+    lSleeve = 'M94,182 Q76,176 68,158';
+    rPath = 'M146,182 Q178,172 184,126';
+    rHand = { x: 184, y: 122 };
+    rSleeve = 'M146,182 Q164,176 172,158';
+  } else if (mood === 'love' || mood === 'surprised') {
+    lPath = 'M94,182 Q68,178 82,146';
+    lHand = { x: 84, y: 143 };
+    lSleeve = 'M94,182 Q78,180 78,164';
+    rPath = 'M146,182 Q172,178 158,146';
+    rHand = { x: 156, y: 143 };
+    rSleeve = 'M146,182 Q162,180 162,164';
+  } else if (mood === 'affectionate') {
+    lPath = 'M94,182 Q62,196 50,218';
+    lHand = { x: 48, y: 221 };
+    lSleeve = 'M94,182 Q76,190 66,202';
+    rPath = 'M146,182 Q178,196 190,218';
+    rHand = { x: 192, y: 221 };
+    rSleeve = 'M146,182 Q164,190 174,202';
+  } else if (mood === 'shy') {
+    lPath = 'M94,182 Q82,216 108,236';
+    lHand = { x: 111, y: 237 };
+    rPath = 'M146,182 Q158,216 132,236';
+    rHand = { x: 129, y: 237 };
+  } else if (mood === 'thinking') {
+    lPath = 'M94,182 Q78,214 96,238';
+    lHand = { x: 98, y: 239 };
+    rPath = 'M146,182 Q166,198 134,158';
+    rHand = { x: 132, y: 155 };
+    rSleeve = 'M146,182 Q158,192 152,176';
+  } else if (mood === 'smug' || mood === 'pouting') {
+    lPath = 'M94,182 Q66,206 94,232';
+    lHand = { x: 96, y: 232 };
+    rPath = 'M146,182 Q174,206 146,232';
+    rHand = { x: 144, y: 232 };
+  } else if (mood === 'focus' || mood === 'angry') {
+    lPath = 'M94,182 Q68,202 74,232';
+    lHand = { x: 75, y: 234 };
+    rPath = 'M146,182 Q174,194 166,154';
+    rHand = { x: 165, y: 150 };
+    rSleeve = 'M146,182 Q164,188 168,172';
+  } else if (mood === 'sad' || mood === 'sleepy') {
+    lPath = 'M94,184 Q82,216 86,248';
+    lHand = { x: 86, y: 251 };
+    rPath = 'M146,184 Q158,216 154,248';
+    rHand = { x: 154, y: 251 };
+  }
+
+  const propOffset = propSvg
+    ? `<g transform="translate(${rHand.x - 160},${rHand.y - 247})">${propSvg}</g>`
+    : '';
+
+  const armStrokeMain = isShortSleeve ? skin.bottom : sleeveCol;
+  const armStrokeEdge = isShortSleeve ? skin.stroke : sleeveStroke;
+
+  return {
+    left: `
+      <g class="rig-arm-l">
+        <path d="${lPath}" fill="none" stroke="${armStrokeEdge}" stroke-width="17" stroke-linecap="round"/>
+        <path d="${lPath}" fill="none" stroke="${armStrokeMain}" stroke-width="14" stroke-linecap="round"/>
+        ${isShortSleeve ? `<path d="${lSleeve}" fill="none" stroke="${sleeveCol}" stroke-width="16.5" stroke-linecap="round"/>` : ''}
+        <circle cx="${lHand.x}" cy="${lHand.y}" r="7.5" fill="${skin.bottom}" stroke="${skin.stroke}" stroke-width="1.3"/>
+      </g>
+    `,
+    right: `
+      <g class="rig-arm-r">
+        <path d="${rPath}" fill="none" stroke="${armStrokeEdge}" stroke-width="17" stroke-linecap="round"/>
+        <path d="${rPath}" fill="none" stroke="${armStrokeMain}" stroke-width="14" stroke-linecap="round"/>
+        ${isShortSleeve ? `<path d="${rSleeve}" fill="none" stroke="${sleeveCol}" stroke-width="16.5" stroke-linecap="round"/>` : ''}
+        <circle cx="${rHand.x}" cy="${rHand.y}" r="7.5" fill="${skin.bottom}" stroke="${skin.stroke}" stroke-width="1.3"/>
+        ${propOffset}
+      </g>
+    `
+  };
+}
+
 function buildAnimeSVG(cfg, mood = 'normal', idPrefix = 'main', mode = 'full') {
   const hc = cfg.hairColor || '#f48fb1';
   const hcDark = darkenHex(hc, 38);
@@ -201,7 +304,6 @@ function buildAnimeSVG(cfg, mood = 'normal', idPrefix = 'main', mode = 'full') {
   const shoes = cfg.shoes || 'loafers';
   const backAcc = cfg.backAcc || 'none';
   const prop = cfg.prop || 'none';
-  // Backward compatibility if old saves had accessory: 'glasses'
   const accessory = cfg.accessory === 'glasses' ? 'none' : (cfg.accessory || 'none');
   const eyewear = cfg.eyewear || (cfg.accessory === 'glasses' ? 'round' : 'none');
 
@@ -209,31 +311,31 @@ function buildAnimeSVG(cfg, mood = 'normal', idPrefix = 'main', mode = 'full') {
   let backAccSvg = '';
   if (backAcc === 'angel_wings') {
     backAccSvg = `
-      <g class="chibi-wings">
+      <g class="rig-wings">
         <path d="M96,192 C54,158 24,174 32,208 C38,224 56,226 68,224 C50,236 52,256 76,252 C88,248 96,232 100,218 Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
         <path d="M144,192 C186,158 216,174 208,208 C202,224 184,226 172,224 C190,236 188,256 164,252 C152,248 144,232 140,218 Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
       </g>
     `;
   } else if (backAcc === 'devil_wings') {
     backAccSvg = `
-      <g class="chibi-wings">
+      <g class="rig-wings">
         <path d="M98,196 C66,164 36,168 28,194 C44,198 52,210 46,224 C62,218 72,226 74,238 C86,230 94,222 100,214 Z" fill="#2d1b36" stroke="#140c1a" stroke-width="2"/>
         <path d="M142,196 C174,164 204,168 212,194 C196,198 188,210 194,224 C178,218 168,226 166,238 C154,230 146,222 140,214 Z" fill="#2d1b36" stroke="#140c1a" stroke-width="2"/>
       </g>
-      <g class="chibi-tail">
+      <g class="rig-tail">
         <path d="M138,266 C168,278 192,262 192,238" fill="none" stroke="#2d1b36" stroke-width="4.5" stroke-linecap="round"/>
         <polygon points="192,230 184,244 200,244" fill="${ac}"/>
       </g>
     `;
   } else if (backAcc === 'cat_tail') {
     backAccSvg = `
-      <g class="chibi-tail">
+      <g class="rig-tail">
         <path d="M140,264 C172,274 196,256 194,226 C193,214 182,212 182,222 C182,244 166,258 142,254" fill="${hc}" stroke="${hcDark}" stroke-width="2" stroke-linecap="round"/>
       </g>
     `;
   } else if (backAcc === 'fox_tail') {
     backAccSvg = `
-      <g class="chibi-tail">
+      <g class="rig-tail">
         <path d="M136,268 C178,284 214,254 204,210 C196,196 174,204 168,224 C162,242 152,252 136,254 Z" fill="${hc}" stroke="${hcDark}" stroke-width="2"/>
         <path d="M196,204 C204,210 206,224 202,234 C192,230 186,222 182,212 C186,204 192,202 196,204 Z" fill="#ffffff" opacity="0.92"/>
       </g>
@@ -252,9 +354,7 @@ function buildAnimeSVG(cfg, mood = 'normal', idPrefix = 'main', mode = 'full') {
   let backHair = '';
   const hs = cfg.hairStyle || 'long';
   if (hs === 'long') {
-    backHair = `
-      <path d="M60,92 C48,148 44,214 58,266 C82,276 158,276 182,266 C196,214 192,148 180,92 C172,48 148,34 120,34 C92,34 68,48 60,92 Z" fill="url(#${idPrefix}_hg)" stroke="${hcDark}" stroke-width="2"/>
-    `;
+    backHair = `<path d="M60,92 C48,148 44,214 58,266 C82,276 158,276 182,266 C196,214 192,148 180,92 C172,48 148,34 120,34 C92,34 68,48 60,92 Z" fill="url(#${idPrefix}_hg)" stroke="${hcDark}" stroke-width="2"/>`;
   } else if (hs === 'twintails') {
     backHair = `
       <path d="M64,96 C32,110 18,176 30,248 C44,238 56,206 64,162 Z" fill="url(#${idPrefix}_hg)" stroke="${hcDark}" stroke-width="2"/>
@@ -264,9 +364,7 @@ function buildAnimeSVG(cfg, mood = 'normal', idPrefix = 'main', mode = 'full') {
       <path d="M64,92 C60,136 66,164 82,176 L158,176 C174,164 180,136 176,92 C170,48 148,34 120,34 C92,34 70,48 64,92 Z" fill="url(#${idPrefix}_hg)" stroke="${hcDark}" stroke-width="2"/>
     `;
   } else if (hs === 'wavy') {
-    backHair = `
-      <path d="M60,92 C44,126 56,156 44,192 C36,222 50,256 66,272 C96,282 144,282 174,272 C190,256 204,222 196,192 C184,156 196,126 180,92 C172,48 148,34 120,34 C92,34 68,48 60,92 Z" fill="url(#${idPrefix}_hg)" stroke="${hcDark}" stroke-width="2"/>
-    `;
+    backHair = `<path d="M60,92 C44,126 56,156 44,192 C36,222 50,256 66,272 C96,282 144,282 174,272 C190,256 204,222 196,192 C184,156 196,126 180,92 C172,48 148,34 120,34 C92,34 68,48 60,92 Z" fill="url(#${idPrefix}_hg)" stroke="${hcDark}" stroke-width="2"/>`;
   } else if (hs === 'ponytail') {
     backHair = `
       <path d="M144,58 C184,48 206,94 198,164 C194,198 182,226 168,242 C164,204 172,158 158,116 Z" fill="url(#${idPrefix}_hg)" stroke="${hcDark}" stroke-width="2"/>
@@ -274,9 +372,7 @@ function buildAnimeSVG(cfg, mood = 'normal', idPrefix = 'main', mode = 'full') {
       <path d="M64,92 C60,132 68,158 84,168 L156,168 C172,158 180,132 176,92 C170,48 148,34 120,34 C92,34 70,48 64,92 Z" fill="url(#${idPrefix}_hg)" stroke="${hcDark}" stroke-width="2"/>
     `;
   } else if (hs === 'hime') {
-    backHair = `
-      <path d="M58,92 L50,276 L190,276 L182,92 C174,48 148,34 120,34 C92,34 66,48 58,92 Z" fill="url(#${idPrefix}_hg)" stroke="${hcDark}" stroke-width="2"/>
-    `;
+    backHair = `<path d="M58,92 L50,276 L190,276 L182,92 C174,48 148,34 120,34 C92,34 66,48 58,92 Z" fill="url(#${idPrefix}_hg)" stroke="${hcDark}" stroke-width="2"/>`;
   } else if (hs === 'buns') {
     backHair = `
       <circle cx="62" cy="58" r="22" fill="url(#${idPrefix}_hg)" stroke="${hcDark}" stroke-width="2"/>
@@ -286,9 +382,7 @@ function buildAnimeSVG(cfg, mood = 'normal', idPrefix = 'main', mode = 'full') {
       <path d="M64,94 C60,132 68,156 84,166 L156,166 C172,156 180,132 176,94 C170,48 148,34 120,34 C92,34 70,48 64,94 Z" fill="url(#${idPrefix}_hg)" stroke="${hcDark}" stroke-width="2"/>
     `;
   } else if (hs === 'wolf') {
-    backHair = `
-      <path d="M60,92 C48,128 48,162 42,188 L60,178 L54,212 L74,196 L84,216 L156,216 L166,196 L186,212 L180,178 L198,188 C192,162 192,128 180,92 C172,48 148,34 120,34 C92,34 68,48 60,92 Z" fill="url(#${idPrefix}_hg)" stroke="${hcDark}" stroke-width="2" stroke-linejoin="round"/>
-    `;
+    backHair = `<path d="M60,92 C48,128 48,162 42,188 L60,178 L54,212 L74,196 L84,216 L156,216 L166,196 L186,212 L180,178 L198,188 C192,162 192,128 180,92 C172,48 148,34 120,34 C92,34 68,48 60,92 Z" fill="url(#${idPrefix}_hg)" stroke="${hcDark}" stroke-width="2" stroke-linejoin="round"/>`;
   } else if (hs === 'braid') {
     backHair = `
       <path d="M62,92 C58,136 66,164 82,176 L158,176 C174,164 182,136 178,92 C172,48 148,34 120,34 C92,34 68,48 62,92 Z" fill="url(#${idPrefix}_hg)" stroke="${hcDark}" stroke-width="2"/>
@@ -302,224 +396,111 @@ function buildAnimeSVG(cfg, mood = 'normal', idPrefix = 'main', mode = 'full') {
       </g>
     `;
   } else {
-    // bob
-    backHair = `
-      <path d="M60,92 C54,132 62,160 80,172 L160,172 C178,160 186,132 180,92 C172,48 148,34 120,34 C92,34 68,48 60,92 Z" fill="url(#${idPrefix}_hg)" stroke="${hcDark}" stroke-width="2"/>
-    `;
+    backHair = `<path d="M60,92 C54,132 62,160 80,172 L160,172 C178,160 186,132 180,92 C172,48 148,34 120,34 C92,34 68,48 60,92 Z" fill="url(#${idPrefix}_hg)" stroke="${hcDark}" stroke-width="2"/>`;
   }
 
-  // 3. Legs, Legwear & Shoes (Full Body)
-  let legwearSvg = '';
+  // 3. Independent Left & Right Articulated Legs + Legwear + Shoes!
   const sockCol = (outfit === 'gothic' || outfit === 'cyber' || outfit === 'maid') ? '#1e1b2e' : '#ffffff';
   const sockStroke = (sockCol === '#ffffff') ? '#cbd5e1' : '#0f172a';
-  if (legwear === 'thighhigh') {
-    legwearSvg = `
-      <path d="M97,298 L113,298 L112,360 L98,360 Z" fill="${sockCol}" stroke="${sockStroke}" stroke-width="1.3"/>
-      <path d="M127,298 L143,298 L142,360 L128,360 Z" fill="${sockCol}" stroke="${sockStroke}" stroke-width="1.3"/>
-      <rect x="97" y="298" width="16" height="4" fill="${ac}"/>
-      <rect x="127" y="298" width="16" height="4" fill="${ac}"/>
-    `;
-  } else if (legwear === 'knee') {
-    legwearSvg = `
-      <path d="M98,324 L112,324 L112,360 L98,360 Z" fill="${sockCol}" stroke="${sockStroke}" stroke-width="1.3"/>
-      <path d="M128,324 L142,324 L142,360 L128,360 Z" fill="${sockCol}" stroke="${sockStroke}" stroke-width="1.3"/>
-      <rect x="98" y="324" width="14" height="3.5" fill="${ac}"/>
-      <rect x="128" y="324" width="14" height="3.5" fill="${ac}"/>
-    `;
-  } else if (legwear === 'ankle') {
-    legwearSvg = `
-      <path d="M98,346 L112,346 L112,360 L98,360 Z" fill="${sockCol}" stroke="${sockStroke}" stroke-width="1.2"/>
-      <path d="M128,346 L142,346 L142,360 L128,360 Z" fill="${sockCol}" stroke="${sockStroke}" stroke-width="1.2"/>
-    `;
-  } else if (legwear === 'tights') {
-    legwearSvg = `
-      <path d="M96,274 L114,274 L112,360 L98,360 Z" fill="${ocDark}" opacity="0.72"/>
-      <path d="M126,274 L144,274 L142,360 L128,360 Z" fill="${ocDark}" opacity="0.72"/>
-    `;
-  }
 
-  let shoesSvg = '';
-  if (shoes === 'sneakers') {
-    shoesSvg = `
-      <path d="M91,364 C91,357 98,354 113,356 L114,372 C114,376 110,378 102,378 L93,378 C89,378 88,372 91,364 Z" fill="${ac}" stroke="${acDark}" stroke-width="1.6"/>
-      <rect x="89" y="373" width="25" height="5" rx="2.5" fill="#ffffff"/>
-      <path d="M149,364 C149,357 142,354 127,356 L126,372 C126,376 130,378 138,378 L147,378 C151,378 152,372 149,364 Z" fill="${ac}" stroke="${acDark}" stroke-width="1.6"/>
-      <rect x="126" y="373" width="25" height="5" rx="2.5" fill="#ffffff"/>
-    `;
-  } else if (shoes === 'boots') {
-    shoesSvg = `
-      <path d="M96,334 L114,334 L114,376 C114,379 109,380 101,380 L92,380 C88,380 88,372 92,364 L96,356 Z" fill="${ocDark}" stroke="#0f172a" stroke-width="1.6"/>
-      <path d="M144,334 L126,334 L126,376 C126,379 131,380 139,380 L148,380 C152,380 152,372 148,364 L144,356 Z" fill="${ocDark}" stroke="#0f172a" stroke-width="1.6"/>
-      <line x1="99" y1="344" x2="110" y2="344" stroke="${ac}" stroke-width="2" stroke-linecap="round"/>
-      <line x1="99" y1="352" x2="110" y2="352" stroke="${ac}" stroke-width="2" stroke-linecap="round"/>
-      <line x1="130" y1="344" x2="141" y2="344" stroke="${ac}" stroke-width="2" stroke-linecap="round"/>
-      <line x1="130" y1="352" x2="141" y2="352" stroke="${ac}" stroke-width="2" stroke-linecap="round"/>
-    `;
-  } else if (shoes === 'maryjane') {
-    shoesSvg = `
-      <path d="M92,366 C92,358 99,356 113,358 L114,375 C114,378 109,380 101,380 L93,380 C89,380 89,374 92,366 Z" fill="#1e1b2e" stroke="#0f172a" stroke-width="1.5"/>
-      <line x1="96" y1="363" x2="113" y2="363" stroke="${ac}" stroke-width="3" stroke-linecap="round"/>
-      <path d="M148,366 C148,358 141,356 127,358 L126,375 C126,378 131,380 139,380 L147,380 C151,380 151,374 148,366 Z" fill="#1e1b2e" stroke="#0f172a" stroke-width="1.5"/>
-      <line x1="127" y1="363" x2="144" y2="363" stroke="${ac}" stroke-width="3" stroke-linecap="round"/>
-    `;
-  } else if (shoes === 'slippers') {
-    shoesSvg = `
-      <rect x="90" y="370" width="24" height="8" rx="4" fill="${acLight}" stroke="${acDark}" stroke-width="1.4"/>
-      <path d="M95,370 Q102,360 110,370" fill="none" stroke="${ac}" stroke-width="3.5" stroke-linecap="round"/>
-      <rect x="126" y="370" width="24" height="8" rx="4" fill="${acLight}" stroke="${acDark}" stroke-width="1.4"/>
-      <path d="M130,370 Q138,360 145,370" fill="none" stroke="${ac}" stroke-width="3.5" stroke-linecap="round"/>
-    `;
-  } else {
-    // loafers
-    shoesSvg = `
-      <path d="M92,365 C92,358 99,356 113,357 L114,374 C114,378 109,379 101,379 L93,379 C89,379 89,373 92,365 Z" fill="#5c3a28" stroke="#362015" stroke-width="1.6"/>
-      <path d="M148,365 C148,358 141,356 127,357 L126,374 C126,378 131,379 139,379 L147,379 C151,379 151,373 148,365 Z" fill="#5c3a28" stroke="#362015" stroke-width="1.6"/>
-    `;
-  }
+  const makeSock = (side) => {
+    const x1 = side === 'L' ? 97 : 127;
+    const x2 = side === 'L' ? 113 : 143;
+    const bx1 = side === 'L' ? 98 : 128;
+    const bx2 = side === 'L' ? 112 : 142;
+    if (legwear === 'thighhigh') {
+      return `<path d="M${x1},298 L${x2},298 L${bx2},360 L${bx1},360 Z" fill="${sockCol}" stroke="${sockStroke}" stroke-width="1.3"/><rect x="${x1}" y="298" width="16" height="4" fill="${ac}"/>`;
+    }
+    if (legwear === 'knee') {
+      return `<path d="M${bx1},324 L${bx2},324 L${bx2},360 L${bx1},360 Z" fill="${sockCol}" stroke="${sockStroke}" stroke-width="1.3"/><rect x="${bx1}" y="324" width="14" height="3.5" fill="${ac}"/>`;
+    }
+    if (legwear === 'ankle') {
+      return `<path d="M${bx1},346 L${bx2},346 L${bx2},360 L${bx1},360 Z" fill="${sockCol}" stroke="${sockStroke}" stroke-width="1.2"/>`;
+    }
+    if (legwear === 'tights') {
+      return `<path d="M${x1 - 1},274 L${x2 + 1},274 L${bx2},360 L${bx1},360 Z" fill="${ocDark}" opacity="0.72"/>`;
+    }
+    return '';
+  };
 
-  // Pants override legs for streetwear & pajama
-  let legsSvg = `
-    <g class="chibi-legs">
-      <path d="M96,268 L114,268 L112,364 L98,364 Z" fill="url(#${idPrefix}_skin)" stroke="${skin.stroke}" stroke-width="1.4"/>
-      <path d="M126,268 L144,268 L142,364 L128,364 Z" fill="url(#${idPrefix}_skin)" stroke="${skin.stroke}" stroke-width="1.4"/>
-      ${legwearSvg}
-      ${shoesSvg}
-    </g>
-  `;
+  const makeShoe = (side) => {
+    if (side === 'L') {
+      if (shoes === 'sneakers') return `<path d="M91,364 C91,357 98,354 113,356 L114,372 C114,376 110,378 102,378 L93,378 C89,378 88,372 91,364 Z" fill="${ac}" stroke="${acDark}" stroke-width="1.6"/><rect x="89" y="373" width="25" height="5" rx="2.5" fill="#ffffff"/>`;
+      if (shoes === 'boots') return `<path d="M96,334 L114,334 L114,376 C114,379 109,380 101,380 L92,380 C88,380 88,372 92,364 L96,356 Z" fill="${ocDark}" stroke="#0f172a" stroke-width="1.6"/><line x1="99" y1="344" x2="110" y2="344" stroke="${ac}" stroke-width="2" stroke-linecap="round"/><line x1="99" y1="352" x2="110" y2="352" stroke="${ac}" stroke-width="2" stroke-linecap="round"/>`;
+      if (shoes === 'maryjane') return `<path d="M92,366 C92,358 99,356 113,358 L114,375 C114,378 109,380 101,380 L93,380 C89,380 89,374 92,366 Z" fill="#1e1b2e" stroke="#0f172a" stroke-width="1.5"/><line x1="96" y1="363" x2="113" y2="363" stroke="${ac}" stroke-width="3" stroke-linecap="round"/>`;
+      if (shoes === 'slippers') return `<rect x="90" y="370" width="24" height="8" rx="4" fill="${acLight}" stroke="${acDark}" stroke-width="1.4"/><path d="M95,370 Q102,360 110,370" fill="none" stroke="${ac}" stroke-width="3.5" stroke-linecap="round"/>`;
+      return `<path d="M92,365 C92,358 99,356 113,357 L114,374 C114,378 109,379 101,379 L93,379 C89,379 89,373 92,365 Z" fill="#5c3a28" stroke="#362015" stroke-width="1.6"/>`;
+    } else {
+      if (shoes === 'sneakers') return `<path d="M149,364 C149,357 142,354 127,356 L126,372 C126,376 130,378 138,378 L147,378 C151,378 152,372 149,364 Z" fill="${ac}" stroke="${acDark}" stroke-width="1.6"/><rect x="126" y="373" width="25" height="5" rx="2.5" fill="#ffffff"/>`;
+      if (shoes === 'boots') return `<path d="M144,334 L126,334 L126,376 C126,379 131,380 139,380 L148,380 C152,380 152,372 148,364 L144,356 Z" fill="${ocDark}" stroke="#0f172a" stroke-width="1.6"/><line x1="130" y1="344" x2="141" y2="344" stroke="${ac}" stroke-width="2" stroke-linecap="round"/><line x1="130" y1="352" x2="141" y2="352" stroke="${ac}" stroke-width="2" stroke-linecap="round"/>`;
+      if (shoes === 'maryjane') return `<path d="M148,366 C148,358 141,356 127,358 L126,375 C126,378 131,380 139,380 L147,380 C151,380 151,374 148,366 Z" fill="#1e1b2e" stroke="#0f172a" stroke-width="1.5"/><line x1="127" y1="363" x2="144" y2="363" stroke="${ac}" stroke-width="3" stroke-linecap="round"/>`;
+      if (shoes === 'slippers') return `<rect x="126" y="370" width="24" height="8" rx="4" fill="${acLight}" stroke="${acDark}" stroke-width="1.4"/><path d="M130,370 Q138,360 145,370" fill="none" stroke="${ac}" stroke-width="3.5" stroke-linecap="round"/>`;
+      return `<path d="M148,365 C148,358 141,356 127,357 L126,374 C126,378 131,379 139,379 L147,379 C151,379 151,373 148,365 Z" fill="#5c3a28" stroke="#362015" stroke-width="1.6"/>`;
+    }
+  };
+
+  let legsSvg = '';
   if (outfit === 'streetwear' || outfit === 'pajama') {
     const pantCol = outfit === 'streetwear' ? ocDark : ocLight;
     const pantStroke = outfit === 'streetwear' ? '#0f172a' : ocDark;
     legsSvg = `
-      <g class="chibi-legs">
+      <g class="rig-leg-l">
         <path d="M94,254 L117,254 L115,356 L93,356 Z" fill="${pantCol}" stroke="${pantStroke}" stroke-width="1.7" stroke-linejoin="round"/>
+        ${outfit === 'streetwear' ? `<rect x="93" y="294" width="12" height="18" rx="3" fill="${oc}" stroke="${pantStroke}" stroke-width="1.2"/>` : `<circle cx="104" cy="285" r="3" fill="${ac}" opacity="0.8"/>`}
+        ${makeShoe('L')}
+      </g>
+      <g class="rig-leg-r">
         <path d="M123,254 L146,254 L147,356 L125,356 Z" fill="${pantCol}" stroke="${pantStroke}" stroke-width="1.7" stroke-linejoin="round"/>
-        ${outfit === 'streetwear'
-          ? `<rect x="93" y="294" width="12" height="18" rx="3" fill="${oc}" stroke="${pantStroke}" stroke-width="1.2"/>
-             <rect x="135" y="294" width="12" height="18" rx="3" fill="${oc}" stroke="${pantStroke}" stroke-width="1.2"/>`
-          : `<circle cx="104" cy="285" r="3" fill="${ac}" opacity="0.8"/><circle cx="136" cy="312" r="3" fill="${ac}" opacity="0.8"/>`
-        }
-        ${shoesSvg}
+        ${outfit === 'streetwear' ? `<rect x="135" y="294" width="12" height="18" rx="3" fill="${oc}" stroke="${pantStroke}" stroke-width="1.2"/>` : `<circle cx="136" cy="312" r="3" fill="${ac}" opacity="0.8"/>`}
+        ${makeShoe('R')}
+      </g>
+    `;
+  } else {
+    legsSvg = `
+      <g class="rig-leg-l">
+        <path d="M96,268 L114,268 L112,364 L98,364 Z" fill="url(#${idPrefix}_skin)" stroke="${skin.stroke}" stroke-width="1.4"/>
+        ${makeSock('L')}
+        ${makeShoe('L')}
+      </g>
+      <g class="rig-leg-r">
+        <path d="M126,268 L144,268 L142,364 L128,364 Z" fill="url(#${idPrefix}_skin)" stroke="${skin.stroke}" stroke-width="1.4"/>
+        ${makeSock('R')}
+        ${makeShoe('R')}
       </g>
     `;
   }
 
-  // 4. Sleeve color for arms
+  // 4. Held Prop & Articulated Arms
   const sleeveColorMap = {
-    sailor: '#ffffff',
-    blazer: oc,
-    hoodie: oc,
-    cardigan: oc,
-    yukata: oc,
-    mage: oc,
-    maid: '#1e1b2e',
-    streetwear: oc,
-    gothic: oc,
-    cyber: oc,
-    sporty: oc,
-    pajama: ocLight,
-    sundress: skin.bottom,
-    trench: oc
+    sailor: '#ffffff', blazer: oc, hoodie: oc, cardigan: oc, yukata: oc,
+    mage: oc, maid: '#1e1b2e', streetwear: oc, gothic: oc, cyber: oc,
+    sporty: oc, pajama: ocLight, sundress: skin.bottom, trench: oc
   };
   const sleeveCol = sleeveColorMap[outfit] || oc;
   const sleeveStroke = outfit === 'sundress' ? skin.stroke : ocDark;
   const isShortSleeve = outfit === 'sundress' || outfit === 'maid' || outfit === 'sailor';
 
-  // Arm poses driven by mood
-  let leftArmRot = 0;
-  let rightArmRot = 0;
-  if (mood === 'happy') { leftArmRot = 16; rightArmRot = -125; }
-  else if (mood === 'excited') { leftArmRot = 135; rightArmRot = -135; }
-  else if (mood === 'love') { leftArmRot = 88; rightArmRot = -88; }
-  else if (mood === 'shy') { leftArmRot = -24; rightArmRot = 24; }
-  else if (mood === 'thinking') { leftArmRot = 10; rightArmRot = -96; }
-  else if (mood === 'focus' || mood === 'angry') { leftArmRot = 36; rightArmRot = -36; }
-  else if (mood === 'smug') { leftArmRot = 30; rightArmRot = -18; }
-  else if (mood === 'sad' || mood === 'sleepy') { leftArmRot = -6; rightArmRot = 6; }
-
-  // Held Prop attached to right hand (around local x=156, y=246)
   let propSvg = '';
   if (prop === 'coffee') {
-    propSvg = `
-      <g transform="translate(154,232)">
-        <path d="M-8,0 L8,0 L6,18 L-6,18 Z" fill="#ffffff" stroke="#78350f" stroke-width="1.5"/>
-        <rect x="-9" y="-3" width="18" height="4" rx="2" fill="#78350f"/>
-        <rect x="-7" y="6" width="14" height="6" fill="${ac}"/>
-      </g>
-    `;
+    propSvg = `<g transform="translate(158,236)"><path d="M-8,0 L8,0 L6,18 L-6,18 Z" fill="#ffffff" stroke="#78350f" stroke-width="1.5"/><rect x="-9" y="-3" width="18" height="4" rx="2" fill="#78350f"/><rect x="-7" y="6" width="14" height="6" fill="${ac}"/></g>`;
   } else if (prop === 'book') {
-    propSvg = `
-      <g transform="translate(154,230) rotate(-12)">
-        <rect x="-11" y="0" width="22" height="26" rx="3" fill="${ac}" stroke="${acDark}" stroke-width="1.6"/>
-        <rect x="-7" y="4" width="14" height="5" rx="1.5" fill="#ffffff" opacity="0.85"/>
-        <line x1="-11" y1="4" x2="-11" y2="24" stroke="#ffffff" stroke-width="2"/>
-      </g>
-    `;
+    propSvg = `<g transform="translate(158,234) rotate(-12)"><rect x="-11" y="0" width="22" height="26" rx="3" fill="${ac}" stroke="${acDark}" stroke-width="1.6"/><rect x="-7" y="4" width="14" height="5" rx="1.5" fill="#ffffff" opacity="0.85"/><line x1="-11" y1="4" x2="-11" y2="24" stroke="#ffffff" stroke-width="2"/></g>`;
   } else if (prop === 'boba') {
-    propSvg = `
-      <g transform="translate(155,228)">
-        <path d="M-7,2 L7,2 L5,20 L-5,20 Z" fill="#fde68a" stroke="#92400e" stroke-width="1.4"/>
-        <line x1="2" y1="-8" x2="0" y2="14" stroke="${ac}" stroke-width="3" stroke-linecap="round"/>
-        <circle cx="-2" cy="16" r="2" fill="#292524"/><circle cx="2" cy="17" r="2" fill="#292524"/><circle cx="0" cy="13" r="1.8" fill="#292524"/>
-      </g>
-    `;
+    propSvg = `<g transform="translate(158,232)"><path d="M-7,2 L7,2 L5,20 L-5,20 Z" fill="#fde68a" stroke="#92400e" stroke-width="1.4"/><line x1="2" y1="-8" x2="0" y2="14" stroke="${ac}" stroke-width="3" stroke-linecap="round"/><circle cx="-2" cy="16" r="2" fill="#292524"/><circle cx="2" cy="17" r="2" fill="#292524"/><circle cx="0" cy="13" r="1.8" fill="#292524"/></g>`;
   } else if (prop === 'wand') {
-    propSvg = `
-      <g transform="translate(158,236) rotate(22)">
-        <line x1="0" y1="14" x2="0" y2="-36" stroke="#fbbf24" stroke-width="3.5" stroke-linecap="round"/>
-        <polygon points="0,-48 4,-38 14,-38 6,-32 9,-22 0,-28 -9,-22 -6,-32 -14,-38 -4,-38" fill="#fde047" stroke="#d97706" stroke-width="1.4"/>
-      </g>
-    `;
+    propSvg = `<g transform="translate(160,240) rotate(22)"><line x1="0" y1="14" x2="0" y2="-36" stroke="#fbbf24" stroke-width="3.5" stroke-linecap="round"/><polygon points="0,-48 4,-38 14,-38 6,-32 9,-22 0,-28 -9,-22 -6,-32 -14,-38 -4,-38" fill="#fde047" stroke="#d97706" stroke-width="1.4"/></g>`;
   } else if (prop === 'gamepad') {
-    propSvg = `
-      <g transform="translate(156,242) rotate(-10)">
-        <rect x="-14" y="-7" width="28" height="14" rx="7" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
-        <circle cx="-7" cy="0" r="2.2" fill="#38bdf8"/><circle cx="6" cy="-2" r="1.8" fill="#f472b6"/><circle cx="9" cy="1" r="1.8" fill="#22c55e"/>
-      </g>
-    `;
+    propSvg = `<g transform="translate(158,244) rotate(-10)"><rect x="-14" y="-7" width="28" height="14" rx="7" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/><circle cx="-7" cy="0" r="2.2" fill="#38bdf8"/><circle cx="6" cy="-2" r="1.8" fill="#f472b6"/><circle cx="9" cy="1" r="1.8" fill="#22c55e"/></g>`;
   } else if (prop === 'plushie') {
-    propSvg = `
-      <g transform="translate(154,238)">
-        <circle cx="0" cy="0" r="12" fill="#fff7ed" stroke="#d97706" stroke-width="1.4"/>
-        <polygon points="-10,-6 -12,-16 -3,-10" fill="#fff7ed" stroke="#d97706" stroke-width="1.3"/>
-        <polygon points="10,-6 12,-16 3,-10" fill="#fff7ed" stroke="#d97706" stroke-width="1.3"/>
-        <circle cx="-4" cy="-1" r="1.5" fill="#1e293b"/><circle cx="4" cy="-1" r="1.5" fill="#1e293b"/>
-        <path d="M-2,3 Q0,5 2,3" fill="none" stroke="#1e293b" stroke-width="1.3"/>
-      </g>
-    `;
+    propSvg = `<g transform="translate(158,240)"><circle cx="0" cy="0" r="12" fill="#fff7ed" stroke="#d97706" stroke-width="1.4"/><polygon points="-10,-6 -12,-16 -3,-10" fill="#fff7ed" stroke="#d97706" stroke-width="1.3"/><polygon points="10,-6 12,-16 3,-10" fill="#fff7ed" stroke="#d97706" stroke-width="1.3"/><circle cx="-4" cy="-1" r="1.5" fill="#1e293b"/><circle cx="4" cy="-1" r="1.5" fill="#1e293b"/><path d="M-2,3 Q0,5 2,3" fill="none" stroke="#1e293b" stroke-width="1.3"/></g>`;
   } else if (prop === 'katana') {
-    propSvg = `
-      <g transform="translate(158,244) rotate(18)">
-        <rect x="-2.5" y="-58" width="5" height="54" rx="1.5" fill="#e2e8f0" stroke="#64748b" stroke-width="1.2"/>
-        <rect x="-7" y="-6" width="14" height="4" rx="2" fill="#fbbf24"/>
-        <rect x="-2.5" y="-2" width="5" height="18" rx="1.5" fill="#1e1b2e"/>
-      </g>
-    `;
+    propSvg = `<g transform="translate(160,246) rotate(18)"><rect x="-2.5" y="-58" width="5" height="54" rx="1.5" fill="#e2e8f0" stroke="#64748b" stroke-width="1.2"/><rect x="-7" y="-6" width="14" height="4" rx="2" fill="#fbbf24"/><rect x="-2.5" y="-2" width="5" height="18" rx="1.5" fill="#1e1b2e"/></g>`;
   }
 
-  const leftArmSvg = `
-    <g class="chibi-arm-l" style="--arm-rot:${leftArmRot}deg">
-      <g transform="rotate(${leftArmRot} 93 184)">
-        <path d="M93,182 C82,196 76,220 79,244" fill="none" stroke="${isShortSleeve ? skin.bottom : sleeveCol}" stroke-width="14" stroke-linecap="round"/>
-        <path d="M93,182 C82,196 76,220 79,244" fill="none" stroke="${isShortSleeve ? skin.stroke : sleeveStroke}" stroke-width="1.6" stroke-linecap="round" opacity="0.5"/>
-        ${isShortSleeve ? `<path d="M94,182 C88,190 83,200 82,208" fill="none" stroke="${sleeveCol}" stroke-width="16" stroke-linecap="round"/>` : ''}
-        <circle cx="79" cy="247" r="7.5" fill="${skin.bottom}" stroke="${skin.stroke}" stroke-width="1.3"/>
-      </g>
-    </g>
-  `;
+  const arms = buildArticulatedArmsSvg(mood, skin, sleeveCol, sleeveStroke, isShortSleeve, propSvg);
+  const armsInFront = ['shy', 'thinking', 'love', 'surprised', 'smug', 'pouting'].includes(mood);
 
-  const rightArmSvg = `
-    <g class="chibi-arm-r" style="--arm-rot:${rightArmRot}deg">
-      <g transform="rotate(${rightArmRot} 147 184)">
-        <path d="M147,182 C158,196 164,220 161,244" fill="none" stroke="${isShortSleeve ? skin.bottom : sleeveCol}" stroke-width="14" stroke-linecap="round"/>
-        <path d="M147,182 C158,196 164,220 161,244" fill="none" stroke="${isShortSleeve ? skin.stroke : sleeveStroke}" stroke-width="1.6" stroke-linecap="round" opacity="0.5"/>
-        ${isShortSleeve ? `<path d="M146,182 C152,190 157,200 158,208" fill="none" stroke="${sleeveCol}" stroke-width="16" stroke-linecap="round"/>` : ''}
-        <circle cx="161" cy="247" r="7.5" fill="${skin.bottom}" stroke="${skin.stroke}" stroke-width="1.3"/>
-        ${propSvg}
-      </g>
-    </g>
-  `;
-
-  // 5. Full-Body Outfits (14 distinct styles!)
+  // 5. Full-Body Outfits (14 styles)
   let outfitSvg = '';
   if (outfit === 'sailor') {
     outfitSvg = `
@@ -527,11 +508,13 @@ function buildAnimeSVG(cfg, mood = 'normal', idPrefix = 'main', mode = 'full') {
       <path d="M88,174 L120,206 L152,174 L142,169 L120,188 L98,169 Z" fill="${oc}"/>
       <path d="M94,176 L120,200 L146,176" fill="none" stroke="#ffffff" stroke-width="2"/>
       <path d="M111,197 L120,191 L129,197 L125,213 L120,205 L115,213 Z" fill="${ac}"/>
-      <path d="M93,234 L147,234 L164,292 C142,299 98,299 76,292 Z" fill="${oc}" stroke="${ocDark}" stroke-width="2" stroke-linejoin="round"/>
-      <line x1="106" y1="236" x2="98" y2="294" stroke="${ocDark}" stroke-width="1.4" opacity="0.7"/>
-      <line x1="120" y1="236" x2="120" y2="296" stroke="${ocDark}" stroke-width="1.4" opacity="0.7"/>
-      <line x1="134" y1="236" x2="142" y2="294" stroke="${ocDark}" stroke-width="1.4" opacity="0.7"/>
-      <path d="M80,285 Q120,292 160,285" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.85"/>
+      <g class="rig-lower">
+        <path d="M93,234 L147,234 L164,292 C142,299 98,299 76,292 Z" fill="${oc}" stroke="${ocDark}" stroke-width="2" stroke-linejoin="round"/>
+        <line x1="106" y1="236" x2="98" y2="294" stroke="${ocDark}" stroke-width="1.4" opacity="0.7"/>
+        <line x1="120" y1="236" x2="120" y2="296" stroke="${ocDark}" stroke-width="1.4" opacity="0.7"/>
+        <line x1="134" y1="236" x2="142" y2="294" stroke="${ocDark}" stroke-width="1.4" opacity="0.7"/>
+        <path d="M80,285 Q120,292 160,285" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.85"/>
+      </g>
     `;
   } else if (outfit === 'blazer') {
     outfitSvg = `
@@ -539,10 +522,12 @@ function buildAnimeSVG(cfg, mood = 'normal', idPrefix = 'main', mode = 'full') {
       <polygon points="106,174 134,174 120,214" fill="#ffffff"/>
       <polygon points="116,184 124,184 123,216 120,222 117,216" fill="${ac}"/>
       <circle cx="110" cy="222" r="2.6" fill="#fbbf24"/><circle cx="130" cy="222" r="2.6" fill="#fbbf24"/>
-      <path d="M94,238 L146,238 L162,290 C140,296 100,296 78,290 Z" fill="${ac}" stroke="${acDark}" stroke-width="1.9"/>
-      <path d="M84,264 L156,264 M81,278 L159,278" stroke="#ffffff" stroke-width="1.4" opacity="0.45"/>
-      <line x1="108" y1="238" x2="102" y2="292" stroke="${acDark}" stroke-width="1.4" opacity="0.5"/>
-      <line x1="132" y1="238" x2="138" y2="292" stroke="${acDark}" stroke-width="1.4" opacity="0.5"/>
+      <g class="rig-lower">
+        <path d="M94,238 L146,238 L162,290 C140,296 100,296 78,290 Z" fill="${ac}" stroke="${acDark}" stroke-width="1.9"/>
+        <path d="M84,264 L156,264 M81,278 L159,278" stroke="#ffffff" stroke-width="1.4" opacity="0.45"/>
+        <line x1="108" y1="238" x2="102" y2="292" stroke="${acDark}" stroke-width="1.4" opacity="0.5"/>
+        <line x1="132" y1="238" x2="138" y2="292" stroke="${acDark}" stroke-width="1.4" opacity="0.5"/>
+      </g>
     `;
   } else if (outfit === 'hoodie') {
     outfitSvg = `
@@ -550,7 +535,7 @@ function buildAnimeSVG(cfg, mood = 'normal', idPrefix = 'main', mode = 'full') {
       <path d="M96,172 C106,188 134,188 144,172" fill="${ocLight}" stroke="${ocDark}" stroke-width="1.4"/>
       <line x1="110" y1="184" x2="108" y2="212" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"/>
       <line x1="130" y1="184" x2="132" y2="212" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"/>
-      <path d="M96,226 L144,226 L148,248 L92,248 Z" fill="${ocDark}" opacity="0.32" rx="6"/>
+      <path d="M96,226 L144,226 L148,248 L92,248 Z" fill="${ocDark}" opacity="0.32"/>
       <path d="M92,256 L148,256 L152,286 L124,286 L120,272 L116,286 L88,286 Z" fill="#1e293b" stroke="#0f172a" stroke-width="1.6"/>
       <rect x="84" y="248" width="72" height="8" rx="4" fill="${ac}"/>
     `;
@@ -559,37 +544,45 @@ function buildAnimeSVG(cfg, mood = 'normal', idPrefix = 'main', mode = 'full') {
       <path d="M90,174 L150,174 L150,244 L90,244 Z" fill="${oc}" stroke="${ocDark}" stroke-width="1.9"/>
       <polygon points="105,174 135,174 120,244" fill="#fff7f9"/>
       <circle cx="120" cy="204" r="3" fill="${ac}"/><circle cx="120" cy="222" r="3" fill="${ac}"/>
-      <path d="M92,240 L148,240 L162,294 C138,300 102,300 78,294 Z" fill="${ocDark}" stroke="#0f172a" stroke-width="1.8"/>
-      <path d="M92,240 L148,240" stroke="${ac}" stroke-width="4"/>
+      <g class="rig-lower">
+        <path d="M92,240 L148,240 L162,294 C138,300 102,300 78,294 Z" fill="${ocDark}" stroke="#0f172a" stroke-width="1.8"/>
+        <path d="M92,240 L148,240" stroke="${ac}" stroke-width="4"/>
+      </g>
     `;
   } else if (outfit === 'yukata') {
     outfitSvg = `
-      <path d="M88,174 L152,174 L162,332 C138,338 102,338 78,332 Z" fill="${oc}" stroke="${ocDark}" stroke-width="2"/>
-      <path d="M98,174 L132,228" stroke="#ffffff" stroke-width="6"/>
-      <path d="M142,174 L112,222" stroke="${acLight}" stroke-width="6"/>
-      <rect x="86" y="224" width="68" height="24" rx="4" fill="${ac}" stroke="${acDark}" stroke-width="1.6"/>
-      <rect x="86" y="233" width="68" height="5" fill="#ffffff" opacity="0.75"/>
-      <circle cx="98" cy="276" r="6" fill="${acLight}" opacity="0.8"/>
-      <circle cx="140" cy="296" r="5" fill="${acLight}" opacity="0.8"/>
-      <circle cx="114" cy="312" r="4.5" fill="#ffffff" opacity="0.7"/>
+      <g class="rig-lower">
+        <path d="M88,174 L152,174 L162,332 C138,338 102,338 78,332 Z" fill="${oc}" stroke="${ocDark}" stroke-width="2"/>
+        <path d="M98,174 L132,228" stroke="#ffffff" stroke-width="6"/>
+        <path d="M142,174 L112,222" stroke="${acLight}" stroke-width="6"/>
+        <rect x="86" y="224" width="68" height="24" rx="4" fill="${ac}" stroke="${acDark}" stroke-width="1.6"/>
+        <rect x="86" y="233" width="68" height="5" fill="#ffffff" opacity="0.75"/>
+        <circle cx="98" cy="276" r="6" fill="${acLight}" opacity="0.8"/>
+        <circle cx="140" cy="296" r="5" fill="${acLight}" opacity="0.8"/>
+        <circle cx="114" cy="312" r="4.5" fill="#ffffff" opacity="0.7"/>
+      </g>
     `;
   } else if (outfit === 'mage') {
     outfitSvg = `
-      <path d="M86,174 L154,174 L170,312 C142,322 98,322 70,312 Z" fill="${oc}" stroke="${ocDark}" stroke-width="2"/>
-      <path d="M82,178 Q120,214 158,178 L166,204 Q120,226 74,204 Z" fill="${ocDark}" stroke="${ac}" stroke-width="1.6"/>
-      <polygon points="120,192 123,199 130,199 124,203 126,210 120,206 114,210 116,203 110,199 117,199" fill="#fbbf24"/>
-      <path d="M74,302 Q120,312 166,302" fill="none" stroke="${ac}" stroke-width="3"/>
-      <circle cx="96" cy="268" r="3" fill="#fde047"/><circle cx="144" cy="260" r="2.5" fill="#fde047"/><circle cx="120" cy="284" r="3" fill="#fde047"/>
+      <g class="rig-lower">
+        <path d="M86,174 L154,174 L170,312 C142,322 98,322 70,312 Z" fill="${oc}" stroke="${ocDark}" stroke-width="2"/>
+        <path d="M82,178 Q120,214 158,178 L166,204 Q120,226 74,204 Z" fill="${ocDark}" stroke="${ac}" stroke-width="1.6"/>
+        <polygon points="120,192 123,199 130,199 124,203 126,210 120,206 114,210 116,203 110,199 117,199" fill="#fbbf24"/>
+        <path d="M74,302 Q120,312 166,302" fill="none" stroke="${ac}" stroke-width="3"/>
+        <circle cx="96" cy="268" r="3" fill="#fde047"/><circle cx="144" cy="260" r="2.5" fill="#fde047"/><circle cx="120" cy="284" r="3" fill="#fde047"/>
+      </g>
     `;
   } else if (outfit === 'maid') {
     outfitSvg = `
       <path d="M90,174 L150,174 L148,236 L92,236 Z" fill="${oc}" stroke="${ocDark}" stroke-width="1.9"/>
-      <path d="M90,234 L150,234 L172,298 C142,306 98,306 68,298 Z" fill="${oc}" stroke="${ocDark}" stroke-width="2"/>
-      <path d="M104,186 L136,186 L138,236 L102,236 Z" fill="#ffffff"/>
-      <path d="M98,236 L142,236 L154,288 C134,294 106,294 86,288 Z" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.4"/>
-      <path d="M108,186 L120,198 L132,186" fill="none" stroke="${ac}" stroke-width="3"/>
-      <circle cx="120" cy="198" r="4" fill="${ac}"/>
-      <path d="M70,296 Q80,304 90,296 Q100,304 110,296 Q120,304 130,296 Q140,304 150,296 Q160,304 170,296" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round"/>
+      <g class="rig-lower">
+        <path d="M90,234 L150,234 L172,298 C142,306 98,306 68,298 Z" fill="${oc}" stroke="${ocDark}" stroke-width="2"/>
+        <path d="M104,186 L136,186 L138,236 L102,236 Z" fill="#ffffff"/>
+        <path d="M98,236 L142,236 L154,288 C134,294 106,294 86,288 Z" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.4"/>
+        <path d="M108,186 L120,198 L132,186" fill="none" stroke="${ac}" stroke-width="3"/>
+        <circle cx="120" cy="198" r="4" fill="${ac}"/>
+        <path d="M70,296 Q80,304 90,296 Q100,304 110,296 Q120,304 130,296 Q140,304 150,296 Q160,304 170,296" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round"/>
+      </g>
     `;
   } else if (outfit === 'streetwear') {
     outfitSvg = `
@@ -604,9 +597,11 @@ function buildAnimeSVG(cfg, mood = 'normal', idPrefix = 'main', mode = 'full') {
       <path d="M90,174 L150,174 L146,238 L94,238 Z" fill="${oc}" stroke="#0f172a" stroke-width="2"/>
       <path d="M108,186 L132,186 L128,236 L112,236 Z" fill="${ac}" opacity="0.25"/>
       <path d="M112,194 L128,204 M128,194 L112,204 M112,210 L128,220 M128,210 L112,220" stroke="${ac}" stroke-width="2"/>
-      <path d="M92,236 L148,236 L176,304 C144,314 96,314 64,304 Z" fill="${oc}" stroke="#0f172a" stroke-width="2"/>
-      <path d="M72,292 Q120,304 168,292" fill="none" stroke="${ac}" stroke-width="3"/>
-      <path d="M66,304 Q78,312 90,304 Q102,312 114,304 Q126,312 138,304 Q150,312 162,304 Q170,310 174,304" fill="none" stroke="#f8fafc" stroke-width="2.6"/>
+      <g class="rig-lower">
+        <path d="M92,236 L148,236 L176,304 C144,314 96,314 64,304 Z" fill="${oc}" stroke="#0f172a" stroke-width="2"/>
+        <path d="M72,292 Q120,304 168,292" fill="none" stroke="${ac}" stroke-width="3"/>
+        <path d="M66,304 Q78,312 90,304 Q102,312 114,304 Q126,312 138,304 Q150,312 162,304 Q170,310 174,304" fill="none" stroke="#f8fafc" stroke-width="2.6"/>
+      </g>
     `;
   } else if (outfit === 'cyber') {
     outfitSvg = `
@@ -637,29 +632,36 @@ function buildAnimeSVG(cfg, mood = 'normal', idPrefix = 'main', mode = 'full') {
     outfitSvg = `
       <line x1="100" y1="174" x2="100" y2="196" stroke="${ocDark}" stroke-width="4"/>
       <line x1="140" y1="174" x2="140" y2="196" stroke="${ocDark}" stroke-width="4"/>
-      <path d="M94,194 Q120,204 146,194 L168,298 C140,308 100,308 72,298 Z" fill="${oc}" stroke="${ocDark}" stroke-width="1.9"/>
-      <path d="M94,234 Q120,242 146,234" fill="none" stroke="${ac}" stroke-width="5"/>
-      <path d="M76,288 Q120,298 164,288" fill="none" stroke="#ffffff" stroke-width="2.5" opacity="0.85"/>
+      <g class="rig-lower">
+        <path d="M94,194 Q120,204 146,194 L168,298 C140,308 100,308 72,298 Z" fill="${oc}" stroke="${ocDark}" stroke-width="1.9"/>
+        <path d="M94,234 Q120,242 146,234" fill="none" stroke="${ac}" stroke-width="5"/>
+        <path d="M76,288 Q120,298 164,288" fill="none" stroke="#ffffff" stroke-width="2.5" opacity="0.85"/>
+      </g>
     `;
   } else {
-    // trench
     outfitSvg = `
-      <path d="M88,174 L152,174 L164,306 C138,312 102,312 76,306 Z" fill="${oc}" stroke="${ocDark}" stroke-width="2"/>
-      <path d="M92,174 C104,196 136,196 148,174 L142,196 C126,204 114,204 98,196 Z" fill="${ac}" stroke="${acDark}" stroke-width="1.5"/>
-      <rect x="128" y="192" width="12" height="36" rx="4" fill="${ac}" stroke="${acDark}" stroke-width="1.4"/>
-      <rect x="90" y="234" width="60" height="8" rx="3" fill="${ocDark}"/>
-      <rect x="115" y="233" width="10" height="10" rx="2" fill="#fbbf24"/>
-      <circle cx="106" cy="216" r="2.6" fill="${ocDark}"/><circle cx="106" cy="256" r="2.6" fill="${ocDark}"/>
-      <circle cx="134" cy="256" r="2.6" fill="${ocDark}"/>
+      <g class="rig-lower">
+        <path d="M88,174 L152,174 L164,306 C138,312 102,312 76,306 Z" fill="${oc}" stroke="${ocDark}" stroke-width="2"/>
+        <path d="M92,174 C104,196 136,196 148,174 L142,196 C126,204 114,204 98,196 Z" fill="${ac}" stroke="${acDark}" stroke-width="1.5"/>
+        <rect x="128" y="192" width="12" height="36" rx="4" fill="${ac}" stroke="${acDark}" stroke-width="1.4"/>
+        <rect x="90" y="234" width="60" height="8" rx="3" fill="${ocDark}"/>
+        <rect x="115" y="233" width="10" height="10" rx="2" fill="#fbbf24"/>
+        <circle cx="106" cy="216" r="2.6" fill="${ocDark}"/><circle cx="106" cy="256" r="2.6" fill="${ocDark}"/>
+        <circle cx="134" cy="256" r="2.6" fill="${ocDark}"/>
+      </g>
     `;
   }
 
-  // 6. Eyes by mood & eyeStyle
+  // 6. Eyes (16 emotions!)
   let eyesSvg = '';
-  if (mood === 'happy') {
+  if (mood === 'happy' || mood === 'laughing') {
+    const joyTears = mood === 'laughing'
+      ? `<ellipse cx="78" cy="120" rx="3.8" ry="2.4" fill="#7dd3fc"/><ellipse cx="162" cy="120" rx="3.8" ry="2.4" fill="#7dd3fc"/>`
+      : '';
     eyesSvg = `
-      <path d="M82,116 Q95,102 108,116" fill="none" stroke="#3b2230" stroke-width="3.8" stroke-linecap="round"/>
-      <path d="M132,116 Q145,102 158,116" fill="none" stroke="#3b2230" stroke-width="3.8" stroke-linecap="round"/>
+      <path d="M82,116 Q95,101 108,116" fill="none" stroke="#3b2230" stroke-width="3.8" stroke-linecap="round"/>
+      <path d="M132,116 Q145,101 158,116" fill="none" stroke="#3b2230" stroke-width="3.8" stroke-linecap="round"/>
+      ${joyTears}
     `;
   } else if (mood === 'sleepy') {
     eyesSvg = `
@@ -669,20 +671,24 @@ function buildAnimeSVG(cfg, mood = 'normal', idPrefix = 'main', mode = 'full') {
   } else {
     const isStar = mood === 'excited' || eyeStyle === 'sparkle';
     const isLove = mood === 'love';
+    const isAff = mood === 'affectionate';
+    const isPlayful = mood === 'playful';
+    const isSurprised = mood === 'surprised';
     const isSad = mood === 'sad';
-    const isSmug = mood === 'smug';
+    const isSmug = mood === 'smug' || mood === 'pouting';
     const isFocus = mood === 'focus' || mood === 'angry' || eyeStyle === 'sharp';
     const pupilDx = mood === 'shy' ? 3 : (mood === 'thinking' ? 3.5 : 0);
     const pupilDy = mood === 'thinking' ? -2.5 : (isSad ? 1.5 : 0);
-    const eyeRy = isFocus ? 11 : (isSmug ? 9.5 : 13.5);
-    const irisRy = isFocus ? 9 : (isSmug ? 8 : 11);
+    const eyeRy = isSurprised ? 15.5 : (isFocus ? 11 : (isSmug ? 10 : 13.5));
+    const irisRy = isSurprised ? 8.5 : (isFocus ? 9 : (isSmug ? 8.5 : 11));
+    const irisRx = isSurprised ? 7.5 : 9.5;
 
     const lashLeft = eyeStyle === 'cat'
       ? `M79,104 Q95,97 109,108`
-      : (eyeStyle === 'gentle' ? `M81,109 Q95,100 109,109` : `M81,107 Q95,97 109,107`);
+      : (eyeStyle === 'gentle' || isAff ? `M81,109 Q95,100 109,109` : `M81,107 Q95,97 109,107`);
     const lashRight = eyeStyle === 'cat'
       ? `M131,108 Q145,97 161,104`
-      : (eyeStyle === 'gentle' ? `M131,109 Q145,100 159,109` : `M131,107 Q145,97 159,107`);
+      : (eyeStyle === 'gentle' || isAff ? `M131,109 Q145,100 159,109` : `M131,107 Q145,97 159,107`);
 
     const makeHighlight = (cx, cy) => {
       if (isLove) {
@@ -695,33 +701,36 @@ function buildAnimeSVG(cfg, mood = 'normal', idPrefix = 'main', mode = 'full') {
     };
 
     const tearSvg = isSad
-      ? `<ellipse cx="86" cy="123" rx="3.2" ry="2.2" fill="#7dd3fc" opacity="0.9"/>
-         <ellipse cx="154" cy="123" rx="3.2" ry="2.2" fill="#7dd3fc" opacity="0.9"/>`
+      ? `<ellipse cx="86" cy="123" rx="3.4" ry="2.3" fill="#7dd3fc" opacity="0.95"/><ellipse cx="154" cy="123" rx="3.4" ry="2.3" fill="#7dd3fc" opacity="0.95"/>`
       : '';
 
     const smugLid = isSmug
-      ? `<rect x="81" y="99" width="28" height="9" fill="${skin.top}"/>
-         <rect x="131" y="99" width="28" height="9" fill="${skin.top}"/>
-         <line x1="82" y1="108" x2="108" y2="108" stroke="#2c1a24" stroke-width="3" stroke-linecap="round"/>
-         <line x1="132" y1="108" x2="158" y2="108" stroke="#2c1a24" stroke-width="3" stroke-linecap="round"/>`
+      ? `<rect x="81" y="99" width="28" height="8" fill="${skin.top}"/><rect x="131" y="99" width="28" height="8" fill="${skin.top}"/><line x1="82" y1="107" x2="108" y2="107" stroke="#2c1a24" stroke-width="3" stroke-linecap="round"/><line x1="132" y1="107" x2="158" y2="107" stroke="#2c1a24" stroke-width="3" stroke-linecap="round"/>`
       : '';
+
+    const rightEyeOpen = isPlayful
+      ? `<path d="M132,115 Q145,103 158,115" fill="none" stroke="#3b2230" stroke-width="3.6" stroke-linecap="round"/>`
+      : `
+        <ellipse cx="145" cy="114" rx="12" ry="${eyeRy}" fill="#ffffff"/>
+        <g class="chibi-pupil">
+          <ellipse cx="${145 + pupilDx}" cy="${115 + pupilDy}" rx="${irisRx}" ry="${irisRy}" fill="url(#${idPrefix}_eg)"/>
+          <circle cx="${145 + pupilDx}" cy="${116 + pupilDy}" r="${isSurprised ? 3.5 : 4.4}" fill="${ecDark}"/>
+          ${makeHighlight(145 + pupilDx, 115 + pupilDy)}
+        </g>
+        <path d="${lashRight}" fill="none" stroke="#2c1a24" stroke-width="3.5" stroke-linecap="round"/>
+      `;
 
     eyesSvg = `
       <g class="eye-open">
         <ellipse cx="95" cy="114" rx="12" ry="${eyeRy}" fill="#ffffff"/>
-        <ellipse cx="145" cy="114" rx="12" ry="${eyeRy}" fill="#ffffff"/>
         <g class="chibi-pupil">
-          <ellipse cx="${95 + pupilDx}" cy="${115 + pupilDy}" rx="9.5" ry="${irisRy}" fill="url(#${idPrefix}_eg)"/>
-          <circle cx="${95 + pupilDx}" cy="${116 + pupilDy}" r="4.4" fill="${ecDark}"/>
+          <ellipse cx="${95 + pupilDx}" cy="${115 + pupilDy}" rx="${irisRx}" ry="${irisRy}" fill="url(#${idPrefix}_eg)"/>
+          <circle cx="${95 + pupilDx}" cy="${116 + pupilDy}" r="${isSurprised ? 3.5 : 4.4}" fill="${ecDark}"/>
           ${makeHighlight(95 + pupilDx, 115 + pupilDy)}
-
-          <ellipse cx="${145 + pupilDx}" cy="${115 + pupilDy}" rx="9.5" ry="${irisRy}" fill="url(#${idPrefix}_eg)"/>
-          <circle cx="${145 + pupilDx}" cy="${116 + pupilDy}" r="4.4" fill="${ecDark}"/>
-          ${makeHighlight(145 + pupilDx, 115 + pupilDy)}
         </g>
-        ${smugLid}
         <path d="${lashLeft}" fill="none" stroke="#2c1a24" stroke-width="3.5" stroke-linecap="round"/>
-        <path d="${lashRight}" fill="none" stroke="#2c1a24" stroke-width="3.5" stroke-linecap="round"/>
+        ${rightEyeOpen}
+        ${smugLid}
         ${tearSvg}
       </g>
     `;
@@ -729,20 +738,25 @@ function buildAnimeSVG(cfg, mood = 'normal', idPrefix = 'main', mode = 'full') {
 
   // 7. Eyebrows
   let browsSvg = '';
-  if (mood === 'focus' || mood === 'angry') {
+  if (mood === 'focus' || mood === 'angry' || mood === 'pouting') {
     browsSvg = `
       <path d="M84,94 L106,100" stroke="${hcDark}" stroke-width="2.6" stroke-linecap="round"/>
       <path d="M156,94 L134,100" stroke="${hcDark}" stroke-width="2.6" stroke-linecap="round"/>
     `;
-  } else if (mood === 'shy' || mood === 'sad') {
+  } else if (mood === 'shy' || mood === 'sad' || mood === 'affectionate') {
     browsSvg = `
       <path d="M84,99 Q95,92 106,96" fill="none" stroke="${hcDark}" stroke-width="2.3" stroke-linecap="round"/>
       <path d="M134,96 Q145,92 156,99" fill="none" stroke="${hcDark}" stroke-width="2.3" stroke-linecap="round"/>
     `;
-  } else if (mood === 'smug') {
+  } else if (mood === 'smug' || mood === 'playful') {
     browsSvg = `
       <path d="M84,95 Q95,91 106,96" fill="none" stroke="${hcDark}" stroke-width="2.4" stroke-linecap="round"/>
-      <path d="M134,93 Q145,87 156,93" fill="none" stroke="${hcDark}" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M134,92 Q145,86 156,92" fill="none" stroke="${hcDark}" stroke-width="2.4" stroke-linecap="round"/>
+    `;
+  } else if (mood === 'surprised') {
+    browsSvg = `
+      <path d="M84,89 Q95,82 106,89" fill="none" stroke="${hcDark}" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M134,89 Q145,82 156,89" fill="none" stroke="${hcDark}" stroke-width="2.4" stroke-linecap="round"/>
     `;
   } else {
     browsSvg = `
@@ -751,14 +765,20 @@ function buildAnimeSVG(cfg, mood = 'normal', idPrefix = 'main', mode = 'full') {
     `;
   }
 
-  // 8. Mouth
+  // 8. Mouth (16 emotions!)
   let mouthSvg = '';
-  if (mood === 'happy' || mood === 'excited' || mood === 'love') {
-    mouthSvg = `<path d="M111,136 Q120,149 129,136 Z" fill="#f06292" stroke="#3b2230" stroke-width="1.8"/>`;
+  if (mood === 'happy' || mood === 'excited' || mood === 'love' || mood === 'laughing') {
+    mouthSvg = `<path d="M110,136 Q120,${mood === 'laughing' ? 152 : 149} 130,136 Z" fill="#f06292" stroke="#3b2230" stroke-width="1.8"/>`;
+  } else if (mood === 'playful') {
+    mouthSvg = `<path d="M111,136 Q120,144 129,136" fill="none" stroke="#3b2230" stroke-width="2.3" stroke-linecap="round"/><path d="M118,140 Q122,150 126,140 Z" fill="#ff6b9d" stroke="#3b2230" stroke-width="1.4"/>`;
+  } else if (mood === 'surprised') {
+    mouthSvg = `<ellipse cx="120" cy="140" rx="5.5" ry="6.5" fill="#f06292" stroke="#3b2230" stroke-width="1.8"/>`;
+  } else if (mood === 'pouting') {
+    mouthSvg = `<path d="M115,140 Q120,136 125,140" fill="none" stroke="#3b2230" stroke-width="2.4" stroke-linecap="round"/><path d="M86,133 Q82,137 86,141" fill="none" stroke="#d98996" stroke-width="1.6" stroke-linecap="round"/><path d="M154,133 Q158,137 154,141" fill="none" stroke="#d98996" stroke-width="1.6" stroke-linecap="round"/>`;
   } else if (mood === 'smug') {
     mouthSvg = `<path d="M111,137 Q115.5,142 120,137 Q124.5,142 129,136" fill="none" stroke="#3b2230" stroke-width="2.3" stroke-linecap="round"/>`;
   } else if (mood === 'angry') {
-    mouthSvg = `<path d="M113,142 Q120,136 127,142" fill="none" stroke="#3b2230" stroke-width="2.4" stroke-linecap="round"/>`;
+    mouthSvg = `<path d="M112,143 Q120,135 128,143" fill="none" stroke="#3b2230" stroke-width="2.4" stroke-linecap="round"/>`;
   } else if (mood === 'sad') {
     mouthSvg = `<path d="M114,142 Q120,137 126,142" fill="none" stroke="#3b2230" stroke-width="2.1" stroke-linecap="round"/>`;
   } else if (mood === 'focus' || mood === 'thinking') {
@@ -767,219 +787,135 @@ function buildAnimeSVG(cfg, mood = 'normal', idPrefix = 'main', mode = 'full') {
     mouthSvg = `<path d="M113,138 Q116.5,142 120,138 Q123.5,142 127,138" fill="none" stroke="#3b2230" stroke-width="2.2" stroke-linecap="round"/>`;
   } else if (mood === 'sleepy') {
     mouthSvg = `<ellipse cx="120" cy="140" rx="4.5" ry="5.2" fill="#f06292" stroke="#3b2230" stroke-width="1.6"/>`;
+  } else if (mood === 'affectionate') {
+    mouthSvg = `<path d="M111,136 Q120,145 129,136" fill="none" stroke="#3b2230" stroke-width="2.4" stroke-linecap="round"/>`;
   } else {
     mouthSvg = `<path d="M112,137 Q120,144 128,137" fill="none" stroke="#3b2230" stroke-width="2.3" stroke-linecap="round"/>`;
   }
 
-  // 9. Eyewear / Face Details
+  // 9. Eyewear & Head Accessories
   let eyewearSvg = '';
   if (eyewear === 'round') {
-    eyewearSvg = `
-      <circle cx="95" cy="115" r="16" fill="rgba(255,255,255,0.16)" stroke="#3b2230" stroke-width="2.4"/>
-      <circle cx="145" cy="115" r="16" fill="rgba(255,255,255,0.16)" stroke="#3b2230" stroke-width="2.4"/>
-      <line x1="111" y1="115" x2="129" y2="115" stroke="#3b2230" stroke-width="2.4"/>
-    `;
+    eyewearSvg = `<circle cx="95" cy="115" r="16" fill="rgba(255,255,255,0.16)" stroke="#3b2230" stroke-width="2.4"/><circle cx="145" cy="115" r="16" fill="rgba(255,255,255,0.16)" stroke="#3b2230" stroke-width="2.4"/><line x1="111" y1="115" x2="129" y2="115" stroke="#3b2230" stroke-width="2.4"/>`;
   } else if (eyewear === 'cat_glasses') {
-    eyewearSvg = `
-      <path d="M77,108 L112,110 L108,125 Q93,128 80,122 Z" fill="rgba(15,23,42,0.82)" stroke="${ac}" stroke-width="2"/>
-      <path d="M163,108 L128,110 L132,125 Q147,128 160,122 Z" fill="rgba(15,23,42,0.82)" stroke="${ac}" stroke-width="2"/>
-      <line x1="112" y1="113" x2="128" y2="113" stroke="${ac}" stroke-width="2.2"/>
-    `;
+    eyewearSvg = `<path d="M77,108 L112,110 L108,125 Q93,128 80,122 Z" fill="rgba(15,23,42,0.82)" stroke="${ac}" stroke-width="2"/><path d="M163,108 L128,110 L132,125 Q147,128 160,122 Z" fill="rgba(15,23,42,0.82)" stroke="${ac}" stroke-width="2"/><line x1="112" y1="113" x2="128" y2="113" stroke="${ac}" stroke-width="2.2"/>`;
   } else if (eyewear === 'bandaid') {
-    eyewearSvg = `
-      <rect x="110" y="122" width="20" height="7" rx="3" fill="#fde68a" stroke="#d97706" stroke-width="1.1"/>
-      <circle cx="115" cy="125.5" r="0.9" fill="#d97706"/><circle cx="125" cy="125.5" r="0.9" fill="#d97706"/>
-    `;
+    eyewearSvg = `<rect x="110" y="122" width="20" height="7" rx="3" fill="#fde68a" stroke="#d97706" stroke-width="1.1"/><circle cx="115" cy="125.5" r="0.9" fill="#d97706"/><circle cx="125" cy="125.5" r="0.9" fill="#d97706"/>`;
   } else if (eyewear === 'blush_stickers') {
-    eyewearSvg = `
-      <polygon points="82,126 84,130 88,130 85,132 86,136 82,134 78,136 79,132 76,130 80,130" fill="#fbbf24"/>
-      <polygon points="158,126 160,130 164,130 161,132 162,136 158,134 154,136 155,132 152,130 156,130" fill="#fbbf24"/>
-    `;
+    eyewearSvg = `<polygon points="82,126 84,130 88,130 85,132 86,136 82,134 78,136 79,132 76,130 80,130" fill="#fbbf24"/><polygon points="158,126 160,130 164,130 161,132 162,136 158,134 154,136 155,132 152,130 156,130" fill="#fbbf24"/>`;
   }
 
-  // 10. Head Accessories (13 styles!)
   let accSvg = '';
   if (accessory === 'cat') {
-    accSvg = `
-      <polygon points="68,66 56,24 94,48" fill="${hc}" stroke="${hcDark}" stroke-width="2" stroke-linejoin="round"/>
-      <polygon points="70,58 63,34 86,50" fill="#ffb3c6"/>
-      <polygon points="172,66 184,24 146,48" fill="${hc}" stroke="${hcDark}" stroke-width="2" stroke-linejoin="round"/>
-      <polygon points="170,58 177,34 154,50" fill="#ffb3c6"/>
-    `;
+    accSvg = `<polygon points="68,66 56,24 94,48" fill="${hc}" stroke="${hcDark}" stroke-width="2" stroke-linejoin="round"/><polygon points="70,58 63,34 86,50" fill="#ffb3c6"/><polygon points="172,66 184,24 146,48" fill="${hc}" stroke="${hcDark}" stroke-width="2" stroke-linejoin="round"/><polygon points="170,58 177,34 154,50" fill="#ffb3c6"/>`;
   } else if (accessory === 'fox') {
-    accSvg = `
-      <polygon points="66,68 48,14 96,46" fill="${hc}" stroke="${hcDark}" stroke-width="2" stroke-linejoin="round"/>
-      <polygon points="68,60 58,28 88,48" fill="#ffffff"/>
-      <polygon points="174,68 192,14 144,46" fill="${hc}" stroke="${hcDark}" stroke-width="2" stroke-linejoin="round"/>
-      <polygon points="172,60 182,28 152,48" fill="#ffffff"/>
-    `;
+    accSvg = `<polygon points="66,68 48,14 96,46" fill="${hc}" stroke="${hcDark}" stroke-width="2" stroke-linejoin="round"/><polygon points="68,60 58,28 88,48" fill="#ffffff"/><polygon points="174,68 192,14 144,46" fill="${hc}" stroke="${hcDark}" stroke-width="2" stroke-linejoin="round"/><polygon points="172,60 182,28 152,48" fill="#ffffff"/>`;
   } else if (accessory === 'bunny') {
-    accSvg = `
-      <ellipse cx="86" cy="24" rx="11" ry="30" transform="rotate(-14 86 24)" fill="#ffffff" stroke="${hcDark}" stroke-width="2"/>
-      <ellipse cx="86" cy="25" rx="5.5" ry="20" transform="rotate(-14 86 25)" fill="#ffb3c6"/>
-      <ellipse cx="154" cy="24" rx="11" ry="30" transform="rotate(14 154 24)" fill="#ffffff" stroke="${hcDark}" stroke-width="2"/>
-      <ellipse cx="154" cy="25" rx="5.5" ry="20" transform="rotate(14 154 25)" fill="#ffb3c6"/>
-    `;
+    accSvg = `<ellipse cx="86" cy="24" rx="11" ry="30" transform="rotate(-14 86 24)" fill="#ffffff" stroke="${hcDark}" stroke-width="2"/><ellipse cx="86" cy="25" rx="5.5" ry="20" transform="rotate(-14 86 25)" fill="#ffb3c6"/><ellipse cx="154" cy="24" rx="11" ry="30" transform="rotate(14 154 24)" fill="#ffffff" stroke="${hcDark}" stroke-width="2"/><ellipse cx="154" cy="25" rx="5.5" ry="20" transform="rotate(14 154 25)" fill="#ffb3c6"/>`;
   } else if (accessory === 'headphones') {
-    accSvg = `
-      <path d="M62,104 C60,36 180,36 178,104" fill="none" stroke="#2d2a3e" stroke-width="7.5" stroke-linecap="round"/>
-      <rect x="51" y="94" width="16" height="33" rx="8" fill="${ac}" stroke="#2d2a3e" stroke-width="2"/>
-      <rect x="173" y="94" width="16" height="33" rx="8" fill="${ac}" stroke="#2d2a3e" stroke-width="2"/>
-    `;
+    accSvg = `<path d="M62,104 C60,36 180,36 178,104" fill="none" stroke="#2d2a3e" stroke-width="7.5" stroke-linecap="round"/><rect x="51" y="94" width="16" height="33" rx="8" fill="${ac}" stroke="#2d2a3e" stroke-width="2"/><rect x="173" y="94" width="16" height="33" rx="8" fill="${ac}" stroke="#2d2a3e" stroke-width="2"/>`;
   } else if (accessory === 'sakura') {
-    accSvg = `
-      <g transform="translate(162,68)">
-        <circle cx="0" cy="-7" r="6" fill="#ffb3d1"/>
-        <circle cx="7" cy="-2" r="6" fill="#ffb3d1"/>
-        <circle cx="4" cy="6" r="6" fill="#ffb3d1"/>
-        <circle cx="-4" cy="6" r="6" fill="#ffb3d1"/>
-        <circle cx="-7" cy="-2" r="6" fill="#ffb3d1"/>
-        <circle cx="0" cy="0" r="3.5" fill="#fde047"/>
-      </g>
-    `;
+    accSvg = `<g transform="translate(162,68)"><circle cx="0" cy="-7" r="6" fill="#ffb3d1"/><circle cx="7" cy="-2" r="6" fill="#ffb3d1"/><circle cx="4" cy="6" r="6" fill="#ffb3d1"/><circle cx="-4" cy="6" r="6" fill="#ffb3d1"/><circle cx="-7" cy="-2" r="6" fill="#ffb3d1"/><circle cx="0" cy="0" r="3.5" fill="#fde047"/></g>`;
   } else if (accessory === 'star') {
-    accSvg = `
-      <polygon points="162,50 166,60 177,60 168,66 171,76 162,70 153,76 156,66 147,60 158,60" fill="#fbbf24" stroke="#b45309" stroke-width="1.5"/>
-    `;
+    accSvg = `<polygon points="162,50 166,60 177,60 168,66 171,76 162,70 153,76 156,66 147,60 158,60" fill="#fbbf24" stroke="#b45309" stroke-width="1.5"/>`;
   } else if (accessory === 'ribbon') {
-    accSvg = `
-      <g transform="translate(160,60) rotate(18)">
-        <ellipse cx="-12" cy="0" rx="12" ry="7.5" fill="${ac}" stroke="${acDark}" stroke-width="1.4"/>
-        <ellipse cx="12" cy="0" rx="12" ry="7.5" fill="${ac}" stroke="${acDark}" stroke-width="1.4"/>
-        <circle cx="0" cy="0" r="5" fill="${acLight}"/>
-      </g>
-    `;
+    accSvg = `<g transform="translate(160,60) rotate(18)"><ellipse cx="-12" cy="0" rx="12" ry="7.5" fill="${ac}" stroke="${acDark}" stroke-width="1.4"/><ellipse cx="12" cy="0" rx="12" ry="7.5" fill="${ac}" stroke="${acDark}" stroke-width="1.4"/><circle cx="0" cy="0" r="5" fill="${acLight}"/></g>`;
   } else if (accessory === 'beret') {
-    accSvg = `
-      <g transform="translate(126,42) rotate(10)">
-        <ellipse cx="0" cy="4" rx="52" ry="18" fill="${ac}" stroke="${acDark}" stroke-width="2"/>
-        <path d="M0,-14 L4,-22" stroke="${acDark}" stroke-width="3.5" stroke-linecap="round"/>
-      </g>
-    `;
+    accSvg = `<g transform="translate(126,42) rotate(10)"><ellipse cx="0" cy="4" rx="52" ry="18" fill="${ac}" stroke="${acDark}" stroke-width="2"/><path d="M0,-14 L4,-22" stroke="${acDark}" stroke-width="3.5" stroke-linecap="round"/></g>`;
   } else if (accessory === 'halo') {
-    accSvg = `
-      <ellipse cx="120" cy="20" rx="34" ry="8" fill="none" stroke="#fde047" stroke-width="4.5" class="chibi-halo"/>
-    `;
+    accSvg = `<ellipse cx="120" cy="20" rx="34" ry="8" fill="none" stroke="#fde047" stroke-width="4.5" class="chibi-halo"/>`;
   } else if (accessory === 'horns') {
-    accSvg = `
-      <path d="M84,54 C74,38 76,22 90,26 C88,36 92,44 96,50 Z" fill="#2d1b36" stroke="${ac}" stroke-width="1.6"/>
-      <path d="M156,54 C166,38 164,22 150,26 C152,36 148,44 144,50 Z" fill="#2d1b36" stroke="${ac}" stroke-width="1.6"/>
-    `;
+    accSvg = `<path d="M84,54 C74,38 76,22 90,26 C88,36 92,44 96,50 Z" fill="#2d1b36" stroke="${ac}" stroke-width="1.6"/><path d="M156,54 C166,38 164,22 150,26 C152,36 148,44 144,50 Z" fill="#2d1b36" stroke="${ac}" stroke-width="1.6"/>`;
   } else if (accessory === 'witchhat') {
-    accSvg = `
-      <g transform="translate(120,44)">
-        <ellipse cx="0" cy="6" rx="64" ry="13" fill="${ocDark}" stroke="#0f172a" stroke-width="2"/>
-        <path d="M-34,4 L-6,-46 L34,4 Z" fill="${oc}" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>
-        <path d="M-30,0 Q0,8 30,0" fill="none" stroke="${ac}" stroke-width="5"/>
-      </g>
-    `;
+    accSvg = `<g transform="translate(120,44)"><ellipse cx="0" cy="6" rx="64" ry="13" fill="${ocDark}" stroke="#0f172a" stroke-width="2"/><path d="M-34,4 L-6,-46 L34,4 Z" fill="${oc}" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/><path d="M-30,0 Q0,8 30,0" fill="none" stroke="${ac}" stroke-width="5"/></g>`;
   } else if (accessory === 'crown') {
-    accSvg = `
-      <g transform="translate(120,34)">
-        <polygon points="-20,12 -24,-8 -10,2 0,-12 10,2 24,-8 20,12" fill="#fbbf24" stroke="#b45309" stroke-width="1.8" stroke-linejoin="round"/>
-        <circle cx="0" cy="4" r="3" fill="${ac}"/>
-      </g>
-    `;
+    accSvg = `<g transform="translate(120,34)"><polygon points="-20,12 -24,-8 -10,2 0,-12 10,2 24,-8 20,12" fill="#fbbf24" stroke="#b45309" stroke-width="1.8" stroke-linejoin="round"/><circle cx="0" cy="4" r="3" fill="${ac}"/></g>`;
   }
 
-  // 11. Mood Floating Effects
-  let fxSvg = '';
-  if (mood === 'happy') {
-    fxSvg = `<text x="184" y="66" font-size="22" class="chibi-fx">💖</text>`;
-  } else if (mood === 'love') {
-    fxSvg = `<text x="184" y="62" font-size="22" class="chibi-fx">💖</text><text x="32" y="74" font-size="19" class="chibi-fx">💘</text>`;
-  } else if (mood === 'shy') {
-    fxSvg = `<text x="184" y="66" font-size="21" class="chibi-fx">💕</text>`;
-  } else if (mood === 'excited') {
-    fxSvg = `<text x="184" y="58" font-size="22" class="chibi-fx">✨</text><text x="32" y="72" font-size="19" class="chibi-fx">⭐</text>`;
-  } else if (mood === 'focus') {
-    fxSvg = `<text x="186" y="64" font-size="21" class="chibi-fx">🔥</text>`;
-  } else if (mood === 'sleepy') {
-    fxSvg = `<text x="178" y="64" font-size="19" font-weight="800" fill="var(--accent)" class="chibi-fx">zZz</text>`;
-  } else if (mood === 'thinking') {
-    fxSvg = `<text x="184" y="60" font-size="21" class="chibi-fx">💭</text>`;
-  } else if (mood === 'smug') {
-    fxSvg = `<text x="186" y="62" font-size="20" class="chibi-fx">✨</text>`;
-  } else if (mood === 'angry') {
-    fxSvg = `<text x="182" y="62" font-size="22" class="chibi-fx">💢</text>`;
-  } else if (mood === 'sad') {
-    fxSvg = `<text x="184" y="66" font-size="20" class="chibi-fx">💧</text>`;
-  }
+  // 10. Mood Floating Effects
+  const fxMap = {
+    happy: '<text x="184" y="66" font-size="22" class="chibi-fx">💖</text>',
+    love: '<text x="184" y="62" font-size="22" class="chibi-fx">💖</text><text x="30" y="76" font-size="19" class="chibi-fx">💘</text>',
+    affectionate: '<text x="182" y="64" font-size="22" class="chibi-fx">💞</text><text x="32" y="80" font-size="18" class="chibi-fx">🌸</text>',
+    playful: '<text x="184" y="62" font-size="21" class="chibi-fx">😜</text>',
+    laughing: '<text x="184" y="60" font-size="22" class="chibi-fx">😆</text><text x="30" y="72" font-size="18" class="chibi-fx">✨</text>',
+    surprised: '<text x="186" y="60" font-size="24" font-weight="900" fill="var(--accent)" class="chibi-fx">❗</text>',
+    pouting: '<text x="184" y="64" font-size="21" class="chibi-fx">💨</text>',
+    shy: '<text x="184" y="66" font-size="21" class="chibi-fx">💕</text>',
+    excited: '<text x="184" y="58" font-size="22" class="chibi-fx">✨</text><text x="32" y="72" font-size="19" class="chibi-fx">⭐</text>',
+    focus: '<text x="186" y="64" font-size="21" class="chibi-fx">🔥</text>',
+    sleepy: '<text x="178" y="64" font-size="19" font-weight="800" fill="var(--accent)" class="chibi-fx">zZz</text>',
+    thinking: '<text x="184" y="60" font-size="21" class="chibi-fx">💭</text>',
+    smug: '<text x="186" y="62" font-size="20" class="chibi-fx">✨</text>',
+    angry: '<text x="182" y="62" font-size="22" class="chibi-fx">💢</text>',
+    sad: '<text x="184" y="66" font-size="20" class="chibi-fx">💧</text>'
+  };
+  const fxSvg = fxMap[mood] || '';
 
-  const blushOpacity = (mood === 'shy' || mood === 'love') ? 0.82 : (mood === 'happy' || mood === 'angry' ? 0.65 : 0.36);
+  const blushOpacity = ['shy', 'love', 'affectionate', 'pouting'].includes(mood) ? 0.85 : (['happy', 'laughing', 'playful', 'angry'].includes(mood) ? 0.64 : 0.36);
   const viewBox = mode === 'portrait' ? '32 18 176 176' : '0 0 240 400';
 
-  // Hime side framing cut vs regular side locks
   const sideLocksSvg = hs === 'hime'
-    ? `
-      <rect x="61" y="96" width="13" height="62" rx="4" fill="url(#${idPrefix}_hg)" stroke="${hcDark}" stroke-width="1.5"/>
-      <rect x="166" y="96" width="13" height="62" rx="4" fill="url(#${idPrefix}_hg)" stroke="${hcDark}" stroke-width="1.5"/>
-    `
-    : `
-      <path d="M64,96 C57,128 61,154 71,170 C74,152 73,128 74,104 Z" fill="url(#${idPrefix}_hg)" stroke="${hcDark}" stroke-width="1.4"/>
-      <path d="M176,96 C183,128 179,154 169,170 C166,152 167,128 166,104 Z" fill="url(#${idPrefix}_hg)" stroke="${hcDark}" stroke-width="1.4"/>
-    `;
+    ? `<rect x="61" y="96" width="13" height="62" rx="4" fill="url(#${idPrefix}_hg)" stroke="${hcDark}" stroke-width="1.5"/><rect x="166" y="96" width="13" height="62" rx="4" fill="url(#${idPrefix}_hg)" stroke="${hcDark}" stroke-width="1.5"/>`
+    : `<path d="M64,96 C57,128 61,154 71,170 C74,152 73,128 74,104 Z" fill="url(#${idPrefix}_hg)" stroke="${hcDark}" stroke-width="1.4"/><path d="M176,96 C183,128 179,154 169,170 C166,152 167,128 166,104 Z" fill="url(#${idPrefix}_hg)" stroke="${hcDark}" stroke-width="1.4"/>`;
 
   return `
   <svg viewBox="${viewBox}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
     <defs>
       <linearGradient id="${idPrefix}_hg" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="${hcLight}"/>
-        <stop offset="55%" stop-color="${hc}"/>
-        <stop offset="100%" stop-color="${hcDark}"/>
+        <stop offset="0%" stop-color="${hcLight}"/><stop offset="55%" stop-color="${hc}"/><stop offset="100%" stop-color="${hcDark}"/>
       </linearGradient>
       <linearGradient id="${idPrefix}_eg" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="${ecDark}"/>
-        <stop offset="60%" stop-color="${ec}"/>
-        <stop offset="100%" stop-color="${lightenHex(ec, 55)}"/>
+        <stop offset="0%" stop-color="${ecDark}"/><stop offset="60%" stop-color="${ec}"/><stop offset="100%" stop-color="${lightenHex(ec, 55)}"/>
       </linearGradient>
       <linearGradient id="${idPrefix}_skin" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="${skin.top}"/>
-        <stop offset="100%" stop-color="${skin.bottom}"/>
+        <stop offset="0%" stop-color="${skin.top}"/><stop offset="100%" stop-color="${skin.bottom}"/>
       </linearGradient>
     </defs>
 
     ${mode === 'full' ? `<ellipse class="chibi-shadow" cx="120" cy="386" rx="46" ry="8" fill="rgba(0,0,0,0.16)"/>` : ''}
 
-    <g class="chibi-body-anim">
+    <g class="rig-root">
       ${backAccSvg}
-      <g class="chibi-hair-back">${backHair}</g>
+      <g class="rig-hair-back">${backHair}</g>
 
       ${mode === 'full' ? legsSvg : ''}
-      ${mode === 'full' ? leftArmSvg : ''}
-      ${mode === 'full' ? rightArmSvg : ''}
+      ${mode === 'full' && !armsInFront ? arms.left + arms.right : ''}
 
-      <!-- Neck & Full Outfit -->
-      <rect x="110" y="154" width="20" height="24" rx="7" fill="${skin.neck}"/>
-      ${outfitSvg}
+      <g class="rig-torso">
+        <rect x="110" y="154" width="20" height="24" rx="7" fill="${skin.neck}"/>
+        ${outfitSvg}
+      </g>
 
-      <!-- Head Assembly (tilts & breathes gently) -->
-      <g class="chibi-head-anim">
-        <circle cx="67" cy="118" r="9" fill="${skin.bottom}"/>
-        <circle cx="173" cy="118" r="9" fill="${skin.bottom}"/>
+      ${mode === 'full' && armsInFront ? arms.left + arms.right : ''}
 
-        <path d="M68,102 C68,66 90,48 120,48 C150,48 172,66 172,102 C172,137 148,160 120,160 C92,160 68,137 68,102 Z"
-              fill="url(#${idPrefix}_skin)" stroke="${skin.stroke}" stroke-width="1.5"/>
+      <g class="rig-head-parallax">
+        <g class="rig-head">
+          <circle cx="67" cy="118" r="9" fill="${skin.bottom}"/>
+          <circle cx="173" cy="118" r="9" fill="${skin.bottom}"/>
 
-        <ellipse cx="85" cy="128" rx="10.5" ry="5.5" fill="#ff7aa2" opacity="${blushOpacity}"/>
-        <ellipse cx="155" cy="128" rx="10.5" ry="5.5" fill="#ff7aa2" opacity="${blushOpacity}"/>
+          <path d="M68,102 C68,66 90,48 120,48 C150,48 172,66 172,102 C172,137 148,160 120,160 C92,160 68,137 68,102 Z"
+                fill="url(#${idPrefix}_skin)" stroke="${skin.stroke}" stroke-width="1.5"/>
 
-        ${eyesSvg}
-        ${browsSvg}
-        <circle cx="120" cy="126" r="1.4" fill="${skin.stroke}"/>
-        <g class="chibi-mouth">${mouthSvg}</g>
-        ${eyewearSvg}
+          <ellipse cx="85" cy="128" rx="10.5" ry="5.5" fill="#ff7aa2" opacity="${blushOpacity}"/>
+          <ellipse cx="155" cy="128" rx="10.5" ry="5.5" fill="#ff7aa2" opacity="${blushOpacity}"/>
 
-        <!-- Front Bangs -->
-        <path d="M64,106 C64,56 88,36 120,36 C152,36 176,56 176,106
-                 C172,86 164,76 156,86 C152,70 140,66 134,90
-                 C126,70 116,68 112,92 C104,70 90,70 84,88
-                 C76,76 68,86 64,106 Z"
-              fill="url(#${idPrefix}_hg)" stroke="${hcDark}" stroke-width="1.8" stroke-linejoin="round"/>
-        ${sideLocksSvg}
-        <path d="M84,66 Q120,52 156,66" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" opacity="0.45"/>
+          ${eyesSvg}
+          ${browsSvg}
+          <circle cx="120" cy="126" r="1.4" fill="${skin.stroke}"/>
+          <g class="chibi-mouth">${mouthSvg}</g>
+          ${eyewearSvg}
 
-        ${accSvg}
+          <path d="M64,106 C64,56 88,36 120,36 C152,36 176,56 176,106
+                   C172,86 164,76 156,86 C152,70 140,66 134,90
+                   C126,70 116,68 112,92 C104,70 90,70 84,88
+                   C76,76 68,86 64,106 Z"
+                fill="url(#${idPrefix}_hg)" stroke="${hcDark}" stroke-width="1.8" stroke-linejoin="round"/>
+          <g class="rig-hair-side">${sideLocksSvg}</g>
+          <path d="M84,66 Q120,52 156,66" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" opacity="0.45"/>
+
+          ${accSvg}
+        </g>
       </g>
     </g>
 
@@ -988,17 +924,131 @@ function buildAnimeSVG(cfg, mood = 'normal', idPrefix = 'main', mode = 'full') {
   `;
 }
 
+function applyCompanionPosition() {
+  const dock = document.getElementById('companionDock');
+  if (!dock) return;
+  const pos = state?.companion?.pos;
+  if (pos && typeof pos.x === 'number' && typeof pos.y === 'number') {
+    const maxX = Math.max(8, window.innerWidth - (dock.offsetWidth || 160) - 8);
+    const maxY = Math.max(8, window.innerHeight - (dock.offsetHeight || 250) - 8);
+    const x = Math.max(8, Math.min(maxX, pos.x));
+    const y = Math.max(8, Math.min(maxY, pos.y));
+    dock.style.left = x + 'px';
+    dock.style.top = y + 'px';
+    dock.style.right = 'auto';
+    dock.style.bottom = 'auto';
+  } else {
+    dock.style.left = '';
+    dock.style.top = '';
+    dock.style.right = '';
+    dock.style.bottom = '';
+  }
+}
+
+function resetCompanionPosition() {
+  state.companion.pos = null;
+  saveState();
+  applyCompanionPosition();
+  showToast('Asistan varsayılan köşeye döndü 📍');
+}
+
+function initCompanionDrag() {
+  const dock = document.getElementById('companionDock');
+  const stage = document.getElementById('companionStage');
+  if (!dock || !stage || stage.dataset.dragBound) return;
+  stage.dataset.dragBound = '1';
+
+  let startPtrX = 0, startPtrY = 0, origLeft = 0, origTop = 0, activePid = null;
+
+  stage.addEventListener('pointerdown', e => {
+    if (e.button !== undefined && e.button !== 0) return;
+    activePid = e.pointerId;
+    companionDragMoved = false;
+    companionDragging = false;
+    startPtrX = e.clientX;
+    startPtrY = e.clientY;
+    const rect = dock.getBoundingClientRect();
+    origLeft = rect.left;
+    origTop = rect.top;
+    try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+
+  stage.addEventListener('pointermove', e => {
+    if (activePid === null || e.pointerId !== activePid) return;
+    const dx = e.clientX - startPtrX;
+    const dy = e.clientY - startPtrY;
+    if (!companionDragging && Math.hypot(dx, dy) > 7) {
+      companionDragging = true;
+      companionDragMoved = true;
+      stage.classList.add('is-dragging');
+      dock.classList.add('is-dragging');
+      const prevMood = companionMood;
+      if (prevMood !== 'surprised' && prevMood !== 'playful') {
+        setCompanionMood('surprised', 2400);
+      }
+      const p = state.companion.personality || 'cheerful';
+      const dragLines = {
+        tsundere: 'H-hey! Beni öyle tutup kaldırma, başım dönüyor! 💢',
+        gf: 'Ayy! Beni nereye götürüyorsun aşkım? 💕😆',
+        bestie: 'Hooop uçuyoruz kanka, nereye bırakıyorsun beni? 😂',
+        chaotic: 'HAVALANDIK! Uçuş modu aktif! ⚡✈️',
+        kuudere: '...Taşınmak fena değil. Dikkatli bırak. ❄️',
+        gothic: 'Gökyüzünden dünyayı izlemek... ilginç 🖤',
+        flirty: 'Beni kucağında taşımak mı istedin? Beğendim 💘'
+      };
+      showBubble(dragLines[p] || 'Uçuyoruuuum! Beni istediğin yere koyabilirsin ✨', 2400);
+    }
+    if (!companionDragging) return;
+    e.preventDefault();
+    const maxX = Math.max(8, window.innerWidth - dock.offsetWidth - 8);
+    const maxY = Math.max(8, window.innerHeight - dock.offsetHeight - 8);
+    const nx = Math.max(8, Math.min(maxX, origLeft + dx));
+    const ny = Math.max(8, Math.min(maxY, origTop + dy));
+    dock.style.left = nx + 'px';
+    dock.style.top = ny + 'px';
+    dock.style.right = 'auto';
+    dock.style.bottom = 'auto';
+  });
+
+  const endDrag = e => {
+    if (activePid === null || e.pointerId !== activePid) return;
+    activePid = null;
+    if (companionDragging) {
+      companionDragging = false;
+      stage.classList.remove('is-dragging');
+      dock.classList.remove('is-dragging');
+      const rect = dock.getBoundingClientRect();
+      state.companion.pos = { x: Math.round(rect.left), y: Math.round(rect.top) };
+      saveState();
+      setCompanionMood('happy', 1800);
+      spawnCompanionBurst(['✨', '🌸']);
+      setTimeout(() => { companionDragMoved = false; }, 120);
+    }
+  };
+  stage.addEventListener('pointerup', endDrag);
+  stage.addEventListener('pointercancel', endDrag);
+
+  window.addEventListener('resize', () => applyCompanionPosition());
+}
+
+function applyMoodClassesToEl(el, mood) {
+  if (!el) return;
+  VALID_COMPANION_MOODS.forEach(m => el.classList.toggle('mood-' + m, mood === m));
+  el.classList.toggle('chibi-excited', mood === 'excited');
+}
+
 function renderCompanion() {
   const dock = document.getElementById('companionDock');
   const stage = document.getElementById('companionStage');
   if (!dock || !stage) return;
 
   dock.style.display = state.companion.hidden ? 'none' : 'flex';
+  applyCompanionPosition();
+  initCompanionDrag();
+
   const isMin = !!state.companion.minimized;
   stage.classList.toggle('minimized', isMin);
-
-  VALID_COMPANION_MOODS.forEach(m => stage.classList.toggle('mood-' + m, companionMood === m));
-  stage.classList.toggle('chibi-excited', companionMood === 'excited');
+  applyMoodClassesToEl(stage, companionMood);
 
   const minBtn = document.getElementById('minCompBtn');
   if (minBtn) minBtn.textContent = isMin ? '+' : '_';
@@ -1008,11 +1058,18 @@ function renderCompanion() {
   document.getElementById('chatHeaderAvatar').innerHTML = buildAnimeSVG(state.companion, companionMood, 'head', 'portrait');
   document.getElementById('chatHeaderName').textContent = state.companion.name || 'Hana';
 
+  // Live animated Hana inside PDF/Photo Reader AI Studio!
+  const prStage = document.getElementById('prCompanionStage');
+  if (prStage && document.getElementById('pdfReaderOverlay')?.classList.contains('open')) {
+    applyMoodClassesToEl(prStage, companionMood);
+    prStage.innerHTML = buildAnimeSVG(state.companion, companionMood, 'pr_comp', 'full');
+  }
+
   const studioOpen = document.getElementById('studioModal')?.classList.contains('open');
   if (studioOpen) {
     const prev = document.getElementById('studioSvgPreview');
     if (prev) {
-      VALID_COMPANION_MOODS.forEach(m => prev.classList.toggle('mood-' + m, companionMood === m));
+      applyMoodClassesToEl(prev, companionMood);
       prev.innerHTML = buildAnimeSVG(state.companion, companionMood, 'studio', 'full');
     }
     const namePrev = document.getElementById('studioNamePreview');
@@ -1034,25 +1091,63 @@ function setCompanionMood(mood, revertMs = 4500) {
   }
 }
 
-function triggerCompanionTalking(ms = 1600) {
-  const stage = document.getElementById('companionStage');
-  if (!stage) return;
-  stage.classList.add('talking');
+function setCompanionTalkingState(active, autoStopMs = 0) {
+  const targets = [document.getElementById('companionStage'), document.getElementById('prCompanionStage')];
+  targets.forEach(t => t && t.classList.toggle('talking', !!active));
   clearTimeout(talkingTimer);
-  talkingTimer = setTimeout(() => stage.classList.remove('talking'), ms);
+  if (active && autoStopMs > 0) {
+    talkingTimer = setTimeout(() => {
+      targets.forEach(t => t && t.classList.remove('talking'));
+    }, autoStopMs);
+  }
+}
+
+function triggerCompanionTalking(ms = 1600) {
+  setCompanionTalkingState(true, ms);
+}
+
+// Live emotional cue detection mid-typing or mid-streaming!
+function detectLiveMoodFromText(text, isUser = false) {
+  const n = typeof trNorm === 'function' ? trNorm(text || '') : String(text || '').toLowerCase();
+  if (!n || n.length < 3) return '';
+  if (/(haha|hehe|hihi|sjsj|jsjs|😂|🤣|😆|kahkaha|guldum)/.test(n)) return 'laughing';
+  if (/(seni seviyorum|askim|sevgilim|canim|💖|💘|😍|❤️|opucuk|ozledim)/.test(n)) return isUser ? 'love' : 'affectionate';
+  if (/(saril|yanindayim|kuzum|tatlim|💞)/.test(n)) return 'affectionate';
+  if (/(utandim|h-hey|b-ben|😳|💕|kizardim)/.test(n)) return 'shy';
+  if (/(sinir|ofke|nefret|gıcık|💢|😡|aptal|saçma)/.test(n)) return 'angry';
+  if (/(kustum|naz|hmph|😤|sitem)/.test(n)) return 'pouting';
+  if (/(uzuldum|agla|kotuyum|yalniz|moralim bozuk|🥺|😢|💧|kirildim)/.test(n)) return 'sad';
+  if (/(oha|gercekten mi|inanamiyorum|sok|😮|😲|neee|ciddi misin)/.test(n)) return 'surprised';
+  if (/(uykum|uykulu|esniyorum|😴|gece oldu|yatacagim)/.test(n)) return 'sleepy';
+  if (/(😜|😉|saka yaptim|takildim|hihihi)/.test(n)) return 'playful';
+  if (/(😏|kolay is|tabii ki|hallederim|ben bilirim)/.test(n)) return 'smug';
+  if (/(harika|super|efsane|yasasin|🎉|🤩|✨|basardim)/.test(n)) return 'excited';
+  if (/(calis|odak|deneme|soru|matematik|fizik|🔥)/.test(n)) return 'focus';
+  return '';
+}
+
+function maybeShiftStreamingMood(visibleText) {
+  const now = Date.now();
+  if (now - lastStreamMoodShiftAt < 900) return;
+  const tail = String(visibleText || '').slice(-140);
+  const detected = detectLiveMoodFromText(tail, false);
+  if (detected && detected !== companionMood) {
+    lastStreamMoodShiftAt = now;
+    setCompanionMood(detected, 0);
+  }
 }
 
 function spawnCompanionBurst(emojis = ['💖', '✨', '🌸']) {
   const stage = document.getElementById('companionStage');
   if (!stage || state.companion.hidden) return;
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 6; i++) {
     const el = document.createElement('span');
     el.className = 'comp-burst-particle';
     el.textContent = emojis[i % emojis.length];
-    const dx = (Math.random() - 0.5) * 90;
-    const dy = -40 - Math.random() * 55;
-    el.style.left = `${35 + Math.random() * 35}%`;
-    el.style.top = `${25 + Math.random() * 25}%`;
+    const dx = (Math.random() - 0.5) * 96;
+    const dy = -42 - Math.random() * 58;
+    el.style.left = `${30 + Math.random() * 40}%`;
+    el.style.top = `${22 + Math.random() * 28}%`;
     el.style.setProperty('--bx', `${Math.round(dx)}px`);
     el.style.setProperty('--by', `${Math.round(dy)}px`);
     el.style.animationDelay = `${i * 55}ms`;
@@ -1078,11 +1173,13 @@ function reactCompanion(mood, text) {
 }
 
 function onCompanionClick() {
+  if (companionDragMoved) return;
   toggleChat();
 }
 
 function onCompanionDblClick(e) {
   if (e) e.stopPropagation();
+  if (companionDragMoved) return;
   pokeCompanion();
 }
 
@@ -1090,34 +1187,24 @@ function pokeCompanion() {
   const p = state.companion.personality || 'cheerful';
   const reactions = {
     cheerful: [
-      { mood: 'excited', line: 'Haha gıdıklandım! Sohbet mi edelim, ne yapıyoruz? ✨', fx: ['✨', '😆', '🌸'] },
-      { mood: 'happy',   line: 'Hey hey! Buradayım, bir şeye mi ihtiyacın var? 💖', fx: ['💖', '✨'] }
+      { mood: 'laughing', line: 'Haha gıdıklandım! Sohbet mi edelim, ne yapıyoruz? ✨', fx: ['✨', '😆', '🌸'] },
+      { mood: 'playful',  line: 'Hey hey! Beni dürttün, şimdi sıra bende 😜', fx: ['😜', '✨'] }
     ],
     tsundere: [
-      { mood: 'angry', line: 'H-hey! Dürtüp durma beni! İşin gücün yok mu senin?! 💢', fx: ['💢', '😳'] },
-      { mood: 'shy',   line: 'B-bi şey diyeceksen direkt söyle, öyle dürtünce şaşırıyorum...', fx: ['😳', '💕'] }
+      { mood: 'pouting', line: 'H-hey! Dürtüp durma beni! İşin gücün yok mu senin?! 😤', fx: ['💢', '😤'] },
+      { mood: 'shy',     line: 'B-bi şey diyeceksen direkt söyle, öyle dürtünce şaşırıyorum...', fx: ['😳', '💕'] }
     ],
-    sensei: [
-      { mood: 'smug', line: 'Hım, enerjin yerinde görünüyor. Zihnini nereye odaklayalım? 🍵', fx: ['🍵', '✨'] }
+    gf: [
+      { mood: 'affectionate', line: 'Aşkım yine mi ilgimi istiyorsun? Gel buraya 💞', fx: ['💞', '💖', '✨'] },
+      { mood: 'playful',      line: 'Dürtmek serbest ama karşılığında biraz sohbet isterim sevgilim 😜💖', fx: ['💖', '😜'] }
     ],
-    bestie: [
-      { mood: 'smug', line: 'Noldu kanka, sıkıldın mı? Gel iki muhabbet çevirelim 🔥', fx: ['🔥', '😂'] }
-    ],
-    kuudere: [
-      { mood: 'thinking', line: '...Dürtmeye devam edersen sana ekstra soru yazacağım. Şaka. Belki.', fx: ['❄️', '✨'] }
-    ],
-    chaotic: [
-      { mood: 'excited', line: 'BOOP! Sistem aşırı yüklendi, kaotik mod aktif! ⚡😂', fx: ['⚡', '⭐', '💥'] }
-    ],
-    gothic: [
-      { mood: 'smug', line: 'Gölgelerden beni dürtmeye cesaret ettin demek... Güzel. 🖤', fx: ['🖤', '✨'] }
-    ],
-    flirty: [
-      { mood: 'love', line: 'Dikkatimi çekmek için dürtmene gerek yoktu ki, gözüm zaten sende 💘', fx: ['💘', '✨'] }
-    ],
-    yandere_lite: [
-      { mood: 'love', line: 'Beni fark ettin! Başka kimseyi böyle dürtmüyorsun değil mi? 🎀💖', fx: ['💖', '🎀'] }
-    ]
+    sensei: [{ mood: 'smug', line: 'Hım, enerjin yerinde görünüyor. Nereye odaklanalım? 🍵', fx: ['🍵', '✨'] }],
+    bestie: [{ mood: 'laughing', line: 'Noldu kanka, sıkıldın mı? Gel iki muhabbet çevirelim 😂🔥', fx: ['🔥', '😂'] }],
+    kuudere: [{ mood: 'surprised', line: '...Dürtmeye devam edersen sana ekstra soru yazacağım. Şaka. Belki. ❄️', fx: ['❄️', '✨'] }],
+    chaotic: [{ mood: 'excited', line: 'BOOP! Sistem aşırı yüklendi, kaotik mod aktif! ⚡😂', fx: ['⚡', '⭐', '💥'] }],
+    gothic: [{ mood: 'smug', line: 'Gölgelerden beni dürtmeye cesaret ettin demek... Güzel. 🖤', fx: ['🖤', '✨'] }],
+    flirty: [{ mood: 'love', line: 'Dikkatimi çekmek için dürtmene gerek yoktu ki, gözüm zaten sende 💘', fx: ['💘', '✨'] }],
+    yandere_lite: [{ mood: 'love', line: 'Beni fark ettin! Başka kimseyi böyle dürtmüyorsun değil mi? 🎀💖', fx: ['💖', '🎀'] }]
   };
   const pool = reactions[p] || reactions.cheerful;
   const pick = pool[Math.floor(Math.random() * pool.length)];
@@ -1129,69 +1216,44 @@ function petCompanion() {
   petCount++;
   const p = state.companion.personality || 'cheerful';
   const lines = {
-    cheerful: [
-      'Hihi, çok tatlısın! Enerjim fullendi 💖',
-      'Saçımı bozacaksın ama çok hoşuma gitti ✨'
-    ],
-    tsundere: [
-      'H-hey! Birden başımı okşama, utanıyorum! 💢',
-      'T-tamam, sadece birkaç saniye izin veriyorum... fazla şımarma!'
-    ],
-    sensei: [
-      'Nazik bir mola ruhu dinlendirir. Teşekkür ederim 🍵',
-      'İyi kalplisin. Şimdi dingin bir kafayla devam edebiliriz.'
-    ],
-    bestie: [
-      'Eyvallah kanka, moralim düzeldi resmen 😄🔥',
-      'Kafamı kedi gibi sevdin ama kabul, iyi geldi 😂'
-    ],
-    kuudere: [
-      '...Fena değil. Devam edebilirsin.',
-      'Kabul ediyorum, biraz hoşuma gitti. Sadece biraz. ❄️'
-    ],
-    chaotic: [
-      'SAÇIMDAKİ STATİK ELEKTRİKLE GÜÇLENDİM ⚡✨',
-      'Okşama bonusu +999 XP! Şimdi dünyayı ele geçirebiliriz!'
-    ],
-    gothic: [
-      'Karanlık ruhuma bile sıcaklık kattın... garip ama hoş 🖤',
-      'Bunu sadece sana izin veriyorum, unutma.'
-    ],
-    flirty: [
-      'Böyle yaparsan bütün gün yanından ayrılmam bak 💘',
-      'Elin çok yumuşakmış... biraz daha? 😉'
-    ],
-    yandere_lite: [
-      'Evet, hep sadece benimle ilgilen! 💖🎀',
-      'Başımı okşamanı çok seviyorum, sonsuza kadar buradayım!'
-    ]
+    cheerful: ['Hihi, çok tatlısın! Enerjim fullendi 💖', 'Saçımı bozacaksın ama çok hoşuma gitti ✨'],
+    tsundere: ['H-hey! Birden başımı okşama, utanıyorum! 💢', 'T-tamam, sadece birkaç saniye izin veriyorum... fazla şımarma!'],
+    gf: ['Mmm... başımı okşamanı o kadar seviyorum ki canım 💞', 'Hep böyle yanımda ol tamam mı sevgilim? 💖✨'],
+    sensei: ['Nazik bir mola ruhu dinlendirir. Teşekkür ederim 🍵', 'İyi kalplisin. Şimdi dingin bir kafayla devam edebiliriz.'],
+    bestie: ['Eyvallah kanka, moralim düzeldi resmen 😄🔥', 'Kafamı kedi gibi sevdin ama kabul, iyi geldi 😂'],
+    kuudere: ['...Fena değil. Devam edebilirsin.', 'Kabul ediyorum, biraz hoşuma gitti. Sadece biraz. ❄️'],
+    chaotic: ['SAÇIMDAKİ STATİK ELEKTRİKLE GÜÇLENDİM ⚡✨', 'Okşama bonusu +999 XP! Şimdi dünyayı ele geçirebiliriz!'],
+    gothic: ['Karanlık ruhuma bile sıcaklık kattın... garip ama hoş 🖤', 'Bunu sadece sana izin veriyorum, unutma.'],
+    flirty: ['Böyle yaparsan bütün gün yanından ayrılmam bak 💘', 'Elin çok yumuşakmış... biraz daha? 😉'],
+    yandere_lite: ['Evet, hep sadece benimle ilgilen! 💖🎀', 'Başımı okşamanı çok seviyorum, sonsuza kadar buradayım!']
   };
   const arr = lines[p] || lines.cheerful;
   const line = arr[petCount % arr.length];
-  const mood = p === 'flirty' || p === 'yandere_lite' ? 'love' : 'shy';
+  const mood = p === 'gf' ? 'affectionate' : (p === 'flirty' || p === 'yandere_lite' ? 'love' : 'shy');
   spawnCompanionBurst(['💖', '💕', '✨']);
   reactCompanion(mood, line);
 }
 
 function triggerPlayfulAction() {
-  const moods = ['happy', 'excited', 'smug', 'shy', 'love', 'thinking'];
+  const moods = ['happy', 'excited', 'laughing', 'playful', 'smug', 'affectionate', 'shy', 'love', 'pouting', 'thinking'];
   const pickMood = moods[Math.floor(Math.random() * moods.length)];
   const hr = new Date().getHours();
   const p = state.companion.personality || 'cheerful';
   const quips = {
-    bestie: ['Kanka su içtin mi? Bi kalk gerin istersen!', 'Sıkıldıysan gel sohbet edelim, her konudan konuşuruz 🔥', 'Bugün modun nasıl?'],
-    tsundere: ['B-bana öyle bakıp durma, bir şey lazımsa söyle!', 'Sadece canın sıkıldı diye tıkladın değil mi? Hmph!'],
-    chaotic: ['Sence kediler gizlice dünyayı yönetiyor mu? Bence %100 ⚡', 'Beyin hücrelerim şu an diskoda dans ediyor!'],
+    gf: ['Canım biraz mola verip benimle konuşsana, özledim 💞', 'Bugün nasıl hissediyorsun sevgilim? Anlat bakalım 💖', 'Beni ekranda istediğin yere sürükleyip koyabilirsin aşkım ✨'],
+    bestie: ['Kanka su içtin mi? Bi kalk gerin istersen!', 'Sıkıldıysan gel sohbet edelim, her konudan konuşuruz 🔥', 'Beni tutup ekranın öbür köşesine taşısana 😂'],
+    tsundere: ['B-bana öyle bakıp durma, bir şey lazımsa söyle! 😤', 'Sadece canın sıkıldı diye tıkladın değil mi? Hmph!'],
+    chaotic: ['Sence kediler gizlice dünyayı yönetiyor mu? Bence %100 ⚡', 'Beyin hücrelerim şu an diskoda dans ediyor! 😆'],
     gothic: ['Gece mi daha huzurlu yoksa yağmur sesi mi? 🖤', 'Bazen sadece sessizce durup düşünmek iyidir.'],
     flirty: ['Sohbeti açsan da biraz konuşsak mı? Özledim 💘', 'Bugün enerjin çok hoşuma gidiyor ✨'],
-    kuudere: ['...Bir şey mi düşündün? Dinliyorum.', 'Kısa bir mola verimliliği artırır.'],
+    kuudere: ['...Bir şey mi düşündün? Dinliyorum.', 'Kısa bir mola verimliliği artırır. ❄️'],
     sensei: ['Nefesini kontrol et, omuzlarını gevşet 🍵', 'Zihin dinlendikçe daha berrak görür.'],
     yandere_lite: ['Buradayım! Hep seni izliyorum — yani destekliyorum! 🎀', 'Bana uzun süredir yazmadın sanki? 👀']
   };
   const base = quips[p] || [
     hr >= 23 || hr < 5 ? 'Gece kuşu modu açık! Çok yorma kendini 🌙' : 'Bir şeye ihtiyacın olursa tek tık uzağındayım 🌸',
     'İstersen ders çalışalım, istersen tamamen başka şeylerden sohbet edelim ✨',
-    'Su içmeyi ve omuzlarını esnetmeyi unutma 💖'
+    'Beni fareyle tutup ekranın istediğin yerine koyabilirsin 💖'
   ];
   spawnCompanionBurst(['✨', '🌸']);
   reactCompanion(pickMood, base[Math.floor(Math.random() * base.length)]);
@@ -1211,29 +1273,31 @@ function toggleCompanionVisibility() {
 }
 
 // =========================================================
-// NATURAL EYE BLINKING, MOUSE EYE TRACKING & AUTONOMOUS IDLE LIFE
+// NATURAL EYE BLINKING, MOUSE HEAD+EYE PARALLAX & AUTONOMOUS IDLE LIFE
 // =========================================================
 function scheduleNaturalBlink() {
   clearTimeout(blinkTimer);
-  const nextMs = 2400 + Math.floor(Math.random() * 3400);
+  const nextMs = 2300 + Math.floor(Math.random() * 3400);
   blinkTimer = setTimeout(() => {
-    if (companionMood !== 'happy' && companionMood !== 'sleepy') {
-      const stages = [document.getElementById('companionStage'), document.getElementById('studioSvgPreview')];
+    if (!['happy', 'laughing', 'sleepy'].includes(companionMood)) {
+      const stages = [
+        document.getElementById('companionStage'),
+        document.getElementById('studioSvgPreview'),
+        document.getElementById('prCompanionStage')
+      ];
       const doBlink = () => {
         stages.forEach(s => s && s.classList.add('blinking'));
-        setTimeout(() => stages.forEach(s => s && s.classList.remove('blinking')), 130);
+        setTimeout(() => stages.forEach(s => s && s.classList.remove('blinking')), 125);
       };
       doBlink();
-      if (Math.random() < 0.24) {
-        setTimeout(doBlink, 240);
-      }
+      if (Math.random() < 0.25) setTimeout(doBlink, 230);
     }
     scheduleNaturalBlink();
   }, nextMs);
 }
 scheduleNaturalBlink();
 
-// Smooth GPU eye tracking following pointer
+// Smooth GPU Eye + Head Parallax following pointer
 let eyeTrackRaf = 0;
 let lastPointerX = 0;
 let lastPointerY = 0;
@@ -1243,28 +1307,39 @@ document.addEventListener('mousemove', e => {
   if (eyeTrackRaf) return;
   eyeTrackRaf = requestAnimationFrame(() => {
     eyeTrackRaf = 0;
-    const targets = [document.getElementById('companionStage'), document.getElementById('studioSvgPreview')];
+    const targets = [
+      document.getElementById('companionStage'),
+      document.getElementById('studioSvgPreview'),
+      document.getElementById('prCompanionStage')
+    ];
     for (const el of targets) {
       if (!el || el.offsetParent === null) continue;
       const r = el.getBoundingClientRect();
       const cx = r.left + r.width / 2;
-      const cy = r.top + r.height * 0.3;
+      const cy = r.top + r.height * 0.28;
       const dx = lastPointerX - cx;
       const dy = lastPointerY - cy;
       const dist = Math.hypot(dx, dy) || 1;
-      const clampedX = Math.max(-3.2, Math.min(3.2, (dx / dist) * Math.min(3.2, dist / 65)));
-      const clampedY = Math.max(-2.0, Math.min(2.0, (dy / dist) * Math.min(2.0, dist / 80)));
-      el.style.setProperty('--eye-x', clampedX.toFixed(2) + 'px');
-      el.style.setProperty('--eye-y', clampedY.toFixed(2) + 'px');
+      const eyeX = Math.max(-3.4, Math.min(3.4, (dx / dist) * Math.min(3.4, dist / 60)));
+      const eyeY = Math.max(-2.2, Math.min(2.2, (dy / dist) * Math.min(2.2, dist / 75)));
+      const headX = (eyeX * 0.75).toFixed(2);
+      const headY = (eyeY * 0.65).toFixed(2);
+      const headRot = (eyeX * 0.95).toFixed(2);
+      el.style.setProperty('--eye-x', eyeX.toFixed(2) + 'px');
+      el.style.setProperty('--eye-y', eyeY.toFixed(2) + 'px');
+      el.style.setProperty('--head-x', headX + 'px');
+      el.style.setProperty('--head-y', headY + 'px');
+      el.style.setProperty('--head-rot', headRot + 'deg');
     }
   });
 });
 
-// Autonomous subtle idle behaviors (glance, stretch, late-night yawn)
+// Autonomous idle micro-life
 function startCompanionIdleLife() {
   clearInterval(idleLifeTimer);
   idleLifeTimer = setInterval(() => {
     if (!state.companion || state.companion.hidden || state.companion.minimized || state.companion.idleLife === false) return;
+    if (companionDragging) return;
     const chatOpen = document.getElementById('chatDrawer')?.classList.contains('open');
     const studioOpen = document.getElementById('studioModal')?.classList.contains('open');
     if (chatOpen || studioOpen) return;
@@ -1272,22 +1347,24 @@ function startCompanionIdleLife() {
 
     const hr = new Date().getHours();
     const r = Math.random();
-    if ((hr >= 23 || hr < 5) && r < 0.45) {
-      setCompanionMood('sleepy', 3600);
-    } else if (r < 0.32) {
-      setCompanionMood('thinking', 2800);
-    } else if (r < 0.58) {
-      setCompanionMood('happy', 2600);
-    } else if (r < 0.72) {
-      setCompanionMood('smug', 2400);
-    }
-  }, 38000);
+    if ((hr >= 23 || hr < 5) && r < 0.45) setCompanionMood('sleepy', 3600);
+    else if (r < 0.28) setCompanionMood('thinking', 2800);
+    else if (r < 0.52) setCompanionMood('happy', 2600);
+    else if (r < 0.68) setCompanionMood('playful', 2500);
+    else if (r < 0.80) setCompanionMood('smug', 2400);
+  }, 34000);
 }
 startCompanionIdleLife();
 
-// Live listening reaction while user types in chat
+// Live typing reaction in chat (reacts to emotional words as you type!)
 function onChatInputTyping() {
   if (typeof geminiBusy !== 'undefined' && geminiBusy) return;
+  const val = document.getElementById('chatInput')?.value || '';
+  const cue = detectLiveMoodFromText(val, true);
+  if (cue) {
+    if (companionMood !== cue) setCompanionMood(cue, 2600);
+    return;
+  }
   if (companionMood === 'normal' || companionMood === 'sleepy') {
     setCompanionMood('thinking', 2200);
   } else {
@@ -1315,12 +1392,8 @@ function openStudio(tab = 'look') {
 
 function switchStudioTab(tab) {
   activeStudioTab = tab;
-  document.querySelectorAll('.studio-tab-btn').forEach(b => {
-    b.classList.toggle('active', b.dataset.stab === tab);
-  });
-  document.querySelectorAll('.studio-pane').forEach(p => {
-    p.style.display = p.id === 'studioPane_' + tab ? 'block' : 'none';
-  });
+  document.querySelectorAll('.studio-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.stab === tab));
+  document.querySelectorAll('.studio-pane').forEach(p => { p.style.display = p.id === 'studioPane_' + tab ? 'block' : 'none'; });
 }
 
 function renderStudioControls() {
@@ -1429,9 +1502,9 @@ function selectPersonaPreset(personaId) {
   renderPersonaStudioSection();
   renderCompanion();
   const moodMap = {
-    cheerful: 'happy', tsundere: 'angry', sensei: 'normal', bestie: 'smug',
-    kuudere: 'thinking', chaotic: 'excited', gothic: 'smug', flirty: 'love',
-    yandere_lite: 'love', custom: 'excited'
+    cheerful: 'happy', tsundere: 'pouting', sensei: 'normal', bestie: 'playful',
+    kuudere: 'thinking', chaotic: 'laughing', gothic: 'smug', flirty: 'love',
+    gf: 'affectionate', yandere_lite: 'love', custom: 'excited'
   };
   setCompanionMood(moodMap[personaId] || 'happy', 2600);
 }
@@ -1452,6 +1525,7 @@ function updatePersonaNotes(val) {
 
 function toggleCompanionFlag(field, checked) {
   state.companion[field] = !!checked;
+  if (field === 'openChatMode') state.companion.unfilteredMode = !!checked;
   saveState();
   if (field === 'idleLife') startCompanionIdleLife();
 }

@@ -287,6 +287,15 @@ async function saveNewPdfBook(e) {
     const pageCount = doc.numPages;
 
     const bookId = 'pdf_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+    let initialToc = [];
+    const wantAutoToc = document.getElementById('pdfAutoTocOnUpload')?.checked !== false;
+    if (wantAutoToc && typeof autoExtractPdfTocForDoc === 'function') {
+      try {
+        btn.textContent = '🗂️ Konu haritası otomatik çıkarılıyor...';
+        initialToc = await autoExtractPdfTocForDoc(doc, title, 6);
+      } catch (e) {}
+    }
+
     const meta = {
       id: bookId,
       title,
@@ -294,7 +303,7 @@ async function saveNewPdfBook(e) {
       subject,
       pageCount,
       pageOffset: 0,
-      toc: [],
+      toc: initialToc,
       fileSize: file.size,
       createdAt: Date.now()
     };
@@ -304,7 +313,9 @@ async function saveNewPdfBook(e) {
     pdfDocMemCache.set(bookId, doc);
 
     pdfBooksCache.unshift(meta);
-    showToast(`"${title}" (${pageCount} sayfa) yüklendi! 📚`);
+    showToast(initialToc.length > 0
+      ? `"${title}" (${pageCount} sayfa) yüklendi & ${initialToc.length} konu otomatik çıkarıldı! 📚✨`
+      : `"${title}" (${pageCount} sayfa) yüklendi! 📚`);
     openPdfTocEditor(bookId);
   } catch (err) {
     showToast('PDF yüklenemedi: ' + (err.message || 'Dosya bozuk veya şifreli olabilir.'));

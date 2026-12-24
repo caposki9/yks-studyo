@@ -494,8 +494,8 @@
                         <div class="page-subtitle">Notlarını düzenle, zihin haritası ve AI görsel/şema üret, PDF kitaplarını kalem & AI ile oku.</div>
                     </div>
                     <div class="top-actions">
-                        <input type="file" id="nbQuickPdfInput" accept="application/pdf,.pdf" style="display:none;" onchange="openPdfReaderFromLocalFile(event)">
-                        <button type="button" class="btn btn-sm btn-soft" onclick="document.getElementById('nbQuickPdfInput').click()">📖 PDF Aç & AI Çalış</button>
+                        <input type="file" id="nbQuickPdfInput" accept="application/pdf,.pdf,image/*" multiple style="display:none;" onchange="openPdfReaderFromLocalFile(event)">
+                        <button type="button" class="btn btn-sm btn-soft" onclick="document.getElementById('nbQuickPdfInput').click()">📖 PDF / Fotoğraf Aç & AI Çalış</button>
                         <button type="button" class="btn btn-sm" onclick="openPdfBankModal()">📚 PDF Bankam</button>
                         <button type="button" class="btn btn-sm btn-primary" onclick="openCreateNotebookModal()">+ Yeni Defter</button>
                     </div>
@@ -713,7 +713,7 @@
     <div class="companion-dock" id="companionDock">
         <div class="companion-bubble" id="companionBubble" onclick="toggleChat(true)"></div>
         <div class="companion-stage" id="companionStage" onclick="onCompanionClick()" ondblclick="onCompanionDblClick(event)"
-            title="Sohbet etmek için tıkla, dürtmek için çift tıkla">
+            title="Tıkla: Sohbet • Çift tıkla: Dürt • Sürükle: İstediğin yere taşı">
             <div id="companionSvgMount"></div>
         </div>
         <div class="companion-controls-mini">
@@ -778,6 +778,9 @@
             </div>
             <button type="button" class="btn btn-icon btn-soft" onclick="previewPendingChatImage()"
                 title="Fotoğrafı büyük gör">🔍</button>
+            <button type="button" class="btn btn-icon btn-soft"
+                onclick="if(pendingChatImage){openStudyReaderWithPhotoDataUrl(pendingChatImage.fullDataUrl,'Sohbet Fotoğrafı');}"
+                title="Kalem & AI Stüdyoda Çalış">✏️</button>
             <button type="button" class="btn btn-icon btn-danger" onclick="clearPendingChatImage()"
                 title="Fotoğrafı kaldır">✕</button>
         </div>
@@ -892,7 +895,10 @@
                         <div style="font-weight:800; font-size:17px;" id="studioNamePreview">Hana</div>
                         <div class="badge" id="studioPersonaBadge" style="margin-top:4px; color:var(--accent);">🌸 Neşeli & Samimi</div>
                     </div>
-                    <button type="button" class="btn btn-soft btn-sm" style="width:100%;" onclick="randomizeCompanionLook()">🎲 Rastgele Kombin</button>
+                    <div style="display:flex; gap:6px; width:100%;">
+                        <button type="button" class="btn btn-soft btn-sm" style="flex:1;" onclick="randomizeCompanionLook()">🎲 Rastgele</button>
+                        <button type="button" class="btn btn-sm" onclick="resetCompanionPosition()" title="Ekrandaki konumunu sıfırla">📍 Konumu Sıfırla</button>
+                    </div>
                     <div class="pill-select" id="studioMoodBtns" style="justify-content:center;"></div>
                 </div>
 
@@ -1037,7 +1043,7 @@
                                     <input type="checkbox" id="openChatModeToggle" checked
                                         onchange="toggleCompanionFlag('openChatMode', this.checked)"
                                         style="width:16px; height:16px; accent-color:var(--accent);">
-                                    🗣️ Özgür Sohbet Modu (Ders dışı her konuda kısıtsız, doğal ve gerçekçi muhabbet)
+                                    🔓 Tam Özgür & Sansürsüz Sohbet Modu (Her konuda filtresiz, doğal ve gerçekçi konuşma)
                                 </label>
                                 <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:700; cursor:pointer;">
                                     <input type="checkbox" id="idleLifeToggle" checked
@@ -1124,16 +1130,17 @@
             </div>
 
             <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
-                <button type="button" class="btn btn-soft btn-sm" id="mDetToggleSolBtn" <button type="button"
-                    class="btn btn-primary btn-sm" id="mDetAiSolveBtn" onclick="generateAiSolutionForMistake()">🤖 AI
-                    ile Çözüm Çıkar</button>
-
-                onclick="toggleMistakeSolution()">👁️ Çözümü Göster</button>
+                <button type="button" class="btn btn-soft btn-sm" id="mDetToggleSolBtn"
+                    onclick="toggleMistakeSolution()">👁️ Çözümü Göster</button>
+                <button type="button" class="btn btn-primary btn-sm" id="mDetAiSolveBtn"
+                    onclick="generateAiSolutionForMistake()">🤖 AI ile Çözüm Çıkar</button>
                 <button type="button" class="btn btn-sm" onclick="incrementMistakeReview()">🔁 Tekrar Ettim (<span
                         id="mDetReviewCount">0</span>)</button>
                 <button type="button" class="btn btn-sm" id="mDetMasterBtn" onclick="toggleMistakeMastered()">✅
                     Öğrenildi İşaretle</button>
                 <button type="button" class="btn btn-sm" onclick="askAssistantAboutMistake()">💬 Asistana Sor</button>
+                <button type="button" class="btn btn-soft btn-sm"
+                    onclick="const s=document.getElementById('mDetImg')?.src; if(s && !s.endsWith(location.href)){closeModal('mistakeDetailModal'); openStudyReaderWithPhotoDataUrl(s, document.getElementById('mDetTitle')?.textContent || 'Hata Defteri Sorusu');} else {showToast('Bu soruda fotoğraf yok.');}">✏️ Çizimli AI Stüdyo</button>
                 <button type="button" class="btn btn-sm" onclick="editCurrentMistake()">✎ Düzenle</button>
                 <button type="button" class="btn btn-danger btn-sm" onclick="deleteCurrentMistake()">🗑️ Sil</button>
             </div>
@@ -1849,6 +1856,11 @@
                         </div>
                     </div>
 
+                    <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:700; cursor:pointer; margin:6px 0 10px;">
+                        <input type="checkbox" id="pdfAutoTocOnUpload" checked style="width:16px; height:16px; accent-color:var(--accent);">
+                        ✨ Yüklerken ilk sayfalardan Konu Haritasını (İçindekiler) otomatik çıkar
+                    </label>
+
                     <div style="display:flex; justify-content:space-between; gap:8px; margin-top:10px;">
                         <button type="button" class="btn" onclick="showPdfBankListView()">← Listeye Dön</button>
                         <button type="submit" class="btn btn-primary" id="pdfSaveBookBtn">💾 Kitabı Yükle & Konu
@@ -2340,12 +2352,15 @@
         </div>
     </div>
 
-    <!-- FULLSCREEN OVERLAY: INTERAKTIF PDF OKUYUCU & NOTEBOOKLM AI STUDYO -->
+    <!-- FULLSCREEN OVERLAY: INTERAKTIF PDF & FOTOGRAF OKUYUCU + NOTEBOOKLM AI STUDYO -->
     <div class="solver-overlay" id="pdfReaderOverlay">
         <div class="solver-topbar">
             <div class="solver-top-left">
                 <button type="button" class="btn btn-sm" onclick="closePdfReader()">← Çık</button>
                 <div class="solver-title" id="prBookTitle">PDF Kitap</div>
+                <button type="button" class="btn btn-sm btn-soft" id="prTocToggleBtn" onclick="togglePrTocDrawer()">🗂️ Konular</button>
+                <input type="file" id="prAddPhotoInput" accept="image/*" multiple style="display:none;" onchange="addPhotoPageToActiveStudy(event)">
+                <button type="button" class="btn btn-sm btn-soft" id="prAddPhotoBtn" style="display:none;" onclick="document.getElementById('prAddPhotoInput').click()">+ Fotoğraf Ekle</button>
             </div>
             <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                 <button type="button" class="btn btn-sm" onclick="goPrPage(prPageNum - 1)" title="Önceki Sayfa (←)">◀</button>
@@ -2362,6 +2377,17 @@
                 <button type="button" class="btn btn-sm" id="prBookmarkBtn" onclick="togglePrBookmark()">☆ Yer İmi</button>
                 <button type="button" class="btn btn-sm btn-primary" onclick="studyCurrentPageWithAssistant()">🤖 Sayfada Asistanla Çalış</button>
             </div>
+        </div>
+
+        <div class="pr-toc-drawer" id="prTocDrawer">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+                <strong style="font-size:13.5px;">🗂️ Konu Haritası (İçindekiler)</strong>
+                <div style="display:flex; gap:6px;">
+                    <button type="button" class="btn btn-sm btn-soft" id="prTocExtractBtn" onclick="runPrAutoExtractToc()">✨ Otomatik Çıkar</button>
+                    <button type="button" class="btn btn-icon" style="width:28px;height:28px;min-height:28px;" onclick="togglePrTocDrawer()">✕</button>
+                </div>
+            </div>
+            <div id="prTocList" class="pr-toc-list"></div>
         </div>
 
         <div class="solver-toolbar">
@@ -2406,11 +2432,24 @@
 
             <aside class="pr-ai-panel" id="prAiSidePanel">
                 <div class="pr-ai-panel-head">
-                    <div>
-                        <strong style="font-size:14px;">✨ PDF AI Stüdyo & Eğitmen</strong>
-                        <div id="prMemoryBadge" style="font-size:11px; color:var(--accent); font-weight:700; margin-top:2px;">🧠 Hafıza hazır</div>
+                    <div style="display:flex; align-items:center; gap:9px; min-width:0; flex:1;">
+                        <div class="pr-companion-live" id="prCompanionStage" onclick="petCompanion()" title="Canlı Asistanın"></div>
+                        <div style="min-width:0; flex:1;">
+                            <strong style="font-size:13.5px; display:block;">✨ AI Stüdyo & Eğitmen</strong>
+                            <div id="prMemoryBadge" style="font-size:11px; color:var(--accent); font-weight:700; margin-top:2px;">🧠 Hafıza hazır</div>
+                        </div>
                     </div>
                     <button type="button" class="btn btn-icon" onclick="togglePrAiPanel(false)">✕</button>
+                </div>
+
+                <div class="pr-model-bar">
+                    <select id="prModelSelect" class="chat-ai-select" onchange="onChatModelChange(this.value)" title="Gemini Modelini Seç"></select>
+                    <select id="prThinkingSelect" class="chat-ai-select think-sel" onchange="onThinkingChange(this.value)" title="Düşünme Derinliği">
+                        <option value="off">⚡ Hızlı</option>
+                        <option value="low">💡 Düşük</option>
+                        <option value="medium">🧠 Orta</option>
+                        <option value="high">🔬 Derin</option>
+                    </select>
                 </div>
 
                 <div class="pr-ai-tabs">
