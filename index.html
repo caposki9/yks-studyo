@@ -756,6 +756,8 @@
                 <option value="medium">🧠 Orta</option>
                 <option value="high">🔬 Derin</option>
             </select>
+            <button type="button" class="desc-toggle-pill active" id="chatDescToggleBtn" onclick="toggleDescriptionsMode()"
+                title="Betimleme & jest anlatımını aç/kapat">📖 Betimleme: Açık</button>
         </div>
 
         <div class="chat-img-preview" id="chatImgPreview">
@@ -774,41 +776,10 @@
                 title="Fotoğrafı kaldır">✕</button>
         </div>
 
-
-        <div class="chat-voice-bar" id="chatVoiceBar">
-            <button type="button" class="voice-pill" id="voiceAutoToggleBtn" onclick="toggleVoiceAutoSpeak()" title="Cevapları otomatik sesli oku">🔇 Sessiz</button>
-            <select id="voiceEngineSelect" class="voice-select" onchange="onVoiceEngineChange(this.value)" title="Ses motorunu seç">
-                <option value="gemini">✨ Gemini Stüdyo</option>
-                <option value="browser">⚡ Anında Sistem Sesi (0 Gecikme)</option>
-            </select>
-            <select id="voiceProfileSelect" class="voice-select" onchange="onVoiceProfileChange(this.value)" title="Gemini Stüdyo Sesi (16 Ses)"></select>
-            <div class="voice-vol-wrap" title="Ses seviyesini ayarla">
-                <span>🔊</span>
-                <input type="range" id="voiceVolumeSlider" class="voice-vol-slider" min="0" max="100" value="90" oninput="onVoiceVolumeChange(this.value)">
-                <span id="voiceVolumeVal" style="font-size:10px; font-weight:800; color:var(--text-muted); min-width:26px;">90%</span>
-            </div>
-            <button type="button" class="voice-pill" id="voiceSpeedBtn" onclick="cycleVoiceSpeed()" title="Konuşma hızını değiştir">1.0x</button>
-            <button type="button" class="voice-pill" id="voiceSttLangBtn" onclick="toggleVoiceSttLang()" title="Mikrofon yazıya dökme dili">🇹🇷 TR</button>
-            <button type="button" class="voice-pill voice-stop" id="voiceStopBtn" style="display:none;" onclick="stopVoiceSpeech()" title="Konuşmayı durdur">⏹️</button>
-        </div>
-
-        <div class="live-rec-bar" id="liveRecBar" style="display:none;" role="status" aria-live="polite">
-            <div class="live-rec-status">
-                <span class="live-rec-dot"></span>
-                <span id="liveRecStatusText">00:00 • Kaydediliyor...</span>
-            </div>
-            <div class="live-rec-actions">
-                <button type="button" class="live-rec-btn cancel" id="liveRecCancelBtn" onclick="cancelActiveRecording()" title="Kaydı iptal et (Esc)">❌ İptal</button>
-                <button type="button" class="live-rec-btn send" id="liveRecSendBtn" onclick="confirmActiveRecording()" title="Kaydı tamamla ve gönder">✅ Gönder</button>
-            </div>
-        </div>
-
         <form class="chat-input-bar" onsubmit="handleChatSubmit(event)">
             <input type="file" id="chatPhotoInput" accept="image/*" style="display:none;" onchange="handleChatImageFile(event)">
             <button type="button" class="btn btn-icon chat-photo-btn" onclick="document.getElementById('chatPhotoInput').click()" title="Fotoğraf ekle (Ctrl+V destekli)">📷</button>
-            <button type="button" class="btn btn-icon chat-photo-btn" id="chatSttBtn" onclick="toggleSttDictation()" title="Konuş → Yazıya dök & Sesli Komut">🎙️</button>
-            <button type="button" class="btn btn-icon chat-photo-btn" id="chatDirectRecBtn" onclick="toggleDirectVoiceRecord()" title="Yazısız direkt sesli mesaj gönder (Gemini gerçek sesini dinler!)">🔴</button>
-            <input type="text" id="chatInput" class="input" placeholder="Yaz, konuş veya sesli komut ver..."
+            <input type="text" id="chatInput" class="input" placeholder="Mesaj yaz veya fotoğraf ekle..."
                 oninput="onChatInputTyping()" autocomplete="off">
             <button type="submit" class="btn btn-primary chat-send-btn">Gönder</button>
         </form>
@@ -856,27 +827,14 @@
                     <label class="field-label">Ortam & Sahne Detayı</label>
                     <textarea id="rpSettingInput" class="textarea" rows="2" placeholder="Örn: Yağmurlu bir Londra akşamı, elinde valizle taksi durduruyorsun..."></textarea>
                 </div>
-                <div style="display:grid; grid-template-columns:1.3fr 1fr; gap:10px;">
+                <div style="display:grid; grid-template-columns:1.3fr 1fr; gap:10px; align-items:end;">
                     <div class="field-group">
                         <label class="field-label">Dil / Kural</label>
-                        <input type="text" id="rpLangInput" class="input" placeholder="Örn: İngilizce (gerekirse parantez içi ipucu)" value="Türkçe">
+                        <input type="text" id="rpLangInput" class="input" placeholder="Örn: Sadece doğal İngilizce" value="Türkçe">
                     </div>
                     <div class="field-group">
-                        <label class="field-label">RP Sesi (Opsiyonel)</label>
-                        <select id="rpVoiceSelect" class="select">
-                            <option value="">Varsayılan Ses</option>
-                            <option value="Aoede">✨ Aoede (Doğal Kadın)</option>
-                            <option value="Leda">🌸 Leda (Genç Anime)</option>
-                            <option value="Kore">💎 Kore (Net & Cesur)</option>
-                            <option value="Sulafat">💖 Sulafat (Sıcak & Samimi)</option>
-                            <option value="Vindemiatrix">🌙 Vindemiatrix (Yumuşak)</option>
-                            <option value="Despina">🎀 Despina (İpeksi)</option>
-                            <option value="Zephyr">⚡ Zephyr (Enerjik)</option>
-                            <option value="Puck">😄 Puck (Şakacı)</option>
-                            <option value="Charon">🕵️ Charon (Olgun Erkek)</option>
-                            <option value="Fenrir">🔥 Fenrir (Güçlü Erkek)</option>
-                            <option value="Orus">🎙️ Orus (Karizmatik Erkek)</option>
-                        </select>
+                        <label class="field-label">Anlatım / Hareket</label>
+                        <button type="button" class="desc-toggle-pill active" id="rpDescToggleBtn" style="width:100%; justify-content:center; padding:9px 10px;" onclick="toggleDescriptionsMode()">📖 Betimleme: Açık</button>
                     </div>
                 </div>
                 <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
@@ -1069,7 +1027,7 @@
                         <button type="button" class="studio-tab-btn" data-stab="persona" onclick="switchStudioTab('persona')">🧠 Kişilik & Ruh</button>
                     </div>
 
-                    <!-- TAB 1: CANLI KARAKTER GALERISI (2 NET KATEGORI) -->
+                    <!-- TAB 1: CANLI KARAKTER GALERISI (3 NET KATEGORI: PRAKTIKA 3D + ANIME + KLASIK SVG/VN) -->
                     <div class="studio-pane" id="studioPane_look">
                         <div class="field-group">
                             <label class="field-label">Kategori Seç</label>
@@ -1077,8 +1035,56 @@
                         </div>
 
                         <div class="field-group" id="studioModelGalleryWrap">
-                            <label class="field-label">Canlı 2.5D Stüdyo Karakterleri (Göz Kırpma • Bakış Takibi • Dudak Senkronu)</label>
+                            <label class="field-label">Canlı 2.5D Stüdyo Karakterleri (Göz Kırpma • Nefes • Bakış Takibi)</label>
                             <div class="studio-model-grid" id="studioModelGallery"></div>
+                        </div>
+
+                        <div id="studioClassicSvgWrap" style="display:none;">
+                            <div class="field-group">
+                                <label class="field-label">SVG Karakter Stili</label>
+                                <div class="pill-select" id="classicSvgModeOpts"></div>
+                            </div>
+                            <div class="field-group">
+                                <label class="field-label">Hazır Tam Kombinler (Tek Tıkla)</label>
+                                <div class="pill-select" id="presetLooksRow"></div>
+                            </div>
+                            <div class="field-group">
+                                <label class="field-label">Ten Rengi</label>
+                                <div class="color-dots" id="skinToneOpts"></div>
+                            </div>
+                            <div class="field-group">
+                                <label class="field-label">Saç Stili (12 Model) & Renk</label>
+                                <div class="pill-select" id="hairStyleOpts" style="margin-bottom:6px;"></div>
+                                <div class="color-dots" id="hairColorDots"></div>
+                            </div>
+                            <div class="field-group">
+                                <label class="field-label">Göz Stili & Renk</label>
+                                <div class="pill-select" id="eyeStyleOpts" style="margin-bottom:6px;"></div>
+                                <div class="color-dots" id="eyeColorDots"></div>
+                            </div>
+                            <div class="field-group">
+                                <label class="field-label">Kıyafetler (25 Stil) & Renkler</label>
+                                <div class="pill-select" id="outfitStyleOpts" style="margin-bottom:8px;"></div>
+                                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                                    <div>
+                                        <div style="font-size:11px; color:var(--text-muted); margin-bottom:4px;">Ana Renk</div>
+                                        <div class="color-dots" id="outfitColorDots"></div>
+                                    </div>
+                                    <div>
+                                        <div style="font-size:11px; color:var(--text-muted); margin-bottom:4px;">Detay Rengi</div>
+                                        <div class="color-dots" id="accentColorDots"></div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="field-group">
+                                <label class="field-label">Çorap, Ayakkabı & Aksesuarlar</label>
+                                <div class="pill-select" id="legwearOpts" style="margin-bottom:6px;"></div>
+                                <div class="pill-select" id="shoeOpts" style="margin-bottom:6px;"></div>
+                                <div class="pill-select" id="accessoryOpts" style="margin-bottom:6px;"></div>
+                                <div class="pill-select" id="eyewearOpts" style="margin-bottom:6px;"></div>
+                                <div class="pill-select" id="backAccOpts" style="margin-bottom:6px;"></div>
+                                <div class="pill-select" id="propOpts"></div>
+                            </div>
                         </div>
 
                         <div class="field-group">
@@ -2768,7 +2774,6 @@
     <script src="js/history.js"></script>
     <script src="js/gemini.js"></script>
     <script src="js/bot.js"></script>
-    <script src="js/voice.js"></script>
     <script src="js/mistakes.js"></script>
     <script src="js/exam.js"></script>
     <script src="js/solver.js"></script>

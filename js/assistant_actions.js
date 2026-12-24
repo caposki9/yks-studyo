@@ -59,7 +59,8 @@ KULLANABİLECEĞİN TÜM AKSİYONLAR:
 - {"type":"open_tool","tool":"pdfbank|optic|archive|weak_topics|exam_builder|studio"}
 - {"type":"set_theme","theme":"sakura|kyoto|matcha|lavanta|okyanus|lofi|siber|minimal|sunset|nordic|espresso|sakura_dark|aurora|peach|crimson|rose_gold"}
 - {"type":"set_particles","enabled":true}
-- {"type":"update_companion","studioModel":"maya_3d|claire_3d|leo_3d|hana_anime|sora_anime|vera_anime","name":"","userNickname":"","responseLength":"short|medium|long","useActionEmotes":true,"personality":"cheerful|tsundere|sensei|bestie|kuudere|chaotic|gothic|flirty|gf|yandere_lite|custom","energy":null,"warmth":null,"humor":null,"personaNotes":""}
+- {"type":"update_companion","artStyle":"live_25d|vn|chibi","studioModel":"maya_3d|claire_3d|leo_3d|hana_anime|sora_anime|vera_anime|hana_classic_full|sora_webtoon|akari_street|yuki_manga|reina_idol|vera_noir","name":"","userNickname":"","responseLength":"short|medium|long","useActionEmotes":true,"personality":"cheerful|tsundere|sensei|bestie|kuudere|chaotic|gothic|flirty|gf|yandere_lite|custom","energy":null,"warmth":null,"humor":null,"personaNotes":""}
+- Betimleme / jest anlatımını açma veya kapatma (kullanıcı "betimlemeyi kapat / betimleme yapma / betimlemeyi aç" dediğinde HEMEN kullan): {"type":"set_descriptions","enabled":false}
 - Uzun süreli hafızaya kalıcı bilgi kaydetme: {"type":"companion_remember","fact":"Kullanıcı kahveyi sade seviyor ve hedefi ODTÜ Bilgisayar"}
 
 7) DİNAMİK MODÜLER SAYFALAR & BLOKLAR (Sabitli, Klasörlü veya Gizli tüm alanlar dahil! Blok türleri: ai_study|analytics|mistakes|curriculum|vocab_box|checklist|kanban|table|notes|tracker|pomodoro|habit|countdown|links; cols: 4..12):
@@ -109,7 +110,7 @@ KULLANABİLECEĞİN TÜM AKSİYONLAR:
   {"type":"pdf_create_straight_test","bookTitle":"İngilizce","topic":"Conditionals","startPage":12,"endPage":15,"count":8}
 
 9) ROLEPLAY (RP) MODU (Kullanıcı "Reze rolüne gir / Asuka ile RP yapalım / yurt dışında taksi çeviriyorum RP ayarla" gibi HERHANGİ BİR karakter veya senaryo istediğinde HEMEN en sondaki [[CMD:...]] içine rp_start koy — ASLA görünen metne JSON yazma, ASLA "Oooo rol yapma mı bayılırım!" gibi meta giriş yapma, ASLA emoji koyma, doğrudan sinematik sahneyi *italik* açıp saf diyalogla karakterin ilk repliğini söyle!):
-- {"type":"rp_start","title":"Londra'da Taksi","characterName":"","aiRole":"Londralı taksi şoförü","userRole":"Yolcu","setting":"Yağmurlu Londra gecesi, cadde kenarı","language":"Sadece doğal İngilizce","voice":"Charon","rules":"Saf İngilizce konuş, meta giriş yapma, emoji kullanma"}
+- {"type":"rp_start","title":"Londra'da Taksi","characterName":"","aiRole":"Londralı taksi şoförü","userRole":"Yolcu","setting":"Yağmurlu Londra gecesi, cadde kenarı","language":"Sadece doğal İngilizce","rules":"Saf İngilizce konuş, meta giriş yapma, emoji kullanma"}
 - {"type":"rp_stop"}`;
 }
 
@@ -941,7 +942,6 @@ async function executeAssistantActionsBatch(actions, context = {}) {
           userRole: act.userRole || 'Kendim',
           setting: act.setting || '',
           language: act.language || 'Türkçe',
-          voice: act.voice || '',
           rules: act.rules || ''
         }, false);
         logs.push(`🎭 RP Modu başladı: ${act.title || act.characterName || 'Roleplay'}`);
@@ -1295,11 +1295,25 @@ async function executeAssistantActionsBatch(actions, context = {}) {
       if (chk) chk.checked = val;
       if (typeof toggleParticles === 'function') toggleParticles(val);
       logs.push(`Efektler ${val ? 'Açık' : 'Kapalı'}`);
+    } else if (act.type === 'set_descriptions') {
+      const enabled = act.enabled !== false;
+      if (typeof setDescriptionsMode === 'function') {
+        setDescriptionsMode(enabled, true);
+      } else if (state?.companion) {
+        state.companion.useActionEmotes = enabled;
+        saveState();
+      }
+      logs.push(`📖 Betimleme → ${enabled ? 'Açık' : 'Kapalı'}`);
     } else if (act.type === 'update_companion') {
+      if (act.preset && typeof applyCharPreset === 'function') applyCharPreset(act.preset);
       if (act.studioModel && typeof selectStudioSpriteModel === 'function') {
         selectStudioSpriteModel(act.studioModel);
       }
-      const strFields = ['name', 'userNickname', 'responseLength', 'exampleDialogue', 'personality'];
+      const strFields = [
+        'artStyle', 'name', 'userNickname', 'responseLength', 'exampleDialogue', 'personality',
+        'skinTone', 'hairStyle', 'hairColor', 'eyeStyle', 'eyeColor', 'outfit', 'outfitColor',
+        'accentColor', 'legwear', 'shoes', 'accessory', 'eyewear', 'backAcc', 'prop'
+      ];
       strFields.forEach(k => {
         if (act[k] && typeof updateCharField === 'function') updateCharField(k, act[k]);
       });

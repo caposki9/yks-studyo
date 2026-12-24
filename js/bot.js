@@ -612,11 +612,7 @@ function renderChatMessages() {
       `;
     }
 
-    const speakBtn = m.sender === 'bot' && m.text
-      ? `<button type="button" class="msg-speak-btn" onclick="if(typeof replayChatMessageVoice==='function') replayChatMessageVoice(${idx})" title="Sesli dinle">🔊</button>`
-      : '';
-
-    return `<div class="msg ${m.sender === 'user' ? 'msg-user' : 'msg-bot'}">${imgHtml}${esc(m.text)}${richHtml}${actHtml}${metaHtml}${speakBtn}</div>`;
+    return `<div class="msg ${m.sender === 'user' ? 'msg-user' : 'msg-bot'}">${imgHtml}${esc(m.text)}${richHtml}${actHtml}${metaHtml}</div>`;
 
   }).join('');
   box.scrollTop = box.scrollHeight;
@@ -652,7 +648,6 @@ async function saveChatMessageToMistakes(botMsgIdx) {
 
 function handleChatSubmit(e) {
   e.preventDefault();
-  if (typeof unlockVoiceAudio === 'function') unlockVoiceAudio();
   const inp = document.getElementById('chatInput');
   const text = inp.value.trim();
   if (!text && !pendingChatImage) return;
@@ -662,15 +657,13 @@ function handleChatSubmit(e) {
   sendQuickChat(text || 'Bu fotoğrafa bakar mısın?', imgPayload);
 }
 
-async function sendQuickChat(text, imagePayload = null, audioPayload = null) {
-  if (typeof unlockVoiceAudio === 'function') unlockVoiceAudio();
+async function sendQuickChat(text, imagePayload = null) {
   const userMsgId = uid();
   const userEntry = { id: userMsgId, sender: 'user', text };
   if (imagePayload) {
     userEntry.imgThumb = imagePayload.thumbDataUrl;
     sessionImageCache.set(userMsgId, imagePayload.fullDataUrl);
   }
-  if (audioPayload) userEntry.isVoice = true;
 
   state.chatHistory.push(userEntry);
   if (state.chatHistory.length > 60) state.chatHistory = state.chatHistory.slice(-60);
@@ -680,7 +673,7 @@ async function sendQuickChat(text, imagePayload = null, audioPayload = null) {
 
   // === [BASLA: GEMINI_BAGLANTI_NOKTASI] ===
   if (typeof isGeminiReady === 'function' && isGeminiReady()) {
-    const aiResult = await askGeminiAssistant(text, imagePayload, audioPayload);
+    const aiResult = await askGeminiAssistant(text, imagePayload);
     if (aiResult) {
       const botText = typeof aiResult === 'string' ? aiResult : safeChatText(aiResult.text);
       const botEntry = { id: uid(), sender: 'bot', text: botText || 'İşlemi tamamladım! ✨' };
@@ -709,16 +702,6 @@ async function sendQuickChat(text, imagePayload = null, audioPayload = null) {
       saveState();
       syncActiveChatSession();
       renderChatMessages();
-
-      // Otomatik sesli cevap (canlı akışta kalan cümleleri tamamlar, sıfır gecikme!)
-      const wantSpeak = (typeof getVoiceCfg === 'function' && getVoiceCfg().autoSpeak) || !!audioPayload;
-      if (wantSpeak && botText) {
-        if (typeof finishStreamingTtsText === 'function') {
-          finishStreamingTtsText(botText, !!audioPayload);
-        } else if (typeof speakTextWithVoice === 'function') {
-          speakTextWithVoice(botText);
-        }
-      }
       return;
     }
   }
@@ -1001,13 +984,48 @@ function renderChatRpBanner() {
 }
 
 const RP_CHAR_SUGGESTIONS = [
-  { name: 'Reze (Chainsaw Man)', setting: 'Yağmurlu bir akşam, küçük bir kafede cam kenarında karşılaşıyoruz.', voice: 'Aoede' },
-  { name: 'Asuka Langley (Evangelion)', setting: 'Tokyo-3 akşamında bir sokak kenarı kafesinde sohbet ediyoruz.', voice: 'Kore' },
-  { name: 'Kana Arima (Oshi no Ko)', setting: 'Tiyatro provası sonrası kuliste soluklanıyoruz.', voice: 'Leda' },
-  { name: 'Rei Ayanami (Evangelion)', setting: 'Sessiz bir tren istasyonunda gece trenini bekliyoruz.', voice: 'Aoede' },
-  { name: 'Gojo Satoru (Jujutsu Kaisen)', setting: 'Tokyo sokaklarında tatlıcı ararken muhabbet ediyoruz.', voice: 'Fenrir' },
-  { name: 'Sherlock Holmes', setting: '221B Baker Street, şömine başında gizemli bir vakayı çözüyoruz.', voice: 'Fenrir' }
+  { name: 'Reze (Chainsaw Man)', setting: 'Yağmurlu bir akşam, küçük bir kafede cam kenarında karşılaşıyoruz.' },
+  { name: 'Asuka Langley (Evangelion)', setting: 'Tokyo-3 akşamında bir sokak kenarı kafesinde sohbet ediyoruz.' },
+  { name: 'Kana Arima (Oshi no Ko)', setting: 'Tiyatro provası sonrası kuliste soluklanıyoruz.' },
+  { name: 'Rei Ayanami (Evangelion)', setting: 'Sessiz bir tren istasyonunda gece trenini bekliyoruz.' },
+  { name: 'Gojo Satoru (Jujutsu Kaisen)', setting: 'Tokyo sokaklarında tatlıcı ararken muhabbet ediyoruz.' },
+  { name: 'Sherlock Holmes', setting: '221B Baker Street, şömine başında gizemli bir vakayı çözüyoruz.' }
 ];
+
+function isDescriptionsEnabled() {
+  return !state?.companion || state.companion.useActionEmotes !== false;
+}
+
+function syncDescriptionsToggleUI() {
+  const on = isDescriptionsEnabled();
+  const chatBtn = document.getElementById('chatDescToggleBtn');
+  if (chatBtn) {
+    chatBtn.classList.toggle('active', on);
+    chatBtn.textContent = on ? '📖 Betimleme: Açık' : '📖 Betimleme: Kapalı';
+    chatBtn.title = on ? 'Betimleme & jest anlatımı açık (kapatmak için tıkla)' : 'Sadece saf konuşma (betimlemeyi açmak için tıkla)';
+  }
+  const rpBtn = document.getElementById('rpDescToggleBtn');
+  if (rpBtn) {
+    rpBtn.classList.toggle('active', on);
+    rpBtn.textContent = on ? '📖 Betimleme: Açık' : '📖 Betimleme: Kapalı';
+  }
+  const studioChk = document.getElementById('compActionEmotesToggle');
+  if (studioChk) studioChk.checked = on;
+}
+
+function setDescriptionsMode(enabled, silent = false) {
+  if (!state?.companion) return;
+  state.companion.useActionEmotes = !!enabled;
+  saveState();
+  syncDescriptionsToggleUI();
+  if (!silent) {
+    showToast(enabled ? '📖 Betimleme & jest anlatımı açıldı.' : '💬 Betimleme kapatıldı — sadece saf konuşma!');
+  }
+}
+
+function toggleDescriptionsMode() {
+  setDescriptionsMode(!isDescriptionsEnabled());
+}
 
 function openRpSetupModal() {
   const presetsEl = document.getElementById('rpPresetBtns');
@@ -1028,9 +1046,8 @@ function openRpSetupModal() {
     document.getElementById('rpUserRoleInput').value = activeRpSession.userRole || 'Kendim';
     document.getElementById('rpSettingInput').value = activeRpSession.setting || '';
     document.getElementById('rpLangInput').value = activeRpSession.language || 'Türkçe';
-    const vSel = document.getElementById('rpVoiceSelect');
-    if (vSel) vSel.value = activeRpSession.voice || '';
   }
+  syncDescriptionsToggleUI();
   openModal('rpSetupModal');
 }
 
@@ -1042,8 +1059,6 @@ function pickRpCharSuggestion(idx) {
   document.getElementById('rpTitleInput').value = `${c.name} ile RP`;
   document.getElementById('rpAiRoleInput').value = c.name;
   document.getElementById('rpSettingInput').value = c.setting;
-  const vSel = document.getElementById('rpVoiceSelect');
-  if (vSel) vSel.value = c.voice || '';
 }
 
 function startQuickCharacterRp() {
@@ -1054,7 +1069,6 @@ function startQuickCharacterRp() {
   }
   const customSetting = document.getElementById('rpSettingInput')?.value.trim() || `${charName} ile doğal ve sürükleyici bir karşılaşma`;
   const lang = document.getElementById('rpLangInput')?.value.trim() || 'Türkçe';
-  const voice = document.getElementById('rpVoiceSelect')?.value || '';
 
   const rp = {
     title: `${charName} RP`,
@@ -1063,13 +1077,15 @@ function startQuickCharacterRp() {
     userRole: document.getElementById('rpUserRoleInput')?.value.trim() || 'Kendim',
     setting: customSetting,
     language: lang,
-    voice,
-    rules: `${charName} karakterinin orijinal kişiliği, konuşma üslubu, jestleri, dünya görüşü ve ikonik tavırlarına %100 sadık kal!`
+    rules: `${charName} karakterinin orijinal kişiliği, konuşma üslubu, dünya görüşü ve ikonik tavırlarına %100 sadık kal!`
   };
   closeModal('rpSetupModal');
   toggleChat(true);
   startRpMode(rp, true);
-  sendQuickChat(`🎭 Şimdi tamamen "${charName}" karakterine bürün! Sahneyi kısa ve sinematik şekilde kurup ${charName} olarak ilk repliğini söyle.`);
+  const startPrompt = isDescriptionsEnabled()
+    ? `🎭 Şimdi tamamen "${charName}" karakterine bürün! Sahneyi kısa ve atmosferik şekilde kurup ${charName} olarak ilk repliğini söyle.`
+    : `🎭 Şimdi tamamen "${charName}" karakterine bürün ve betimleme/aksiyon yazmadan doğrudan ${charName} olarak ilk konuşma cümleni söyle.`;
+  sendQuickChat(startPrompt);
 }
 
 async function aiFillCharacterRp() {
@@ -1087,7 +1103,7 @@ async function aiFillCharacterRp() {
     const res = await geminiGenerateJsonWithFallback([{
       text: `"${charName}" karakteriyle sürükleyici bir Roleplay senaryosu oluştur.
 SADECE geçerli JSON döndür:
-{"title":"Kısa RP Başlığı","aiRole":"Karakterin adı ve kısa kimliği","setting":"Atmosferik 1-2 cümlelik ortam","rules":"Bu karakterin konuşma tarzı, karakteristik tavırları ve ipuçları","voice":"Aoede|Leda|Kore|Zephyr|Puck|Fenrir"}`
+{"title":"Kısa RP Başlığı","aiRole":"Karakterin adı ve kısa kimliği","setting":"Atmosferik 1-2 cümlelik ortam","rules":"Bu karakterin konuşma tarzı, karakteristik tavırları ve ipuçları"}`
     }], { temperature: 0.7 });
     let txt = String(res.text || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
     const fb = txt.indexOf('{'); const lb = txt.lastIndexOf('}');
@@ -1096,8 +1112,6 @@ SADECE geçerli JSON döndür:
     document.getElementById('rpTitleInput').value = p.title || `${charName} RP`;
     document.getElementById('rpAiRoleInput').value = p.aiRole || charName;
     document.getElementById('rpSettingInput').value = p.setting || '';
-    const vSel = document.getElementById('rpVoiceSelect');
-    if (vSel && p.voice) vSel.value = p.voice;
     showToast(`✨ "${charName}" RP profili dolduruldu! Başlatabilirsin.`);
   } catch (err) {
     document.getElementById('rpTitleInput').value = `${charName} RP`;
@@ -1124,7 +1138,6 @@ function startRpMode(rpConfig, openFreshSession = false) {
     userRole: String(rpConfig.userRole || 'Kendim').trim(),
     setting: String(rpConfig.setting || '').trim(),
     language: String(rpConfig.language || 'Türkçe').trim(),
-    voice: String(rpConfig.voice || '').trim(),
     rules: String(rpConfig.rules || '').trim()
   };
   if (openFreshSession) {
@@ -1152,21 +1165,26 @@ function startCustomRpForm(e) {
     aiRole: document.getElementById('rpAiRoleInput').value.trim(),
     userRole: document.getElementById('rpUserRoleInput').value.trim() || 'Kendim',
     setting: document.getElementById('rpSettingInput').value.trim(),
-    language: document.getElementById('rpLangInput').value.trim() || 'Türkçe',
-    voice: document.getElementById('rpVoiceSelect')?.value || ''
+    language: document.getElementById('rpLangInput').value.trim() || 'Türkçe'
   };
   if (!rp.title || !rp.aiRole) return;
   closeModal('rpSetupModal');
   toggleChat(true);
   startRpMode(rp, true);
-  sendQuickChat(`🎭 "${rp.title}" senaryosunu başlat! Sahneyi kısa ve atmosferik kurup ${rp.aiRole} rolünde ilk repliğini söyle.`);
+  const startPrompt = isDescriptionsEnabled()
+    ? `🎭 "${rp.title}" senaryosunu başlat! Sahneyi kısa ve atmosferik kurup ${rp.aiRole} rolünde ilk repliğini söyle.`
+    : `🎭 "${rp.title}" senaryosunu başlat! Hiç betimleme/aksiyon yazmadan doğrudan ${rp.aiRole} rolünde ilk konuşma repliğini söyle.`;
+  sendQuickChat(startPrompt);
 }
 
 function getActiveRpPromptBlock() {
   if (!activeRpSession || !activeRpSession.title) return '';
   const charLine = activeRpSession.characterName
-    ? `- Canlandırdığın Karakter: ${activeRpSession.characterName} (Bu karakterin bilinen orijinal kişiliği, konuşma üslubu, mimikleri ve dünya görüşüne %100 sadık kal!)`
+    ? `- Canlandırdığın Karakter: ${activeRpSession.characterName} (Bu karakterin bilinen orijinal kişiliği, konuşma üslubu ve dünya görüşüne %100 sadık kal!)`
     : '';
+  const descRule = isDescriptionsEnabled()
+    ? '2) *İtalik yıldızlar* YALNIZCA sessiz fiziksel eylem ve kısa sahne betimlemesi için kullanılır (ör. *yağmurlu camdan dışarı bakıp kapıyı açar*). KONUŞMA REPLİKLERİNİ ASLA *yıldız* içine alma — replikler düz, doğal konuşma metni olsun!'
+    : '2) BETİMLEME KAPALI — KESİN KURAL: ASLA betimleme, sahne/mekan tasviri, fiziksel hareket anlatımı veya *yıldız* / (parantez) içi aksiyon YAZMA! Sadece karakterin doğrudan ağzından çıkan saf konuşma cümlelerini yaz!';
   return `🎭 AKTİF ROLEPLAY (RP) MODU — MUTLAK SINEMATİK KURAL SETİ!
 - Senaryo: ${activeRpSession.title}
 ${charLine}
@@ -1176,10 +1194,10 @@ ${charLine}
 - Konuşma Dili: ${activeRpSession.language || 'Türkçe'}
 ${activeRpSession.rules ? '- Ek Kurallar: ' + activeRpSession.rules : ''}
 KESİN RP KALİTE KURALLARI (BUNLARI ASLA İHLAL ETME):
-1) ASLA dördüncü duvarı kırma! "Oooo rol yapma mı bayılırım!", "Hemen başlıyoruz!", "Direksiyona geçtim!" gibi meta giriş cümleleri KESİNLİKLE YAZMA. Doğrudan sahnenin ve karakterin içinden başla!
-2) *İtalik yıldızlar* YALNIZCA sessiz fiziksel eylem ve sahne betimlemesi için kullanılır (ör. *yağmurlu camdan dışarı bakıp kapıyı açar*). KONUŞMA REPLİKLERİNİ ASLA *yıldız* içine alma — replikler düz, doğal konuşma metni olsun!
-3) RP içinde ASLA emoji kullanma (😎🚕💨 yasak!) — gerçek bir roman/Character.AI sahnesi gibi atmosferik ve gerçekçi yaz.
-4) Yabancı dil RP'sinde (ör. İngilizce) cümle ortasına parantez içinde Türkçe çeviri veya iki dili çorba yapan karışık cümleler YAZMA! Saf, doğal, akıcı hedef dilde konuş (kullanıcı ayrıca çeviri/ipucu isterse en alta sadece kısa bir not ekleyebilirsin).
+1) ASLA dördüncü duvarı kırma! "Oooo rol yapma mı bayılırım!", "Hemen başlıyoruz!", "Direksiyona geçtim!" gibi meta giriş cümleleri KESİNLİKLE YAZMA. Doğrudan karakterin içinden başla!
+${descRule}
+3) RP içinde ASLA emoji kullanma (😎🚕💨 yasak!) — doğal ve gerçekçi yaz.
+4) Yabancı dil RP'sinde (ör. İngilizce) cümle ortasına parantez içinde Türkçe çeviri veya iki dili çorba yapan karışık cümleler YAZMA! Saf, doğal, akıcı hedef dilde konuş.
 5) Cevabın görünen metnine ASLA {"type":...} gibi JSON yazma; aksiyonlar yalnızca en sondaki gizli [[CMD:...]] etiketine yazılır.
 6) Kullanıcı RP'yi bitirmek isterse [[CMD:{"mood":"normal","actions":[{"type":"rp_stop"}]}]] kullan.`;
 }
@@ -1471,4 +1489,5 @@ function previewPendingChatImage() {
 }
 
 initChatResizeHandle();
+syncDescriptionsToggleUI();
 // === [BITIS: SOHBET_GECMISI_SURUKLEME_VE_RP] ===

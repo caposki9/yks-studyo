@@ -4363,22 +4363,9 @@ body.sidebar-collapsed .main-area {
 .anim-blush-fidget .rig-root { animation: animBlushFidget 1.2s ease-in-out 1 !important; }
 .anim-curious-lean .rig-head { animation: animCuriousLean 1.1s ease-in-out 1 !important; }
 
-/* Chat Voice Control Bar & Recording Indicators */
-.chat-voice-bar {
-  display: flex;
-  align-items: center;
-  gap: 5px;
+/* Chat AI Bar Descriptions Toggle */
+.desc-toggle-pill {
   padding: 5px 10px;
-  border-top: 1px solid var(--border);
-  background: var(--bg-subtle);
-  overflow-x: auto;
-  scrollbar-width: none;
-  flex-shrink: 0;
-}
-.chat-voice-bar::-webkit-scrollbar { display: none; }
-
-.voice-pill {
-  padding: 4px 8px;
   border-radius: 99px;
   border: 1px solid var(--border);
   background: var(--bg-surface-solid);
@@ -4387,83 +4374,21 @@ body.sidebar-collapsed .main-area {
   font-weight: 800;
   white-space: nowrap;
   flex-shrink: 0;
+  cursor: pointer;
   transition: var(--transition);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
-.voice-pill:hover,
-.voice-pill.active {
+.desc-toggle-pill:hover,
+.desc-toggle-pill.active {
   border-color: var(--accent);
   background: var(--accent-soft);
   color: var(--accent);
 }
-.voice-pill.voice-stop {
-  border-color: var(--danger);
-  color: var(--danger);
-}
-.voice-select {
-  flex: 1;
-  min-width: 108px;
-  max-width: 170px;
-  padding: 4px 8px;
-  border-radius: 99px;
-  border: 1px solid var(--border);
-  background: var(--bg-surface-solid);
-  color: var(--text-main);
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.chat-voice-rec-pill {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 6px 12px;
-  background: rgba(225, 29, 72, 0.14);
-  border-top: 1px solid var(--danger);
-  color: var(--danger);
-  font-size: 12px;
-  font-weight: 800;
-  animation: recPulse 1.1s ease-in-out infinite;
-}
-@keyframes recPulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.62; }
-}
-.chat-photo-btn.is-recording {
-  background: var(--danger) !important;
-  color: #ffffff !important;
-  border-color: transparent !important;
-  animation: recPulse 0.9s ease-in-out infinite;
-}
 
 .msg {
   position: relative;
-}
-.msg-bot {
-  padding-right: 32px;
-}
-.msg-speak-btn {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 22px;
-  height: 22px;
-  border: none;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 12px;
-  opacity: 0.55;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  transition: var(--transition);
-}
-.msg-speak-btn:hover {
-  opacity: 1;
-  background: var(--accent-soft);
-  color: var(--accent);
 }
 
 /* Responsive Workspace Block Forms */
@@ -4782,6 +4707,10 @@ body.sidebar-collapsed .main-area {
   transform-origin: 50% 22%;
   display: block;
 }
+.studio-model-thumb.is-full-thumb img {
+  transform: scale(1.55);
+  transform-origin: 50% 10%;
+}
 .studio-model-name {
   font-size: 12.5px;
   font-weight: 800;
@@ -4794,15 +4723,34 @@ body.sidebar-collapsed .main-area {
 }
 
 /* =========================================================
-   28. 60 FPS LIVE-PUPPET AVATAR STAGE, LIVE RECORD BAR & VISUAL FALLBACKS
+   28. 60 FPS LIVE-PUPPET AVATAR STAGE (0x0 KORUMALI + KESIN GORUNUR FALLBACK)
    ========================================================= */
+/* KOK SEBEP COZUMU: #companionSvgMount kesin 100%x100% boyut alir, asla 0x0 cokmez! */
+#companionSvgMount,
+#studioSvgPreview,
+#prCompanionStage {
+  position: relative;
+}
+#companionSvgMount {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
 .companion-stage.studio-sprite-mode {
   width: 214px;
   height: 274px;
 }
+.companion-stage.studio-sprite-mode.full-sprite-mode {
+  width: 176px;
+  height: 356px;
+}
 .pr-companion-stage.studio-sprite-mode {
   width: 148px;
   height: 192px;
+}
+.pr-companion-stage.studio-sprite-mode.full-sprite-mode {
+  width: 132px;
+  height: 254px;
 }
 .studio-sprite-avatar img {
   transform: scale(1.48);
@@ -4813,12 +4761,35 @@ body.sidebar-collapsed .main-area {
   position: relative;
   width: 100%;
   height: 100%;
+  min-width: 110px;
+  min-height: 140px;
   display: flex;
   align-items: flex-end;
   justify-content: center;
   overflow: visible;
   user-select: none;
   pointer-events: none;
+}
+/* Kesin gorunur <img> tabani: WebGL/Canvas ilk kareyi cizene kadar (veya hata durumunda) 2.5D CSS nefesle aninda gorunur! */
+.live-avatar-fallback-img {
+  position: relative;
+  z-index: 1;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: 98.5%;
+  object-fit: contain;
+  object-position: center bottom;
+  display: block;
+  opacity: 1;
+  filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.28));
+  transform-origin: 50% 94%;
+  animation: spriteBreatheIdle 4.2s ease-in-out infinite;
+  transition: opacity 0.18s ease;
+  pointer-events: none;
+}
+.live-avatar-stage.canvas-ready .live-avatar-fallback-img {
+  opacity: 0;
 }
 .live-avatar-mesh-canvas,
 .live-avatar-fx-canvas {
@@ -4828,12 +4799,22 @@ body.sidebar-collapsed .main-area {
   height: 100%;
   display: block;
   pointer-events: none;
+  z-index: 2;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+.live-avatar-fx-canvas {
+  z-index: 3;
+}
+.live-avatar-stage.canvas-ready .live-avatar-mesh-canvas,
+.live-avatar-stage.canvas-ready .live-avatar-fx-canvas {
+  opacity: 1;
 }
 .live-avatar-mesh-canvas {
   filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.28));
-  transition: filter 0.25s ease;
 }
-.studio-sprite-mode.talking .live-avatar-mesh-canvas {
+.studio-sprite-mode.talking .live-avatar-mesh-canvas,
+.studio-sprite-mode.talking .live-avatar-fallback-img {
   filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.26)) drop-shadow(0 0 14px var(--accent-glow));
 }
 .live-avatar-aura {
@@ -4844,6 +4825,7 @@ body.sidebar-collapsed .main-area {
   opacity: 0.26;
   filter: blur(18px);
   pointer-events: none;
+  z-index: 0;
   transition: opacity 0.3s ease;
 }
 .studio-sprite-mode.talking .live-avatar-aura {
@@ -4858,6 +4840,7 @@ body.sidebar-collapsed .main-area {
   border-radius: 50%;
   background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.26), transparent 72%);
   pointer-events: none;
+  z-index: 0;
 }
 .live-avatar-mood-badge {
   position: absolute;
@@ -4866,6 +4849,7 @@ body.sidebar-collapsed .main-area {
   font-size: 18px;
   line-height: 1;
   opacity: 0;
+  z-index: 4;
   transform: scale(0.75) translateY(4px);
   transition: opacity 0.25s ease, transform 0.25s ease;
   filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
@@ -4874,73 +4858,6 @@ body.sidebar-collapsed .main-area {
 .live-avatar-mood-badge.visible {
   opacity: 1;
   transform: scale(1) translateY(0);
-}
-
-/* Mandatory Live Recording Cancel Bar (STT + Direct MediaRecorder) */
-.live-rec-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 7px 12px;
-  background: linear-gradient(90deg, rgba(225, 29, 72, 0.14), rgba(225, 29, 72, 0.06));
-  border-top: 1px solid rgba(225, 29, 72, 0.38);
-  border-bottom: 1px solid rgba(225, 29, 72, 0.22);
-  flex-wrap: wrap;
-}
-.live-rec-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12.5px;
-  font-weight: 800;
-  color: var(--text-main);
-  font-variant-numeric: tabular-nums;
-}
-.live-rec-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: #e11d48;
-  box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.7);
-  animation: liveRecPulse 1.15s ease-out infinite;
-}
-@keyframes liveRecPulse {
-  0%   { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.75); }
-  70%  { box-shadow: 0 0 0 9px rgba(225, 29, 72, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0); }
-}
-.live-rec-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.live-rec-btn {
-  padding: 5px 11px;
-  border-radius: 99px;
-  font-size: 12px;
-  font-weight: 800;
-  border: 1px solid var(--border);
-  cursor: pointer;
-  transition: var(--transition);
-}
-.live-rec-btn.cancel {
-  background: rgba(225, 29, 72, 0.14);
-  color: #fb7185;
-  border-color: rgba(225, 29, 72, 0.45);
-}
-.live-rec-btn.cancel:hover {
-  background: #e11d48;
-  color: #ffffff;
-}
-.live-rec-btn.send {
-  background: var(--accent);
-  color: #ffffff;
-  border-color: transparent;
-}
-.live-rec-btn.send:hover {
-  filter: brightness(1.08);
-  transform: translateY(-1px);
 }
 
 /* Optional Visual Token Box & Broken-Img Protection */
@@ -4961,40 +4878,26 @@ body.sidebar-collapsed .main-area {
   text-align: center;
 }
 
-/* Volume Slider inside Chat Voice Bar */
-.voice-vol-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 7px;
-  border-radius: 99px;
-  border: 1px solid var(--border);
-  background: var(--bg-surface-solid);
-  flex-shrink: 0;
-  font-size: 11px;
-}
-.voice-vol-slider {
-  width: 48px;
-  height: 4px;
-  accent-color: var(--accent);
-  cursor: pointer;
-}
-
 @media (max-width: 1024px) and (min-width: 721px) {
   .companion-stage.studio-sprite-mode {
     width: 168px;
     height: 216px;
   }
+  .companion-stage.studio-sprite-mode.full-sprite-mode {
+    width: 146px;
+    height: 294px;
+  }
 }
 @media (max-width: 720px) {
   .companion-stage.studio-sprite-mode {
-    width: 124px;
-    height: 160px;
+    width: 126px;
+    height: 162px;
+  }
+  .companion-stage.studio-sprite-mode.full-sprite-mode {
+    width: 114px;
+    height: 230px;
   }
   .studio-model-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .voice-vol-slider {
-    width: 38px;
   }
 }

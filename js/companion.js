@@ -332,15 +332,17 @@ function buildStudioSpriteHtml(cfg, mood = 'normal', mode = 'full') {
 }
 
 function buildAnimeSVG(cfg, mood = 'normal', idPrefix = 'main', mode = 'full') {
-  // Tüm karakterler yeni 60 FPS Live 2.5D Praktika 3D / Modern Anime motorunu kullanır!
-  return buildStudioSpriteHtml(cfg || state.companion, mood, mode);
-}
-
-function _legacySvgPlaceholderUnused(cfg, mood = 'normal', idPrefix = 'main', mode = 'full') {
-  const hc = cfg.hairColor || '#f48fb1';
+  const c = cfg || state.companion;
+  if (!c || c.artStyle === 'live_25d' || c.artStyle === 'studio_sprite') {
+    return buildStudioSpriteHtml(c, mood, mode);
+  }
+  if (c.artStyle === 'vn' && typeof buildVisualNovelAnimeSVG === 'function') {
+    return buildVisualNovelAnimeSVG(c, mood, idPrefix, mode);
+  }
+  const hc = c.hairColor || '#f48fb1';
   const hcDark = darkenHex(hc, 38);
   const hcLight = lightenHex(hc, 42);
-  const ec = cfg.eyeColor || '#c2185b';
+  const ec = c.eyeColor || '#c2185b';
   const ecDark = darkenHex(ec, 45);
   const oc = cfg.outfitColor || '#3b4c7a';
   const ocDark = darkenHex(oc, 32);
@@ -1148,10 +1150,17 @@ function renderCompanion() {
   initCompanionDrag();
 
   const isMin = !!state.companion.minimized;
+  const artStyle = state.companion.artStyle || 'live_25d';
+  const isLive25d = artStyle === 'live_25d' || artStyle === 'studio_sprite';
+  const isVn = artStyle === 'vn';
   const model = getActiveStudioSpriteModel(state.companion);
+  const isFullSprite = isLive25d && model.framing === 'full';
+
   stage.classList.toggle('minimized', isMin);
-  stage.classList.toggle('studio-sprite-mode', !isMin);
-  stage.classList.remove('vn-mode', 'custom-img-mode');
+  stage.classList.toggle('studio-sprite-mode', isLive25d && !isMin);
+  stage.classList.toggle('full-sprite-mode', isFullSprite && !isMin);
+  stage.classList.toggle('vn-mode', isVn && !isMin);
+  stage.classList.remove('custom-img-mode');
   applyMoodClassesToEl(stage, companionMood);
 
   const minBtn = document.getElementById('minCompBtn');
@@ -1161,29 +1170,32 @@ function renderCompanion() {
   if (mountEl) {
     if (isMin) {
       if (typeof AvatarEngine !== 'undefined') AvatarEngine.unmount('companionSvgMount');
-      mountEl.innerHTML = buildStudioSpriteHtml(state.companion, companionMood, 'portrait');
-    } else if (typeof AvatarEngine !== 'undefined') {
+      mountEl.innerHTML = buildAnimeSVG(state.companion, companionMood, 'dock', 'portrait');
+    } else if (isLive25d && typeof AvatarEngine !== 'undefined') {
       AvatarEngine.mount(mountEl, model.id, { mood: companionMood });
     } else {
-      mountEl.innerHTML = buildStudioSpriteHtml(state.companion, companionMood, 'full');
+      if (typeof AvatarEngine !== 'undefined') AvatarEngine.unmount('companionSvgMount');
+      mountEl.innerHTML = buildAnimeSVG(state.companion, companionMood, 'dock', 'full');
     }
   }
 
   const headAvatar = document.getElementById('chatHeaderAvatar');
-  if (headAvatar) headAvatar.innerHTML = buildStudioSpriteHtml(state.companion, companionMood, 'portrait');
+  if (headAvatar) headAvatar.innerHTML = buildAnimeSVG(state.companion, companionMood, 'head', 'portrait');
   const headName = document.getElementById('chatHeaderName');
   if (headName) headName.textContent = state.companion.name || model.name || 'Claire';
 
-  // Live 60 FPS animated avatar inside PDF/Photo Reader AI Studio!
+  // PDF/Fotoğraf Okuyucu içindeki canlı asistan
   const prStage = document.getElementById('prCompanionStage');
   if (prStage && document.getElementById('pdfReaderOverlay')?.classList.contains('open')) {
-    prStage.classList.add('studio-sprite-mode');
-    prStage.classList.remove('vn-mode', 'custom-img-mode');
+    prStage.classList.toggle('studio-sprite-mode', isLive25d);
+    prStage.classList.toggle('full-sprite-mode', isFullSprite);
+    prStage.classList.toggle('vn-mode', isVn);
     applyMoodClassesToEl(prStage, companionMood);
-    if (typeof AvatarEngine !== 'undefined') {
+    if (isLive25d && typeof AvatarEngine !== 'undefined') {
       AvatarEngine.mount(prStage, model.id, { mood: companionMood });
     } else {
-      prStage.innerHTML = buildStudioSpriteHtml(state.companion, companionMood, 'full');
+      if (typeof AvatarEngine !== 'undefined') AvatarEngine.unmount('prCompanionStage');
+      prStage.innerHTML = buildAnimeSVG(state.companion, companionMood, 'pr_comp', 'full');
     }
   } else if (typeof AvatarEngine !== 'undefined') {
     AvatarEngine.unmount('prCompanionStage');
@@ -1193,13 +1205,15 @@ function renderCompanion() {
   if (studioOpen) {
     const prev = document.getElementById('studioSvgPreview');
     if (prev) {
-      prev.classList.add('studio-sprite-mode');
-      prev.classList.remove('vn-mode', 'custom-img-mode');
+      prev.classList.toggle('studio-sprite-mode', isLive25d);
+      prev.classList.toggle('full-sprite-mode', isFullSprite);
+      prev.classList.toggle('vn-mode', isVn);
       applyMoodClassesToEl(prev, companionMood);
-      if (typeof AvatarEngine !== 'undefined') {
+      if (isLive25d && typeof AvatarEngine !== 'undefined') {
         AvatarEngine.mount(prev, model.id, { mood: companionMood });
       } else {
-        prev.innerHTML = buildStudioSpriteHtml(state.companion, companionMood, 'full');
+        if (typeof AvatarEngine !== 'undefined') AvatarEngine.unmount('studioSvgPreview');
+        prev.innerHTML = buildAnimeSVG(state.companion, companionMood, 'studio', 'full');
       }
     }
     const namePrev = document.getElementById('studioNamePreview');
@@ -1233,10 +1247,12 @@ function setCompanionMood(mood, revertMs = 4500) {
 function setCompanionTalkingState(active, autoStopMs = 0) {
   const targets = [document.getElementById('companionStage'), document.getElementById('prCompanionStage')];
   targets.forEach(t => t && t.classList.toggle('talking', !!active));
+  if (typeof AvatarEngine !== 'undefined') AvatarEngine.setTalking(!!active);
   clearTimeout(talkingTimer);
   if (active && autoStopMs > 0) {
     talkingTimer = setTimeout(() => {
       targets.forEach(t => t && t.classList.remove('talking'));
+      if (typeof AvatarEngine !== 'undefined') AvatarEngine.setTalking(false);
     }, autoStopMs);
   }
 }
@@ -1686,10 +1702,15 @@ function onChatInputTyping() {
    ========================================================= */
 function openStudio(tab = 'look') {
   activeStudioTab = ['look', 'persona'].includes(tab) ? tab : 'look';
-  const activeModel = getActiveStudioSpriteModel(state.companion);
-  activeAvatarCategory = activeModel.category || 'praktika_3d';
+  const c = state.companion;
+  if (c.artStyle === 'vn' || c.artStyle === 'chibi') {
+    activeAvatarCategory = 'classic_svg';
+  } else {
+    const activeModel = getActiveStudioSpriteModel(c);
+    activeAvatarCategory = activeModel.category || 'praktika_3d';
+  }
   const nameInp = document.getElementById('charNameInput');
-  if (nameInp) nameInp.value = state.companion.name || activeModel.name || 'Claire';
+  if (nameInp) nameInp.value = c.name || 'Claire';
   renderStudioControls();
   switchStudioTab(activeStudioTab);
   openModal('studioModal');
@@ -1775,33 +1796,84 @@ function renderCompanionMemoriesList() {
 let activeAvatarCategory = 'praktika_3d';
 
 function switchAvatarCategory(cat) {
-  activeAvatarCategory = (cat === 'anime') ? 'anime' : 'praktika_3d';
+  activeAvatarCategory = ['praktika_3d', 'anime', 'classic_svg'].includes(cat) ? cat : 'praktika_3d';
+  if (activeAvatarCategory === 'classic_svg' && state.companion.artStyle !== 'vn' && state.companion.artStyle !== 'chibi') {
+    state.companion.artStyle = 'vn';
+    saveState();
+    renderCompanion();
+  }
   renderStudioControls();
 }
 
 function renderStudioControls() {
   const c = state.companion;
   const activeModel = getActiveStudioSpriteModel(c);
-  if (!activeAvatarCategory) activeAvatarCategory = activeModel.category || 'praktika_3d';
+  if (!['praktika_3d', 'anime', 'classic_svg'].includes(activeAvatarCategory)) {
+    activeAvatarCategory = (c.artStyle === 'vn' || c.artStyle === 'chibi') ? 'classic_svg' : (activeModel.category || 'praktika_3d');
+  }
 
   const catTabs = document.getElementById('studioAvatarCatTabs');
   if (catTabs) {
     catTabs.innerHTML = [
-      { id: 'praktika_3d', label: '✨ Praktika 3D (3 Model)' },
-      { id: 'anime',       label: '🌸 Anime (3 Model)' }
+      { id: 'praktika_3d', label: '✨ Praktika 3D (3)' },
+      { id: 'anime',       label: '🌸 Anime Modelleri (9)' },
+      { id: 'classic_svg', label: '🎨 Klasik / Özelleştirilebilir (SVG & VN)' }
     ].map(t => `<button type="button" class="pill-opt ${activeAvatarCategory === t.id ? 'active' : ''}" onclick="switchAvatarCategory('${t.id}')">${t.label}</button>`).join('');
   }
 
+  const galleryWrap = document.getElementById('studioModelGalleryWrap');
   const studioGallery = document.getElementById('studioModelGallery');
-  if (studioGallery && typeof STUDIO_SPRITE_MODELS !== 'undefined') {
+  const classicWrap = document.getElementById('studioClassicSvgWrap');
+
+  const isClassic = activeAvatarCategory === 'classic_svg';
+  if (galleryWrap) galleryWrap.style.display = isClassic ? 'none' : 'block';
+  if (classicWrap) classicWrap.style.display = isClassic ? 'block' : 'none';
+
+  if (!isClassic && studioGallery && typeof STUDIO_SPRITE_MODELS !== 'undefined') {
     const filtered = STUDIO_SPRITE_MODELS.filter(m => m.category === activeAvatarCategory);
+    const isLiveMode = (c.artStyle || 'live_25d') === 'live_25d';
     studioGallery.innerHTML = filtered.map(m => `
-      <button type="button" class="studio-model-card ${activeModel.id === m.id ? 'active' : ''}" onclick="selectStudioSpriteModel('${m.id}')">
-        <div class="studio-model-thumb"><img src="${m.src}" alt="${esc(m.name)}" style="object-position:${m.facePos};"></div>
+      <button type="button" class="studio-model-card ${(isLiveMode && activeModel.id === m.id) ? 'active' : ''}" onclick="selectStudioSpriteModel('${m.id}')">
+        <div class="studio-model-thumb ${m.framing === 'full' ? 'is-full-thumb' : ''}"><img src="${m.src}" alt="${esc(m.name)}" style="object-position:${m.facePos};"></div>
         <div class="studio-model-name">${esc(m.name)}</div>
         <div class="studio-model-tag">${esc(m.tag)}</div>
       </button>
     `).join('');
+  }
+
+  if (isClassic) {
+    const svgModeRow = document.getElementById('classicSvgModeOpts');
+    if (svgModeRow) {
+      svgModeRow.innerHTML = [
+        { id: 'vn',    label: '✨ Visual Novel (Tam Boy SVG)' },
+        { id: 'chibi', label: '🌸 Tatlı Chibi (Tam Boy SVG)' }
+      ].map(a => `<button type="button" class="pill-opt ${c.artStyle === a.id ? 'active' : ''}" onclick="updateCharField('artStyle','${a.id}')">${a.label}</button>`).join('');
+    }
+    const presetRow = document.getElementById('presetLooksRow');
+    if (presetRow) {
+      presetRow.innerHTML = CHAR_PRESETS.map(p =>
+        `<button type="button" class="pill-opt" onclick="applyCharPreset('${p.id}')">${p.label}</button>`
+      ).join('');
+    }
+    const skinRow = document.getElementById('skinToneOpts');
+    if (skinRow && typeof SKIN_TONES !== 'undefined') {
+      skinRow.innerHTML = SKIN_TONES.map(s =>
+        `<button type="button" class="color-dot ${(c.skinTone || 'fair') === s.id ? 'active' : ''}" style="background:${s.bottom}" title="${s.label}" onclick="updateCharField('skinTone','${s.id}')"></button>`
+      ).join('');
+    }
+    renderPillGroup('hairStyleOpts', HAIR_STYLE_LIST, 'hairStyle');
+    renderPillGroup('eyeStyleOpts', EYE_STYLE_LIST, 'eyeStyle');
+    renderPillGroup('outfitStyleOpts', OUTFIT_LIST, 'outfit');
+    renderPillGroup('legwearOpts', LEGWEAR_LIST, 'legwear');
+    renderPillGroup('shoeOpts', SHOE_LIST, 'shoes');
+    renderPillGroup('accessoryOpts', ACCESSORY_LIST, 'accessory');
+    renderPillGroup('eyewearOpts', EYEWEAR_LIST, 'eyewear');
+    renderPillGroup('backAccOpts', BACK_ACC_LIST, 'backAcc');
+    renderPillGroup('propOpts', PROP_LIST, 'prop');
+    renderColorDots('hairColorDots', HAIR_COLORS, 'hairColor');
+    renderColorDots('eyeColorDots', EYE_COLORS, 'eyeColor');
+    renderColorDots('outfitColorDots', OUTFIT_COLORS, 'outfitColor');
+    renderColorDots('accentColorDots', typeof ACCENT_COLORS !== 'undefined' ? ACCENT_COLORS : OUTFIT_COLORS, 'accentColor');
   }
 
   const moodRow = document.getElementById('studioMoodBtns');
@@ -1923,6 +1995,7 @@ function toggleCompanionFlag(field, checked) {
   if (field === 'openChatMode') state.companion.unfilteredMode = !!checked;
   saveState();
   if (field === 'idleLife') startCompanionIdleLife();
+  if (field === 'useActionEmotes' && typeof syncDescriptionsToggleUI === 'function') syncDescriptionsToggleUI();
 }
 
 function renderCustomPersonasList() {
@@ -2055,11 +2128,17 @@ function selectStudioSpriteModel(modelId) {
   showToast(`Canlı Karakter: ${m.name} (${m.tag}) ✨`);
 }
 
+const SVG_WARDROBE_FIELDS = ['skinTone', 'hairStyle', 'hairColor', 'eyeStyle', 'eyeColor', 'outfit', 'outfitColor', 'accentColor', 'legwear', 'shoes', 'accessory', 'eyewear', 'backAcc', 'prop'];
+
 function updateCharField(field, val) {
   if (field === 'name') {
     state.companion.name = String(val || '').trim() || getActiveStudioSpriteModel(state.companion).name;
   } else if (val !== undefined && val !== '') {
     state.companion[field] = val;
+    if (SVG_WARDROBE_FIELDS.includes(field) && state.companion.artStyle === 'live_25d') {
+      state.companion.artStyle = 'vn';
+      activeAvatarCategory = 'classic_svg';
+    }
   }
   saveState();
   renderCompanion();
@@ -2068,7 +2147,45 @@ function updateCharField(field, val) {
   }
 }
 
+function applyCharPreset(presetId) {
+  const p = CHAR_PRESETS.find(x => x.id === presetId);
+  if (!p) return;
+  const { id, label, ...fields } = p;
+  const targetStyle = fields.artStyle || (state.companion.artStyle === 'chibi' ? 'chibi' : 'vn');
+  state.companion = { ...state.companion, ...fields, artStyle: targetStyle };
+  activeAvatarCategory = 'classic_svg';
+  saveState();
+  renderStudioControls();
+  setCompanionMood('excited', 2200);
+  spawnCompanionBurst(['✨', '👗', '💖']);
+}
+
 function randomizeCompanionLook() {
+  if (state.companion.artStyle === 'vn' || state.companion.artStyle === 'chibi') {
+    const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+    state.companion = {
+      ...state.companion,
+      hairStyle: pick(HAIR_STYLE_LIST).id,
+      hairColor: pick(HAIR_COLORS),
+      eyeStyle: pick(EYE_STYLE_LIST).id,
+      eyeColor: pick(EYE_COLORS),
+      outfit: pick(OUTFIT_LIST).id,
+      outfitColor: pick(OUTFIT_COLORS),
+      accentColor: pick(typeof ACCENT_COLORS !== 'undefined' ? ACCENT_COLORS : OUTFIT_COLORS),
+      legwear: pick(LEGWEAR_LIST).id,
+      shoes: pick(SHOE_LIST).id,
+      accessory: pick(ACCESSORY_LIST).id,
+      eyewear: Math.random() < 0.35 ? pick(EYEWEAR_LIST).id : 'none',
+      backAcc: Math.random() < 0.45 ? pick(BACK_ACC_LIST).id : 'none',
+      prop: Math.random() < 0.6 ? pick(PROP_LIST).id : 'none'
+    };
+    saveState();
+    renderStudioControls();
+    renderCompanion();
+    setCompanionMood('excited', 2200);
+    showToast('Yeni rastgele kombin hazır! 🎲✨');
+    return;
+  }
   if (typeof STUDIO_SPRITE_MODELS !== 'undefined' && STUDIO_SPRITE_MODELS.length > 1) {
     const others = STUDIO_SPRITE_MODELS.filter(m => m.id !== state.companion.studioModel);
     const chosen = others[Math.floor(Math.random() * others.length)] || STUDIO_SPRITE_MODELS[0];

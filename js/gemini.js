@@ -485,7 +485,9 @@ function buildCompanionPersonaBlock() {
   }
 
   if (c.useActionEmotes !== false) {
-    lines.push('Eylem / Mimik İfadeleri: Uygun anlarda kısa *gülümser*, *kafasını yana eğer*, *kahvesinden bir yudum alır* gibi italik beden dili ifadeleri ekleyerek yaşayan bir karakter hissi ver (aşırıya kaçma, doğal olsun).');
+    lines.push('BETİMLEME / HAREKET ANLATIMI AÇIK: Uygun anlarda kısa, atmosferik ve doğal *gülümser*, *kafasını yana eğer*, *kahvesinden bir yudum alır* gibi italik beden dili ve sahne betimlemeleri ekleyerek yaşayan bir karakter hissi ver (aşırıya kaçma, doğal olsun).');
+  } else {
+    lines.push('KESİN BETİMLEME YASAĞI (BETİMLEME KAPALI): ASLA betimleme, sahne/mekan tasviri, fiziksel hareket anlatımı veya yıldız/parantez içi aksiyon (*gülümser*, *başını sallar*, *iç çeker*, (derin nefes alır) vb.) YAZMA! Sadece doğrudan, doğal konuşma cümleleriyle yanıt ver.');
   }
 
   if (c.exampleDialogue && String(c.exampleDialogue).trim()) {
@@ -522,8 +524,8 @@ function buildCompanionPersonaBlock() {
   return lines.join('\n');
 }
 
-function buildSystemPrompt(hasImage = false, hasAudio = false) {
-  const name = state.companion.name || 'Hana';
+function buildSystemPrompt(hasImage = false) {
+  const name = state.companion.name || 'Claire';
   const personaBlock = buildCompanionPersonaBlock();
 
   const scheduleSummary = DAYS.map((dayName, idx) => {
@@ -557,15 +559,7 @@ function buildSystemPrompt(hasImage = false, hasAudio = false) {
   2) Eğer bu bir ders sorusu DEĞİLSE (kendi karakter resmin, çalışma masası, gündelik fotoğraf vb.): görsel hakkında doğal sohbet et ve "question_meta" EKLEME.`
     : '';
 
-  const audioExtra = hasAudio
-    ? `\nSESLİ MESAJ ANALİZİ:
-- Kullanıcı sana doğrudan sesli kayıt gönderdi (yazıya dökülmemiş gerçek insan sesi!).
-- Söylediklerini doğrudan dinleyip anla, ses tonunu ve duygusunu hissederek doğal cevap ver.
-- Eğer kullanıcı sesli bir uygulama komutu verdiyse (ör. sayaç başlat, programa ekle, RP başlat, tema değiştir vb.) HEMEN ilgili aksiyonu "actions" dizisine ekle!
-- Eğer kullanıcı İngilizce veya yabancı dil konuşuyorsa telaffuzuna/akıcılığına doğal bir konuşma partneri gibi yanıt ver (isterse kısa nazik telaffuz ipucu da verebilirsin).`
-    : '';
-
-  return `Sen kullanıcının kişisel uygulamasındaki "${name}" adlı süper yetkili, canlı anime karakterisin.
+  return `Sen kullanıcının kişisel uygulamasındaki "${name}" adlı süper yetkili, canlı karakterisin.
 
 ${rpBlock ? rpBlock + '\n\n' : ''}KİŞİLİK VE RUH:
 ${personaBlock}
@@ -575,8 +569,8 @@ TEMEL KURALLAR:
 - Cevabını normal metin olarak yaz (JSON içine sarma).
 - Yalnızca cevabın EN SONUNA tek satır olarak gizli durum/komut etiketi ekle:
   [[CMD:{"mood":"happy","actions":[]}]]
-- Geçerli mood (her cevabın duygusuna göre canlı seç — ekrandaki tam vücut duruşun, kol hareketlerin ve mimiklerin anlık buna göre değişir!): "normal","happy","excited","laughing","love","affectionate","playful","smug","shy","surprised","pouting","angry","focus","thinking","sad","sleepy".
-- Kullanıcı bir değişiklik veya işlem istediğinde bunu HEMEN "actions" dizisine yaz ve yaptığını söyle.${imageExtra}${audioExtra}
+- Geçerli mood (her cevabın duygusuna göre canlı seç — ekrandaki mimiklerin ve tepkilerin anlık buna göre değişir!): "normal","happy","excited","laughing","love","affectionate","playful","smug","shy","surprised","pouting","angry","focus","thinking","sad","sleepy".
+- Kullanıcı bir değişiklik veya işlem istediğinde bunu HEMEN "actions" dizisine yaz ve yaptığını söyle.${imageExtra}
 
 GÜNCEL UYGULAMA BAĞLAMI:
 Bugün: ${DAYS[todayIdx]} (day=${todayIdx}), Bugünkü çalışma: ${todayStudy} dk, Hedef YKS Tarihi: ${state.targetDate}
@@ -591,7 +585,19 @@ ${nbInfo ? '\nNot Defterleri & Kayıtlı Notlar:\n' + nbInfo : ''}
 ${actionsSpec}`;
 }
 
-function buildGeminiContents(currentUserText, imagePayload = null, audioPayload = null) {
+function stripActionDescriptionsIfDisabled(text) {
+  const s = String(text || '');
+  if (!state?.companion || state.companion.useActionEmotes !== false) return s;
+  // Normal **kalın** markdown'a dokunmadan yalnızca tek yıldızlı *aksiyon betimlemelerini* temizler!
+  return s
+    .replace(/(^|[^*])\*([^*\n]{1,140}?)\*(?!\*)/g, '$1')
+    .replace(/\((?:gülümser|güler|başını sallar|kafasını sallar|derin nefes alır|iç çeker|göz kırpar|omuz silker|saçını düzeltir|kahvesinden yudum alır|sessizce bakar|gözlerini kısar|hafifçe eğilir)[^)\n]{0,60}\)/gi, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function buildGeminiContents(currentUserText, imagePayload = null) {
   const prior = state.chatHistory.slice(-9, -1);
   const contents = [];
 
@@ -619,17 +625,7 @@ function buildGeminiContents(currentUserText, imagePayload = null, audioPayload 
       });
     }
   }
-  if (audioPayload && audioPayload.base64) {
-    currentParts.push({
-      inline_data: {
-        mime_type: audioPayload.mimeType || 'audio/webm',
-        data: audioPayload.base64
-      }
-    });
-    currentParts.push({ text: 'Kullanıcının gönderdiği bu sesli mesajı doğrudan dinle, anla ve karakterin olarak doğal yanıtla.' });
-  } else {
-    currentParts.push({ text: currentUserText });
-  }
+  currentParts.push({ text: currentUserText });
 
   if (contents.length > 0 && contents[contents.length - 1].role === 'user') {
     contents[contents.length - 1].parts.push(...currentParts);
@@ -752,7 +748,7 @@ function buildGeminiSafetySettings(strictFallback = false) {
   ];
 }
 
-async function openGeminiStream(apiKey, modelId, userText, thinkingLevel, useThinking, imagePayload = null, strictSafety = false, audioPayload = null) {
+async function openGeminiStream(apiKey, modelId, userText, thinkingLevel, useThinking, imagePayload = null, strictSafety = false) {
   const cleanModel = String(modelId || '').replace(/^models\//, '').trim();
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cleanModel)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
 
@@ -766,8 +762,8 @@ async function openGeminiStream(apiKey, modelId, userText, thinkingLevel, useThi
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      system_instruction: { parts: [{ text: buildSystemPrompt(!!imagePayload, !!audioPayload) }] },
-      contents: buildGeminiContents(userText, imagePayload, audioPayload),
+      system_instruction: { parts: [{ text: buildSystemPrompt(!!imagePayload) }] },
+      contents: buildGeminiContents(userText, imagePayload),
       generationConfig,
       safetySettings: buildGeminiSafetySettings(strictSafety)
     })
@@ -781,7 +777,6 @@ async function readGeminiSSE(res) {
   let fullText = '';
 
   if (typeof setCompanionTalkingState === 'function') setCompanionTalkingState(true, 0);
-  if (typeof beginStreamingTtsSession === 'function') beginStreamingTtsSession();
 
   try {
     while (true) {
@@ -803,9 +798,9 @@ async function readGeminiSSE(res) {
             if (!p.thought && typeof p.text === 'string' && p.text) {
               fullText += p.text;
               const { visible } = splitVisibleAndCmd(fullText);
-              updateLiveStreamBubble(visible);
-              if (typeof feedStreamingTtsText === 'function') feedStreamingTtsText(visible);
-              if (typeof maybeShiftStreamingMood === 'function') maybeShiftStreamingMood(visible);
+              const cleanedVis = stripActionDescriptionsIfDisabled(visible);
+              updateLiveStreamBubble(cleanedVis);
+              if (typeof maybeShiftStreamingMood === 'function') maybeShiftStreamingMood(cleanedVis);
             }
           }
         } catch (e) {}
@@ -817,7 +812,7 @@ async function readGeminiSSE(res) {
   return fullText;
 }
 
-async function askGeminiAssistant(userText, imagePayload = null, audioPayload = null) {
+async function askGeminiAssistant(userText, imagePayload = null) {
   let cfg = loadGeminiConfig();
   if (!cfg.enabled || !cfg.apiKey) return null;
 
@@ -841,14 +836,14 @@ async function askGeminiAssistant(userText, imagePayload = null, audioPayload = 
       }
     }
 
-    let res = await openGeminiStream(cfg.apiKey, cfg.model, userText, cfg.thinking, true, imagePayload, false, audioPayload);
+    let res = await openGeminiStream(cfg.apiKey, cfg.model, userText, cfg.thinking, true, imagePayload, false);
 
     if (res.status === 400) {
       const errCopy = await res.clone().text().catch(() => '');
       if (/safety|threshold|block_none/i.test(errCopy)) {
-        res = await openGeminiStream(cfg.apiKey, cfg.model, userText, cfg.thinking, true, imagePayload, true, audioPayload);
+        res = await openGeminiStream(cfg.apiKey, cfg.model, userText, cfg.thinking, true, imagePayload, true);
       } else if (/thinking|budget|level/i.test(errCopy)) {
-        res = await openGeminiStream(cfg.apiKey, cfg.model, userText, cfg.thinking, false, imagePayload, false, audioPayload);
+        res = await openGeminiStream(cfg.apiKey, cfg.model, userText, cfg.thinking, false, imagePayload, false);
       }
     }
 
@@ -860,7 +855,7 @@ async function askGeminiAssistant(userText, imagePayload = null, audioPayload = 
         cfg = { ...cfg, model: chosen, cachedModels: listRes.models };
         writeGeminiConfig(cfg);
         updateGeminiStatusUI();
-        res = await openGeminiStream(cfg.apiKey, cfg.model, userText, cfg.thinking, true, imagePayload, false, audioPayload);
+        res = await openGeminiStream(cfg.apiKey, cfg.model, userText, cfg.thinking, true, imagePayload, false);
       }
     }
 
@@ -868,9 +863,9 @@ async function askGeminiAssistant(userText, imagePayload = null, audioPayload = 
       const alts = (await getGeminiFallbackCandidates(cfg.model)).filter(m => m !== cfg.model);
       for (const altModel of alts) {
         showToast(`⚡ ${cfg.model} yoğun, tek seferlik ${altModel} deneniyor...`);
-        let retryRes = await openGeminiStream(cfg.apiKey, altModel, userText, cfg.thinking, true, imagePayload, false, audioPayload);
+        let retryRes = await openGeminiStream(cfg.apiKey, altModel, userText, cfg.thinking, true, imagePayload, false);
         if (retryRes.status === 400) {
-          retryRes = await openGeminiStream(cfg.apiKey, altModel, userText, cfg.thinking, false, imagePayload, false, audioPayload);
+          retryRes = await openGeminiStream(cfg.apiKey, altModel, userText, cfg.thinking, false, imagePayload, false);
         }
         if (retryRes.ok) {
           res = retryRes;
@@ -896,7 +891,7 @@ async function askGeminiAssistant(userText, imagePayload = null, audioPayload = 
 
     const rawFull = await readGeminiSSE(res);
     const { visible, cmd } = splitVisibleAndCmd(rawFull);
-    const replyText = visible.trim() || 'İşlemi tamamladım! ✨';
+    const replyText = stripActionDescriptionsIfDisabled(visible).trim() || 'İşlemi tamamladım! ✨';
 
     const questionMeta = (cmd && cmd.question_meta && typeof cmd.question_meta === 'object' && cmd.question_meta.subject)
       ? cmd.question_meta
