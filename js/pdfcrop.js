@@ -30,24 +30,31 @@ async function openExamBuilderWithSource(preferredSource = null, preselectBookId
 }
 
 function setExamSourceType(source, preselectBookId = null) {
-    examSourceType = source === 'pdf' ? 'pdf' : 'mistakes';
-    const btnM = document.getElementById('exSrcMistakesBtn');
-    const btnP = document.getElementById('exSrcPdfBtn');
-    const stepM = document.getElementById('examSetupStep');
-    const paneP = document.getElementById('examPdfPane');
+  examSourceType = (source === 'pdf' || source === 'mix') ? source : 'mistakes';
+  const btnM = document.getElementById('exSrcMistakesBtn');
+  const btnP = document.getElementById('exSrcPdfBtn');
+  const btnX = document.getElementById('exSrcMixBtn');
+  const stepM = document.getElementById('examSetupStep');
+  const paneP = document.getElementById('examPdfPane');
+  const paneX = document.getElementById('examMixPane');
 
-    if (btnM) btnM.classList.toggle('active', examSourceType === 'mistakes');
-    if (btnP) btnP.classList.toggle('active', examSourceType === 'pdf');
-    if (stepM) stepM.style.display = examSourceType === 'mistakes' ? 'block' : 'none';
-    if (paneP) paneP.style.display = examSourceType === 'pdf' ? 'block' : 'none';
+  if (btnM) btnM.classList.toggle('active', examSourceType === 'mistakes');
+  if (btnP) btnP.classList.toggle('active', examSourceType === 'pdf');
+  if (btnX) btnX.classList.toggle('active', examSourceType === 'mix');
+  if (stepM) stepM.style.display = examSourceType === 'mistakes' ? 'block' : 'none';
+  if (paneP) paneP.style.display = examSourceType === 'pdf' ? 'block' : 'none';
+  if (paneX) paneX.style.display = examSourceType === 'mix' ? 'block' : 'none';
 
-    if (examSourceType === 'mistakes') {
-        setExamBuilderMode(examBuilderMode);
-        refreshExamBuilderPools();
-    } else {
-        populateExamPdfBooks(preselectBookId);
-    }
+  if (examSourceType === 'mistakes') {
+    setExamBuilderMode(examBuilderMode);
+    refreshExamBuilderPools();
+  } else if (examSourceType === 'pdf') {
+    populateExamPdfBooks(preselectBookId);
+  } else if (typeof initMixExamPane === 'function') {
+    initMixExamPane();
+  }
 }
+
 
 function populateExamPdfModelSelect() {
     const sel = document.getElementById('exPdfModelSelect');

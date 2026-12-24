@@ -260,6 +260,8 @@ function orderExamQuestions(questions, orderMode) {
 
 function buildAndPreviewExam(isReshuffle = false) {
   if (typeof examSourceType !== 'undefined' && examSourceType === 'pdf' && typeof buildPdfExamAndPreview === 'function') return buildPdfExamAndPreview();
+  if (typeof examSourceType !== 'undefined' && examSourceType === 'mix' && typeof buildMixExamAndPreview === 'function') return buildMixExamAndPreview();
+
   const basePool = getBaseExamPool();
   const orderMode = document.getElementById('exOrderMode')?.value || 'interleave';
   const recentExams = loadExamHistory();
@@ -376,6 +378,8 @@ function renderExamPreview() {
   if (!currentPreparedExam) return;
   document.getElementById('examSetupStep').style.display = 'none';
   const pPane = document.getElementById('examPdfPane'); if (pPane) pPane.style.display = 'none';
+  const xPane = document.getElementById('examMixPane'); if (xPane) xPane.style.display = 'none';
+
   const swEl = document.getElementById('examSourceSwitcher'); if (swEl) swEl.style.display = 'none';
   document.getElementById('examPreviewStep').style.display = 'block';
   document.getElementById('exPreviewTitle').value = currentPreparedExam.title;

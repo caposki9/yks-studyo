@@ -958,6 +958,9 @@
                 <button type="button" class="exam-source-btn active" id="exSrcMistakesBtn"
                     onclick="setExamSourceType('mistakes')">📕 Hata Defterim</button>
                 <button type="button" class="exam-source-btn" id="exSrcPdfBtn" onclick="setExamSourceType('pdf')">📚 PDF
+                    <button type="button" class="exam-source-btn" id="exSrcMixBtn" onclick="setExamSourceType('mix')">🧬
+                        Karma (Çoklu Kaynak)</button>
+
                     Soru Bankalarım</button>
             </div>
 
@@ -1158,6 +1161,81 @@
                     </div>
                 </div>
             </div>
+            <div id="examMixPane" style="display:none;">
+                <div class="mix-add-row">
+                    <div class="field-group" style="margin-bottom:0;">
+                        <label class="field-label">Kaynak</label>
+                        <select id="mixSourceSelect" class="select" onchange="onMixSourceChange()"></select>
+                    </div>
+                    <div class="field-group" style="margin-bottom:0;">
+                        <label class="field-label">Ders / Konu</label>
+                        <select id="mixTopicSelect" class="select"></select>
+                    </div>
+                    <div class="field-group" style="margin-bottom:0;">
+                        <label class="field-label">Adet</label>
+                        <input type="number" id="mixCountInput" class="input" min="1" max="30" value="4">
+                    </div>
+                    <div class="field-group" style="margin-bottom:0;">
+                        <label class="field-label">Zorluk</label>
+                        <select id="mixDiffSelect" class="select">
+                            <option value="ALL">Karışık</option>
+                            <option value="Kolay">Kolay</option>
+                            <option value="Orta">Orta</option>
+                            <option value="Zor">Zor</option>
+                        </select>
+                    </div>
+                    <button type="button" class="btn btn-soft" onclick="addMixBasketBlock()">+ Ekle</button>
+                </div>
+
+                <div
+                    style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+                    <label class="field-label" style="margin-bottom:0;">Deneme Sepeti (Toplam: <strong
+                            id="mixTotalTarget" style="color:var(--accent)">0</strong> soru)</label>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <button type="button" class="btn btn-sm btn-soft" onclick="quickFillMixAllSources()"
+                            title="Hata Defteri ve tüm PDF kitaplarından 3'er soru ekler">⚡ Tüm Kaynaklardan 3'er
+                            Ekle</button>
+                        <button type="button" class="btn btn-sm" onclick="clearMixBasket()">Temizle</button>
+                    </div>
+                </div>
+
+                <div class="mix-basket-list" id="mixBasketList"></div>
+
+                <div
+                    style="display:grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap:10px; margin-bottom:12px;">
+                    <div class="field-group" style="margin-bottom:0;">
+                        <label class="field-label">Soru Sıralaması</label>
+                        <select id="mixOrderSelect" class="select">
+                            <option value="osym">ÖSYM Ders Sırası (Türkçe→Mat→Geo→Fen)</option>
+                            <option value="interleave">Akıllı Karışık (Aynı konu art arda gelmez)</option>
+                            <option value="by_block">Sepete Eklediğim Sırada</option>
+                        </select>
+                    </div>
+                    <div class="field-group" style="margin-bottom:0;">
+                        <label class="field-label">🤖 PDF Kırpma Modeli</label>
+                        <select id="mixModelSelect" class="select">
+                            <option value="AUTO">⚡ Otomatik (Aktif + Yedek)</option>
+                        </select>
+                    </div>
+                    <div class="field-group" style="margin-bottom:0; display:flex; align-items:flex-end;">
+                        <label
+                            style="display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:700; cursor:pointer; padding:10px 4px;">
+                            <input type="checkbox" id="mixOnlyUnused" checked
+                                style="width:17px; height:17px; accent-color:var(--accent);">
+                            Çözülenleri / Öğrenilenleri atla
+                        </label>
+                    </div>
+                </div>
+
+                <div id="mixProgressBar" class="pdf-progress-bar">⏳ Karma deneme hazırlanıyor...</div>
+
+                <div style="display:flex; justify-content:flex-end; gap:8px;">
+                    <button type="button" class="btn" onclick="closeModal('examBuilderModal')">İptal</button>
+                    <button type="button" class="btn btn-primary" id="mixGenerateBtn"
+                        onclick="buildMixExamAndPreview()">🧬 Karma Denemeyi Hazırla</button>
+                </div>
+            </div>
+
 
             <div id="examPreviewStep" style="display:none;">
                 <div style="display:grid; grid-template-columns: 1.3fr 1fr 1fr; gap:10px; margin-bottom:10px;">
@@ -1701,6 +1779,7 @@
     <script src="js/pdfbank.js"></script>
     <script src="js/pdfcrop.js"></script>
     <script src="js/optic.js"></script>
+    <script src="js/mixexam.js"></script>
 
     <script src="js/main.js"></script>
 </body>

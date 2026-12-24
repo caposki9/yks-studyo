@@ -591,7 +591,8 @@ async function setFinishAnswerKey(qIdx, letter) {
 function renderSolverFinishSummary() {
   if (!solverExam) return;
   computeAutoGrades();
-  const wpWrap = document.getElementById('sfSaveWrongPdfWrap'); if (wpWrap) wpWrap.style.display = solverExam.source === 'pdf' ? 'flex' : 'none';
+  const wpWrap = document.getElementById('sfSaveWrongPdfWrap'); if (wpWrap) wpWrap.style.display = solverExam.questions.some(q => q.source === 'pdf')
+    ? 'flex' : 'none';
 
 
   const elapsed = solverTimerRunning ? (Date.now() - solverTimerStart) : solverElapsedMs;
@@ -723,12 +724,13 @@ async function finalizeAndCloseSolver() {
   if (saveLog && solverElapsedMs >= 30000 && typeof addLogEntry === 'function') {
     addLogEntry('Deneme', elapsedMins, solverExam.title, 'Deneme', `${correct}D / ${wrong}Y / ${blank}B • ${net} Net`);
   }
-  if (solverExam.source === 'pdf' && document.getElementById('sfSaveWrongPdf')?.checked && typeof saveWrongPdfQuestionsToMistakes === 'function') {
+  if (solverExam.questions.some(q => q.source === 'pdf')
+    && document.getElementById('sfSaveWrongPdf')?.checked && typeof saveWrongPdfQuestionsToMistakes === 'function') {
     const addedWrong = await saveWrongPdfQuestionsToMistakes(solverExam, solverResults, solverAnswerKeys);
     if (addedWrong > 0) showToast(`${addedWrong} yanlış/boş soru Hata Defterine eklendi! 📕`);
   }
 
-if (typeof archiveGeneratedExam === 'function') await archiveGeneratedExam(solverExam, { graded: true, gradedVia: 'app', choices: solverChoices, answerKeys: solverAnswerKeys });
+  if (typeof archiveGeneratedExam === 'function') await archiveGeneratedExam(solverExam, { graded: true, gradedVia: 'app', choices: solverChoices, answerKeys: solverAnswerKeys });
 
   closeModal('solverFinishModal');
   closeExamSolverImmediate();
