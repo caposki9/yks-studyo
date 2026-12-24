@@ -659,11 +659,21 @@ function buildThinkingConfig(modelId, level) {
   return null;
 }
 
+function stripLeakedActionJson(text) {
+  let s = String(text || '');
+  // Strip any leaked ```json { "type": ... } ``` blocks or standalone {"type":"..."} objects in visible prose
+  s = s.replace(/```(?:json)?\s*\{[\s\S]*?"type"\s*:[\s\S]*?\}\s*```/gi, '');
+  s = s.replace(/^\s*\{\s*"type"\s*:\s*"[^"]+"[^\n]*\}\s*$/gm, '');
+  s = s.replace(/\{\s*"type"\s*:\s*"(?:rp_start|rp_stop|ws_[a-z_]+|curr_[a-z_]+|nb_[a-z_]+|ai_generate_visual|add_task|edit_task|delete_task|start_timer|update_companion|companion_remember|open_pdf_reader|pdf_create_straight_test)"[^}]*\}/g, '');
+  s = s.replace(/\n{3,}/g, '\n\n');
+  return s;
+}
+
 function splitVisibleAndCmd(fullText) {
   const text = String(fullText || '');
   const idx = text.indexOf('[[CMD:');
   if (idx !== -1) {
-    const visible = text.slice(0, idx).trimEnd();
+    const rawVisible = text.slice(0, idx);
     const rest = text.slice(idx + 6);
     const endIdx = rest.lastIndexOf(']]');
     const cmdRaw = (endIdx !== -1 ? rest.slice(0, endIdx) : rest).trim();
@@ -677,9 +687,9 @@ function splitVisibleAndCmd(fullText) {
         try { cmd = JSON.parse(cmdRaw.slice(fb, lb + 1)); } catch (e2) {}
       }
     }
-    return { visible, cmd };
+    return { visible: stripLeakedActionJson(rawVisible).trimEnd(), cmd };
   }
-  const visible = text.replace(/\[(?:\[(?:C(?:M(?:D(?::[\s\S]*)?)?)?)?)?$/, '');
+  const visible = stripLeakedActionJson(text.replace(/\[(?:\[(?:C(?:M(?:D(?::[\s\S]*)?)?)?)?)?$/, ''));
   return { visible, cmd: null };
 }
 
@@ -771,6 +781,7 @@ async function readGeminiSSE(res) {
   let fullText = '';
 
   if (typeof setCompanionTalkingState === 'function') setCompanionTalkingState(true, 0);
+  if (typeof beginStreamingTtsSession === 'function') beginStreamingTtsSession();
 
   try {
     while (true) {
@@ -793,6 +804,7 @@ async function readGeminiSSE(res) {
               fullText += p.text;
               const { visible } = splitVisibleAndCmd(fullText);
               updateLiveStreamBubble(visible);
+              if (typeof feedStreamingTtsText === 'function') feedStreamingTtsText(visible);
               if (typeof maybeShiftStreamingMood === 'function') maybeShiftStreamingMood(visible);
             }
           }

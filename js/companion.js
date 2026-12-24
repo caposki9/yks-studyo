@@ -303,6 +303,48 @@ function buildArticulatedArmsSvg(mood, skin, sleeveCol, sleeveStroke, isShortSle
   };
 }
 
+function getActiveStudioSpriteModel(cfg) {
+  const list = typeof STUDIO_SPRITE_MODELS !== 'undefined' ? STUDIO_SPRITE_MODELS : [];
+  return list.find(m => m.id === (cfg?.studioModel || 'hana_anime')) || list[0] || {
+    id: 'hana_anime', name: 'Hana', tag: 'Anime', src: 'assets/characters/hana_anime.png', facePos: '50% 10%'
+  };
+}
+
+function buildStudioSpriteHtml(cfg, mood = 'normal', mode = 'full') {
+  const model = getActiveStudioSpriteModel(cfg);
+  const fxMap = {
+    happy: '💖', love: '💘', affectionate: '💞', playful: '😜', laughing: '😆',
+    surprised: '❗', pouting: '💨', shy: '💕', excited: '✨', focus: '🔥',
+    sleepy: 'zZz', thinking: '💭', smug: '✨', angry: '💢', sad: '💧'
+  };
+  const fx = mode === 'full' && fxMap[mood]
+    ? `<span class="studio-sprite-fx">${fxMap[mood]}</span>`
+    : '';
+  const blushOverlay = (mode === 'full' && ['shy', 'love', 'affectionate', 'pouting'].includes(mood))
+    ? `<div class="studio-sprite-aura"></div>`
+    : '';
+
+  if (mode === 'portrait') {
+    return `
+      <div class="studio-sprite-avatar">
+        <img src="${model.src}" alt="${esc(cfg.name || model.name)}" style="object-position:${model.facePos || '50% 10%'};" draggable="false">
+      </div>
+    `;
+  }
+  return `
+    <div class="studio-sprite-stage">
+      ${blushOverlay}
+      <div class="studio-sprite-parallax">
+        <div class="studio-sprite-rig">
+          <img src="${model.src}" alt="${esc(cfg.name || model.name)}" class="studio-sprite-img" draggable="false">
+        </div>
+      </div>
+      <div class="studio-sprite-shadow"></div>
+      ${fx}
+    </div>
+  `;
+}
+
 function buildCustomPortraitHtml(cfg, mood = 'normal', mode = 'full') {
   const url = cfg.customPortraitUrl || '';
   if (!url) return '';
@@ -323,6 +365,9 @@ function buildCustomPortraitHtml(cfg, mood = 'normal', mode = 'full') {
 }
 
 function buildAnimeSVG(cfg, mood = 'normal', idPrefix = 'main', mode = 'full') {
+  if (cfg && cfg.artStyle === 'studio_sprite') {
+    return buildStudioSpriteHtml(cfg, mood, mode);
+  }
   if (cfg && cfg.artStyle === 'custom_img' && cfg.customPortraitUrl) {
     return buildCustomPortraitHtml(cfg, mood, mode);
   }
@@ -1140,9 +1185,11 @@ function renderCompanion() {
   initCompanionDrag();
 
   const isMin = !!state.companion.minimized;
+  const isStudioSprite = state.companion.artStyle === 'studio_sprite';
   const isVn = state.companion.artStyle === 'vn';
   const isCustomImg = state.companion.artStyle === 'custom_img' && !!state.companion.customPortraitUrl;
   stage.classList.toggle('minimized', isMin);
+  stage.classList.toggle('studio-sprite-mode', isStudioSprite && !isMin);
   stage.classList.toggle('vn-mode', isVn && !isMin);
   stage.classList.toggle('custom-img-mode', isCustomImg && !isMin);
   applyMoodClassesToEl(stage, companionMood);
@@ -1158,6 +1205,7 @@ function renderCompanion() {
   // Live animated Hana inside PDF/Photo Reader AI Studio!
   const prStage = document.getElementById('prCompanionStage');
   if (prStage && document.getElementById('pdfReaderOverlay')?.classList.contains('open')) {
+    prStage.classList.toggle('studio-sprite-mode', isStudioSprite);
     prStage.classList.toggle('vn-mode', isVn);
     prStage.classList.toggle('custom-img-mode', isCustomImg);
     applyMoodClassesToEl(prStage, companionMood);
@@ -1168,6 +1216,7 @@ function renderCompanion() {
   if (studioOpen) {
     const prev = document.getElementById('studioSvgPreview');
     if (prev) {
+      prev.classList.toggle('studio-sprite-mode', isStudioSprite);
       prev.classList.toggle('vn-mode', isVn);
       prev.classList.toggle('custom-img-mode', isCustomImg);
       applyMoodClassesToEl(prev, companionMood);
@@ -1495,6 +1544,8 @@ function stepSmoothParallax() {
     el.style.setProperty('--head-x', headX + 'px');
     el.style.setProperty('--head-y', headY + 'px');
     el.style.setProperty('--head-rot', headRot + 'deg');
+    el.style.setProperty('--tilt-y', (eyeX * 2.2).toFixed(2) + 'deg');
+    el.style.setProperty('--tilt-x', (-eyeY * 1.8).toFixed(2) + 'deg');
   }
 
   const stillMoving = Math.hypot(parallaxState.tx - parallaxState.cx, parallaxState.ty - parallaxState.cy) > 0.6;
@@ -1780,10 +1831,23 @@ function renderStudioControls() {
   const artRow = document.getElementById('artStyleOpts');
   if (artRow) {
     artRow.innerHTML = [
-      { id: 'vn',         label: '✨ Gerçekçi Anime (VN)' },
-      { id: 'chibi',      label: '🌸 Tatlı Chibi' },
-      { id: 'custom_img', label: '🖼️ Kendi Görselin / AI Portre' }
-    ].map(a => `<button type="button" class="pill-opt ${(c.artStyle || 'vn') === a.id ? 'active' : ''}" onclick="updateCharField('artStyle','${a.id}')">${a.label}</button>`).join('');
+      { id: 'studio_sprite', label: '🌟 HD Anime / Webtoon / Manga (6 Model)' },
+      { id: 'custom_img',    label: '🖼️ Kendi Görselin / AI Portre' },
+      { id: 'chibi',         label: '🌸 Tatlı Chibi (Özelleştir)' },
+      { id: 'vn',            label: '✏️ Vektör VN (Özelleştir)' }
+    ].map(a => `<button type="button" class="pill-opt ${(c.artStyle || 'studio_sprite') === a.id ? 'active' : ''}" onclick="updateCharField('artStyle','${a.id}')">${a.label}</button>`).join('');
+  }
+  const studioGalleryWrap = document.getElementById('studioModelGalleryWrap');
+  const studioGallery = document.getElementById('studioModelGallery');
+  if (studioGalleryWrap && studioGallery && typeof STUDIO_SPRITE_MODELS !== 'undefined') {
+    studioGalleryWrap.style.display = (c.artStyle === 'studio_sprite') ? 'block' : 'none';
+    studioGallery.innerHTML = STUDIO_SPRITE_MODELS.map(m => `
+      <button type="button" class="studio-model-card ${(c.studioModel || 'hana_anime') === m.id ? 'active' : ''}" onclick="selectStudioSpriteModel('${m.id}')">
+        <div class="studio-model-thumb"><img src="${m.src}" alt="${esc(m.name)}" style="object-position:${m.facePos};"></div>
+        <div class="studio-model-name">${esc(m.name)}</div>
+        <div class="studio-model-tag">${esc(m.tag)}</div>
+      </button>
+    `).join('');
   }
   const customPortBox = document.getElementById('customPortraitControls');
   if (customPortBox) {
@@ -2049,11 +2113,29 @@ function deleteCustomPersona(id) {
   showToast('Özel kişilik silindi.');
 }
 
+function selectStudioSpriteModel(modelId) {
+  const m = (typeof STUDIO_SPRITE_MODELS !== 'undefined' ? STUDIO_SPRITE_MODELS : []).find(x => x.id === modelId);
+  if (!m) return;
+  state.companion.artStyle = 'studio_sprite';
+  state.companion.studioModel = m.id;
+  saveState();
+  renderStudioControls();
+  renderCompanion();
+  playCompanionMicroAnim('anim-sway-cute', 1100);
+  spawnCompanionBurst(['✨', '💖', '🌸']);
+  showToast(`Model değişti: ${m.name} (${m.tag}) ✨`);
+}
+
+const SVG_WARDROBE_FIELDS = ['skinTone', 'hairStyle', 'hairColor', 'eyeStyle', 'eyeColor', 'outfit', 'outfitColor', 'accentColor', 'legwear', 'shoes', 'accessory', 'eyewear', 'backAcc', 'prop'];
+
 function updateCharField(field, val) {
   if (field === 'name') {
     state.companion.name = String(val || '').trim() || 'Hana';
   } else if (val !== undefined && val !== '') {
     state.companion[field] = val;
+    if (SVG_WARDROBE_FIELDS.includes(field) && (state.companion.artStyle === 'studio_sprite' || state.companion.artStyle === 'custom_img')) {
+      state.companion.artStyle = 'vn';
+    }
   }
   saveState();
   renderCompanion();
@@ -2066,7 +2148,8 @@ function applyCharPreset(presetId) {
   const p = CHAR_PRESETS.find(x => x.id === presetId);
   if (!p) return;
   const { id, label, ...fields } = p;
-  state.companion = { ...state.companion, ...fields };
+  const targetStyle = fields.artStyle || (state.companion.artStyle === 'chibi' ? 'chibi' : 'vn');
+  state.companion = { ...state.companion, ...fields, artStyle: targetStyle };
   saveState();
   renderStudioControls();
   setCompanionMood('excited', 2200);
@@ -2074,6 +2157,12 @@ function applyCharPreset(presetId) {
 }
 
 function randomizeCompanionLook() {
+  if (state.companion.artStyle === 'studio_sprite' && typeof STUDIO_SPRITE_MODELS !== 'undefined' && STUDIO_SPRITE_MODELS.length > 1) {
+    const others = STUDIO_SPRITE_MODELS.filter(m => m.id !== state.companion.studioModel);
+    const chosen = others[Math.floor(Math.random() * others.length)] || STUDIO_SPRITE_MODELS[0];
+    selectStudioSpriteModel(chosen.id);
+    return;
+  }
   const pick = arr => arr[Math.floor(Math.random() * arr.length)];
   state.companion = {
     ...state.companion,

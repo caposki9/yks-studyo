@@ -777,15 +777,30 @@
 
         <div class="chat-voice-bar" id="chatVoiceBar">
             <button type="button" class="voice-pill" id="voiceAutoToggleBtn" onclick="toggleVoiceAutoSpeak()" title="Cevapları otomatik sesli oku">🔇 Sessiz</button>
-            <select id="voiceProfileSelect" class="voice-select" onchange="onVoiceProfileChange(this.value)" title="Asistan Sesi (Gemini Neural / Tarayıcı)">
-                <option value="gemini:Aoede">✨ Aoede (EN/TR)</option>
-                <option value="gemini:Leda">🌸 Leda (Anime)</option>
-                <option value="gemini:Kore">💎 Kore (Net)</option>
-                <option value="gemini:Zephyr">⚡ Zephyr</option>
-                <option value="gemini:Puck">😄 Puck</option>
-                <option value="gemini:Fenrir">🎙️ Fenrir (Erkek)</option>
-                <option value="browser:auto">🌐 Tarayıcı</option>
+            <select id="voiceProfileSelect" class="voice-select" onchange="onVoiceProfileChange(this.value)" title="Asistan Sesi (16 Gemini Stüdyo Sesi + Tarayıcı)">
+                <option value="gemini:Aoede">✨ Aoede — Doğal & Ferah</option>
+                <option value="gemini:Leda">🌸 Leda — Genç Anime</option>
+                <option value="gemini:Kore">💎 Kore — Net & Özgüvenli</option>
+                <option value="gemini:Sulafat">💖 Sulafat — Çok Sıcak</option>
+                <option value="gemini:Vindemiatrix">🌙 Vindemiatrix — Yumuşak</option>
+                <option value="gemini:Despina">🎀 Despina — İpeksi</option>
+                <option value="gemini:Callirrhoe">☕ Callirrhoe — Rahat</option>
+                <option value="gemini:Zephyr">⚡ Zephyr — Enerjik</option>
+                <option value="gemini:Autonoe">☀️ Autonoe — Canlı</option>
+                <option value="gemini:Laomedeia">🎵 Laomedeia — Kıvrak</option>
+                <option value="gemini:Erinome">📖 Erinome — Berrak</option>
+                <option value="gemini:Achernar">🍃 Achernar — Fısıltılı</option>
+                <option value="gemini:Puck">😄 Puck — Şakacı</option>
+                <option value="gemini:Charon">🕵️ Charon — Olgun RP</option>
+                <option value="gemini:Fenrir">🔥 Fenrir — Güçlü Erkek RP</option>
+                <option value="gemini:Orus">🎙️ Orus — Karizmatik Erkek</option>
+                <option value="browser:auto">🌐 Tarayıcı Sesi (Anında)</option>
             </select>
+            <div class="voice-vol-wrap" title="Ses seviyesini ayarla">
+                <span>🔊</span>
+                <input type="range" id="voiceVolumeSlider" class="voice-vol-slider" min="0" max="100" value="90" oninput="onVoiceVolumeChange(this.value)">
+                <span id="voiceVolumeVal" style="font-size:10px; font-weight:800; color:var(--text-muted); min-width:26px;">90%</span>
+            </div>
             <button type="button" class="voice-pill" id="voiceSpeedBtn" onclick="cycleVoiceSpeed()" title="Konuşma hızını değiştir">1.0x</button>
             <button type="button" class="voice-pill" id="voiceSttLangBtn" onclick="toggleVoiceSttLang()" title="Mikrofon yazıya dökme dili">🇹🇷 TR</button>
             <button type="button" class="voice-pill voice-stop" id="voiceStopBtn" style="display:none;" onclick="stopVoiceSpeech()" title="Konuşmayı durdur">⏹️</button>
@@ -858,9 +873,14 @@
                             <option value="Aoede">✨ Aoede (Doğal Kadın)</option>
                             <option value="Leda">🌸 Leda (Genç Anime)</option>
                             <option value="Kore">💎 Kore (Net & Cesur)</option>
+                            <option value="Sulafat">💖 Sulafat (Sıcak & Samimi)</option>
+                            <option value="Vindemiatrix">🌙 Vindemiatrix (Yumuşak)</option>
+                            <option value="Despina">🎀 Despina (İpeksi)</option>
                             <option value="Zephyr">⚡ Zephyr (Enerjik)</option>
                             <option value="Puck">😄 Puck (Şakacı)</option>
-                            <option value="Fenrir">🎙️ Fenrir (Erkek Ses)</option>
+                            <option value="Charon">🕵️ Charon (Olgun Erkek)</option>
+                            <option value="Fenrir">🔥 Fenrir (Güçlü Erkek)</option>
+                            <option value="Orus">🎙️ Orus (Karizmatik Erkek)</option>
                         </select>
                     </div>
                 </div>
@@ -870,6 +890,59 @@
                         <button type="button" class="btn" onclick="closeModal('rpSetupModal')">İptal</button>
                         <button type="submit" class="btn btn-primary">🎭 RP'yi Başlat</button>
                     </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: AI GORSEL & FOTOGRAF STUDYOSU -->
+    <div class="modal-backdrop" id="visualGenModal">
+        <div class="modal-box" style="max-width:520px;">
+            <div class="modal-head">
+                <div>
+                    <h3 class="modal-title">🎨 AI Görsel & Fotoğraf Stüdyosu</h3>
+                    <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">Hızlı HD görsel, anime illüstrasyon, fotoğraf veya ders şeması üret</div>
+                </div>
+                <button type="button" class="btn btn-icon" onclick="closeModal('visualGenModal')">✕</button>
+            </div>
+            <form onsubmit="submitVisualGenModal(event)">
+                <input type="hidden" id="visGenStyleVal" value="anime">
+                <input type="hidden" id="visGenRatioVal" value="1:1">
+
+                <div class="field-group">
+                    <label class="field-label">Ne Oluşturalım?</label>
+                    <textarea id="visGenPromptInput" class="textarea" rows="3"
+                        placeholder="Örn: Yağmurlu Tokyo gecesinde pencere kenarında kahve içen estetik anime sahnesi..." required></textarea>
+                    <div class="pill-select" style="margin-top:7px;">
+                        <button type="button" class="pill-opt" onclick="document.getElementById('visGenPromptInput').value='Yağmurlu Tokyo gecesinde neon ışıklı sıcak bir kafede kahve sahnesi'">🌧️ Tokyo Kafesi</button>
+                        <button type="button" class="pill-opt" onclick="document.getElementById('visGenPromptInput').value='Sıcak gün ışığında bakan pofuduk tatlı sevimli turuncu yavru kedi portresi'">🐱 Tatlı Kedi</button>
+                        <button type="button" class="pill-opt" onclick="document.getElementById('visGenPromptInput').value='Kuzey ışıkları manzaralı pencere önünde estetik çalışma masası'">🌌 Çalışma Masası</button>
+                        <button type="button" class="pill-opt" onclick="document.getElementById('visGenPromptInput').value='Gün batımında sakura ağaçları altında huzurlu Japon sokağı'">🌸 Sakura Sokağı</button>
+                    </div>
+                </div>
+
+                <div class="field-group">
+                    <label class="field-label">Görsel Stili</label>
+                    <div class="pill-select" id="visGenStylePills">
+                        <button type="button" class="pill-opt active" data-vstyle="anime" onclick="setVisGenStyle('anime')">🌸 Anime / İllüstrasyon</button>
+                        <button type="button" class="pill-opt" data-vstyle="photo" onclick="setVisGenStyle('photo')">📸 Gerçekçi Fotoğraf</button>
+                        <button type="button" class="pill-opt" data-vstyle="art" onclick="setVisGenStyle('art')">🎨 Dijital Sanat</button>
+                        <button type="button" class="pill-opt" data-vstyle="diagram" onclick="setVisGenStyle('diagram')">📐 Ders Şeması</button>
+                    </div>
+                </div>
+
+                <div class="field-group">
+                    <label class="field-label">En / Boy Oranı</label>
+                    <div class="pill-select" id="visGenRatioPills">
+                        <button type="button" class="pill-opt active" data-vratio="1:1" onclick="setVisGenRatio('1:1')">⬜ 1:1 Kare</button>
+                        <button type="button" class="pill-opt" data-vratio="16:9" onclick="setVisGenRatio('16:9')">🖼️ 16:9 Yatay</button>
+                        <button type="button" class="pill-opt" data-vratio="3:4" onclick="setVisGenRatio('3:4')">📱 3:4 Dikey</button>
+                    </div>
+                </div>
+
+                <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
+                    <button type="button" class="btn" onclick="closeModal('visualGenModal')">İptal</button>
+                    <button type="submit" class="btn btn-primary" id="visGenSubmitBtn">✨ Oluştur & Gönder</button>
                 </div>
             </form>
         </div>
@@ -994,13 +1067,18 @@
                     <!-- TAB 1: GORUNUS -->
                     <div class="studio-pane" id="studioPane_look">
                         <div class="field-group">
-                            <label class="field-label">🎨 Çizim Stili (Gerçekçi Anime / Chibi / Özel Görsel)</label>
+                            <label class="field-label">🎨 Karakter Görünüm Motoru</label>
                             <div class="pill-select" id="artStyleOpts"></div>
                             <div id="customPortraitControls" style="display:none; gap:8px; flex-wrap:wrap; margin-top:8px;">
                                 <input type="file" id="customPortraitFileInput" accept="image/*" style="display:none;" onchange="uploadCustomCompanionPortrait(event)">
                                 <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('customPortraitFileInput').click()">📁 Kendi Anime Görselini Yükle</button>
                                 <button type="button" class="btn btn-soft btn-sm" onclick="generateCustomCompanionPortrait()">✨ AI ile Özel Portre Çiz</button>
                             </div>
+                        </div>
+
+                        <div class="field-group" id="studioModelGalleryWrap">
+                            <label class="field-label">🌟 HD Stüdyo Karakter Modelleri (Anime • Webtoon • Manga — Tek Tıkla Değiştir)</label>
+                            <div class="studio-model-grid" id="studioModelGallery"></div>
                         </div>
 
                         <div class="field-group">

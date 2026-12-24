@@ -37,6 +37,15 @@ const THEMES = [
   { id: 'rose_gold',   name: 'Gül Altını',       desc: 'Zarif toz pembe & şampanya ışıltısı',  bg: 'linear-gradient(135deg,#f8dde0,#faf0e6)', dots: ['#c86d7d','#dfb18c','#ffffff'], meta: '#c86d7d', particle: 'hearts' }
 ];
 
+const STUDIO_SPRITE_MODELS = [
+  { id: 'hana_anime',   name: 'Hana',  tag: 'Anime • Dantel & Yakut',   src: 'assets/characters/hana_anime.png',   facePos: '50% 10%' },
+  { id: 'sora_webtoon', name: 'Sora',  tag: 'Webtoon • Denim & Zümrüt', src: 'assets/characters/sora_webtoon.png', facePos: '50% 9%' },
+  { id: 'akari_street', name: 'Akari', tag: 'Anime • Kırmızı Bomber',   src: 'assets/characters/akari_street.png', facePos: '50% 9%' },
+  { id: 'yuki_manga',   name: 'Yuki',  tag: 'Manga • Açık Omuz Triko',  src: 'assets/characters/yuki_manga.png',   facePos: '50% 9%' },
+  { id: 'reina_idol',   name: 'Reina', tag: 'İdol Anime • Sahne Stili', src: 'assets/characters/reina_idol.png',   facePos: '50% 10%' },
+  { id: 'vera_noir',    name: 'Vera',  tag: 'Noir Webtoon • Ekose',     src: 'assets/characters/vera_noir.png',    facePos: '50% 9%' }
+];
+
 const CHAR_PRESETS = [
   { id: 'crimson_lace',   label: '🖤 Siyah Dantel & Yakut', artStyle: 'vn', hairStyle: 'sleek_bob', hairColor: '#9e1938', eyeStyle: 'classic', eyeColor: '#e11d48', skinTone: 'porcelain', outfit: 'lace_goth', outfitColor: '#191620', accentColor: '#e11d48', legwear: 'bare', shoes: 'maryjane', accessory: 'none', eyewear: 'none', backAcc: 'none', prop: 'none' },
   { id: 'idol_stage',     label: '⭐ İdol Sokak & Bot',     artStyle: 'vn', hairStyle: 'sleek_bob', hairColor: '#a61b3e', eyeStyle: 'sparkle', eyeColor: '#e11d48', skinTone: 'porcelain', outfit: 'idol_street', outfitColor: '#1e1e26', accentColor: '#2563eb', legwear: 'thighhigh', shoes: 'boots', accessory: 'headband', eyewear: 'none', backAcc: 'none', prop: 'none' },
@@ -221,7 +230,9 @@ function getDefaultState() {
     logs: [],
     companion: {
       name: 'Hana',
-      artStyle: 'vn', // 'vn' (Gerçekçi Anime) | 'chibi' | 'custom_img' (Kendi Görselin/AI Portre)
+      artStyle: 'studio_sprite', // 'studio_sprite' (6 HD Anime/Webtoon/Manga) | 'vn' | 'chibi' | 'custom_img'
+      studioModel: 'hana_anime',
+      studioSpriteUpgraded: true,
       customPortraitUrl: '',
       personality: 'cheerful',
       skinTone: 'porcelain',
@@ -254,6 +265,7 @@ function getDefaultState() {
         engine: 'gemini', // 'gemini' | 'browser'
         voiceName: 'Aoede',
         speed: 1.0,
+        volume: 0.9,
         sttLang: 'tr-TR'
       },
       activeCustomPersonaId: '',
@@ -288,16 +300,25 @@ function loadState() {
     if (!raw) return getDefaultState();
     const parsed = JSON.parse(raw);
     const def = getDefaultState();
+    const comp = {
+      ...def.companion,
+      ...(parsed.companion || {}),
+      voice: { ...def.companion.voice, ...(parsed.companion?.voice || {}) },
+      customPersonas: Array.isArray(parsed.companion?.customPersonas) ? parsed.companion.customPersonas : [],
+      memories: Array.isArray(parsed.companion?.memories) ? parsed.companion.memories : []
+    };
+    // Tek seferlik yükseltme: eski düz SVG kullanıcıları yeni HD Studio Anime/Webtoon modellerini anında görsün (Atölyeden her zaman Chibi/SVG'ye dönebilir)
+    if (!parsed.companion?.studioSpriteUpgraded) {
+      if (comp.artStyle !== 'custom_img') {
+        comp.artStyle = 'studio_sprite';
+        comp.studioModel = comp.studioModel || 'hana_anime';
+      }
+      comp.studioSpriteUpgraded = true;
+    }
     return {
       ...def,
       ...parsed,
-      companion: {
-        ...def.companion,
-        ...(parsed.companion || {}),
-        voice: { ...def.companion.voice, ...(parsed.companion?.voice || {}) },
-        customPersonas: Array.isArray(parsed.companion?.customPersonas) ? parsed.companion.customPersonas : [],
-        memories: Array.isArray(parsed.companion?.memories) ? parsed.companion.memories : []
-      },
+      companion: comp,
       schedule: sanitizeSchedule(parsed.schedule),
       logs: Array.isArray(parsed.logs) ? parsed.logs : [],
       chatHistory: Array.isArray(parsed.chatHistory) ? parsed.chatHistory.slice(-60) : []

@@ -4583,3 +4583,250 @@ body.sidebar-collapsed .main-area {
     font-size: 15px;
   }
 }
+
+/* =========================================================
+   27. ASAMA 17 — 2.5D HD STUDIO ANIME/WEBTOON/MANGA SPRITE ENGINE,
+   SES SEVIYESI SLIDER & 6-MODEL KARAKTER GALERISI
+   ========================================================= */
+.companion-stage.studio-sprite-mode {
+  width: 176px;
+  height: 360px;
+  filter: none;
+}
+
+.studio-sprite-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  perspective: 760px;
+}
+
+.studio-sprite-parallax {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  transform: rotateY(var(--tilt-y, 0deg)) rotateX(var(--tilt-x, 0deg));
+  transform-style: preserve-3d;
+  transition: transform 0.16s ease-out;
+}
+
+.studio-sprite-rig {
+  width: 100%;
+  height: 98%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  transform-origin: 50% 94%;
+  animation: spriteBreatheIdle 4.4s ease-in-out infinite;
+}
+
+.studio-sprite-img {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  user-select: none;
+  pointer-events: none;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.28));
+  transition: filter 0.28s ease;
+}
+
+.studio-sprite-shadow {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 58%;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.34), transparent 72%);
+  pointer-events: none;
+  animation: shadowPulse 4.4s ease-in-out infinite;
+}
+
+.studio-sprite-aura {
+  position: absolute;
+  inset: 12% 8%;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--accent-glow) 0%, transparent 68%);
+  opacity: 0.42;
+  pointer-events: none;
+  animation: spriteAuraPulse 2.4s ease-in-out infinite;
+}
+
+.studio-sprite-fx {
+  position: absolute;
+  top: 6%;
+  right: 6%;
+  font-size: 22px;
+  pointer-events: none;
+  animation: fxFloat 1.8s ease-in-out infinite;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.3));
+}
+
+.studio-sprite-avatar {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--bg-subtle);
+}
+.studio-sprite-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.75);
+  transform-origin: 50% 14%;
+  display: block;
+}
+
+@keyframes spriteBreatheIdle {
+  0%, 100% { transform: translateY(0px) scaleY(1) scaleX(1) rotate(0deg); }
+  25% { transform: translateY(-2.5px) scaleY(1.016) scaleX(1.006) rotate(-0.6deg); }
+  50% { transform: translateY(-1px) scaleY(1.004) scaleX(1) rotate(0.2deg); }
+  75% { transform: translateY(-3px) scaleY(1.018) scaleX(1.008) rotate(0.7deg); }
+}
+@keyframes spriteAuraPulse {
+  0%, 100% { opacity: 0.32; transform: scale(0.95); }
+  50% { opacity: 0.62; transform: scale(1.05); }
+}
+@keyframes spriteTalkBounce {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  50% { transform: translateY(-3.5px) scaleY(1.022); }
+}
+
+/* 2.5D Mood & Voice Animations on Studio Sprites */
+.studio-sprite-mode.talking .studio-sprite-rig {
+  animation: spriteTalkBounce 0.38s ease-in-out infinite !important;
+}
+.studio-sprite-mode.talking .studio-sprite-img {
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.25)) drop-shadow(0 0 14px var(--accent-glow));
+}
+.studio-sprite-mode.is-dragging .studio-sprite-rig {
+  transform-origin: 50% 14% !important;
+  animation: rigDangleRoot 0.55s ease-in-out infinite !important;
+}
+.studio-sprite-mode.is-dragging .studio-sprite-shadow { opacity: 0.05 !important; }
+
+.studio-sprite-mode.mood-excited .studio-sprite-rig { animation: rigJumpJoy 0.85s ease-in-out infinite; }
+.studio-sprite-mode.mood-happy .studio-sprite-rig,
+.studio-sprite-mode.mood-love .studio-sprite-rig,
+.studio-sprite-mode.mood-affectionate .studio-sprite-rig { animation: rigHappyStep 1.9s ease-in-out infinite; }
+.studio-sprite-mode.mood-laughing .studio-sprite-rig { animation: rigLaughShake 0.46s ease-in-out infinite; }
+.studio-sprite-mode.mood-shy .studio-sprite-rig { animation: rigShyFidget 2.0s ease-in-out infinite; }
+.studio-sprite-mode.mood-pouting .studio-sprite-rig { animation: rigPoutSway 1.8s ease-in-out infinite; }
+.studio-sprite-mode.mood-angry .studio-sprite-rig { animation: rigAngryTremble 0.42s ease-in-out infinite; }
+.studio-sprite-mode.mood-angry .studio-sprite-img { filter: drop-shadow(0 8px 18px rgba(225, 29, 72, 0.48)); }
+.studio-sprite-mode.mood-thinking .studio-sprite-rig { animation: rigThinkTilt 2.5s ease-in-out infinite; }
+.studio-sprite-mode.mood-sleepy .studio-sprite-rig { animation: rigSleepNod 3.8s ease-in-out infinite; }
+.studio-sprite-mode.mood-surprised .studio-sprite-rig { animation: rigSurprisedPop 0.6s ease-out 1; }
+.studio-sprite-mode.mood-sad .studio-sprite-rig { animation: rigSadSigh 3.4s ease-in-out infinite; }
+
+.studio-sprite-mode.anim-hop .studio-sprite-rig { animation: microHop 0.95s cubic-bezier(0.25, 0.8, 0.25, 1) 1 !important; }
+.studio-sprite-mode.anim-twirl .studio-sprite-rig { animation: microTwirl 0.85s ease-in-out 1 !important; }
+.studio-sprite-mode.anim-stretch .studio-sprite-rig { animation: microStretch 1.1s ease-in-out 1 !important; }
+.studio-sprite-mode.anim-nod .studio-sprite-rig { animation: microNod 0.75s ease-in-out 1 !important; }
+.studio-sprite-mode.anim-sway-cute .studio-sprite-rig { animation: animSwayCute 1.2s ease-in-out 1 !important; }
+.studio-sprite-mode.anim-giggle .studio-sprite-rig { animation: animGiggleBody 0.9s ease-in-out 1 !important; }
+.studio-sprite-mode.anim-hair-flip .studio-sprite-rig { animation: animHairFlipHead 1.05s ease-in-out 1 !important; }
+.studio-sprite-mode.anim-blush-fidget .studio-sprite-rig { animation: animBlushFidget 1.2s ease-in-out 1 !important; }
+.studio-sprite-mode.anim-curious-lean .studio-sprite-rig { animation: animCuriousLean 1.05s ease-in-out 1 !important; }
+.studio-sprite-mode.anim-wave .studio-sprite-rig { animation: animSwayCute 1.1s ease-in-out 1 !important; }
+
+/* 6-Model Visual Thumbnail Gallery in Studio */
+.studio-model-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.studio-model-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 6px 8px;
+  border-radius: 14px;
+  border: 1.5px solid var(--border);
+  background: var(--bg-subtle);
+  text-align: center;
+  transition: var(--transition);
+}
+.studio-model-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+.studio-model-card.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 4px 14px var(--accent-glow);
+}
+.studio-model-thumb {
+  width: 100%;
+  aspect-ratio: 1 / 1.15;
+  border-radius: 10px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, var(--bg-surface-solid), var(--bg-subtle));
+}
+.studio-model-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.45);
+  transform-origin: 50% 14%;
+  display: block;
+}
+.studio-model-name {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--text-main);
+}
+.studio-model-tag {
+  font-size: 10px;
+  color: var(--text-muted);
+  line-height: 1.2;
+}
+
+/* Volume Slider inside Chat Voice Bar */
+.voice-vol-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface-solid);
+  flex-shrink: 0;
+  font-size: 11px;
+}
+.voice-vol-slider {
+  width: 48px;
+  height: 4px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+@media (max-width: 1024px) and (min-width: 721px) {
+  .companion-stage.studio-sprite-mode {
+    width: 148px;
+    height: 302px;
+  }
+}
+@media (max-width: 720px) {
+  .companion-stage.studio-sprite-mode {
+    width: 114px;
+    height: 234px;
+  }
+  .studio-model-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .voice-vol-slider {
+    width: 38px;
+  }
+}

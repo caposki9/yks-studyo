@@ -209,62 +209,84 @@ function sanitizeVisualSvg(rawSvg) {
   return s;
 }
 
-async function tryGeminiNativeImageGen(prompt) {
+let geminiImgSkipUntil = 0;
+
+function enhanceVisualPrompt(rawPrompt, style = 'auto') {
+  const clean = String(rawPrompt || '').trim();
+  const s = String(style || 'auto').toLowerCase();
+  if (s === 'anime') {
+    return `${clean}, masterpiece high-budget modern anime illustration, luminous cel shading, crisp lineart, vibrant atmospheric lighting, ultra detailed`;
+  }
+  if (s === 'photo') {
+    return `${clean}, realistic professional DSLR photography, sharp focus, natural cinematic lighting, rich textures, 8k ultra detailed`;
+  }
+  if (s === 'art') {
+    return `${clean}, breathtaking digital concept art illustration, dramatic lighting, painterly depth, high detail`;
+  }
+  return `${clean}, ultra high quality, detailed, aesthetic lighting, sharp focus`;
+}
+
+async function tryGeminiNativeImageGen(prompt, aspectRatio = '1:1') {
+  if (Date.now() < geminiImgSkipUntil) return null;
   if (typeof loadGeminiConfig !== 'function') return null;
   const cfg = loadGeminiConfig();
   if (!cfg || !cfg.apiKey) return null;
 
-  const imgModels = [
-    'gemini-2.5-flash-image',
-    'gemini-2.0-flash-exp-image-generation',
-    'gemini-2.0-flash-preview-image-generation'
-  ];
-
-  for (const modelId of imgModels) {
-    try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
-        })
-      });
-      if (!res.ok) continue;
-      const data = await res.json();
-      const parts = data?.candidates?.[0]?.content?.parts || [];
-      const imgPart = parts.find(p => (p.inlineData && p.inlineData.data) || (p.inline_data && p.inline_data.data));
-      if (imgPart) {
-        const inline = imgPart.inlineData || imgPart.inline_data;
-        const mime = inline.mimeType || inline.mime_type || 'image/png';
-        return `data:${mime};base64,${inline.data}`;
-      }
-    } catch (e) {}
-  }
-
-  // İkinci native fotoğraf katmanı: Imagen 3
   try {
-    const imagenUrl = `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${encodeURIComponent(cfg.apiKey)}`;
-    const res = await fetch(imagenUrl, {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+    const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        instances: [{ prompt }],
-        parameters: { sampleCount: 1 }
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseModalities: ['IMAGE'],
+          imageConfig: { aspectRatio: ['1:1', '16:9', '3:4', '4:3'].includes(aspectRatio) ? aspectRatio : '1:1' }
+        }
       })
     });
-    if (res.ok) {
-      const data = await res.json();
-      const pred = data?.predictions?.[0];
-      if (pred && pred.bytesBase64Encoded) {
-        const mime = pred.mimeType || 'image/png';
-        return `data:${mime};base64,${pred.bytesBase64Encoded}`;
-      }
+    if (res.status === 404 || res.status === 429 || res.status === 403) {
+      // Ücretsiz API kotasında resim modeli kapalıysa sonraki isteklerde vakit kaybetmeden direkt hızlı HD motora geç!
+      geminiImgSkipUntil = Date.now() + 10 * 60 * 1000;
+      return null;
+    }
+    if (!res.ok) return null;
+    const data = await res.json();
+    const parts = data?.candidates?.[0]?.content?.parts || [];
+    const imgPart = parts.find(p => (p.inlineData && p.inlineData.data) || (p.inline_data && p.inline_data.data));
+    if (imgPart) {
+      const inline = imgPart.inlineData || imgPart.inline_data;
+      const mime = inline.mimeType || inline.mime_type || 'image/png';
+      return `data:${mime};base64,${inline.data}`;
     }
   } catch (e) {}
-
   return null;
+}
+
+function tryFastFluxDiffusionImage(prompt, aspectRatio = '1:1') {
+  const dims = aspectRatio === '16:9' ? { w: 1024, h: 576 } : (aspectRatio === '3:4' ? { w: 768, h: 1024 } : { w: 896, h: 896 });
+  const tryModel = (modelName, timeoutMs) => new Promise(resolve => {
+    const seed = Math.floor(Math.random() * 999999);
+    const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${dims.w}&height=${dims.h}&model=${modelName}&nologo=true&seed=${seed}`;
+    if (typeof Image === 'undefined') {
+      resolve(url);
+      return;
+    }
+    let settled = false;
+    const img = new Image();
+    const timer = setTimeout(() => {
+      if (!settled) { settled = true; resolve(null); }
+    }, timeoutMs);
+    img.onload = () => {
+      if (!settled) { settled = true; clearTimeout(timer); resolve(url); }
+    };
+    img.onerror = () => {
+      if (!settled) { settled = true; clearTimeout(timer); resolve(null); }
+    };
+    img.src = url;
+  });
+
+  return tryModel('flux', 15000).then(res => res || tryModel('turbo', 10000));
 }
 
 async function generateVisualWithGemini(prompt, opts = {}) {
@@ -272,12 +294,20 @@ async function generateVisualWithGemini(prompt, opts = {}) {
   if (!cleanPrompt) throw new Error('Görsel açıklaması boş.');
   const title = String(opts.title || cleanPrompt.slice(0, 48)).trim();
   const style = String(opts.style || 'auto').toLowerCase();
+  const aspectRatio = String(opts.aspectRatio || '1:1');
 
-  // Katman 1: Gerçek AI Görsel Üretimi (eğer şema/infografik zorunlu değilse dene)
+  // Katman 1 & 2: Gerçek Yüksek Kaliteli AI Görsel Üretimi (Şema/Diyagram hariç)
   if (style !== 'diagram' && style !== 'svg') {
-    const nativeDataUrl = await tryGeminiNativeImageGen(cleanPrompt);
+    const styledPrompt = enhanceVisualPrompt(cleanPrompt, style);
+    const nativeDataUrl = await tryGeminiNativeImageGen(styledPrompt, aspectRatio);
     if (nativeDataUrl) {
       return { kind: 'image', dataUrl: nativeDataUrl, prompt: cleanPrompt, title };
+    }
+    if (navigator.onLine) {
+      const fluxUrl = await tryFastFluxDiffusionImage(styledPrompt, aspectRatio);
+      if (fluxUrl) {
+        return { kind: 'image', dataUrl: fluxUrl, prompt: cleanPrompt, title };
+      }
     }
   }
 
@@ -379,10 +409,27 @@ function openVisualLightbox(kind, payload, title = 'Görsel Önizleme') {
   if (tEl) tEl.textContent = title || 'Görsel Önizleme';
   if (kind === 'image') {
     body.innerHTML = `<img src="${payload}" alt="${esc(title)}" style="max-width:100%; max-height:74vh; border-radius:14px; display:block; margin:0 auto;">`;
-    if (dlBtn) dlBtn.onclick = () => {
+    if (dlBtn) dlBtn.onclick = async () => {
+      const fname = (title || 'gorsel').replace(/[^\wçğıöşüÇĞİÖŞÜ-]+/g, '_') + '.png';
+      if (String(payload).startsWith('http')) {
+        try {
+          const resp = await fetch(payload);
+          const blob = await resp.blob();
+          const objUrl = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = objUrl;
+          a.download = fname;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
+          return;
+        } catch (e) {
+          window.open(payload, '_blank', 'noopener');
+          return;
+        }
+      }
       const a = document.createElement('a');
       a.href = payload;
-      a.download = (title || 'gorsel').replace(/[^\wçğıöşüÇĞİÖŞÜ-]+/g, '_') + '.png';
+      a.download = fname;
       a.click();
     };
   } else {

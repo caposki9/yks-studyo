@@ -696,10 +696,14 @@ async function sendQuickChat(text, imagePayload = null, audioPayload = null) {
       syncActiveChatSession();
       renderChatMessages();
 
-      // Otomatik sesli cevap (Auto-Speak açıksa veya kullanıcı direkt sesli mesaj gönderdiyse!)
+      // Otomatik sesli cevap (canlı akışta kalan cümleleri tamamlar, sıfır gecikme!)
       const wantSpeak = (typeof getVoiceCfg === 'function' && getVoiceCfg().autoSpeak) || !!audioPayload;
-      if (wantSpeak && typeof speakTextWithVoice === 'function' && botText) {
-        speakTextWithVoice(botText);
+      if (wantSpeak && botText) {
+        if (typeof finishStreamingTtsText === 'function') {
+          finishStreamingTtsText(botText, !!audioPayload);
+        } else if (typeof speakTextWithVoice === 'function') {
+          speakTextWithVoice(botText);
+        }
       }
       return;
     }
@@ -1147,9 +1151,9 @@ function startCustomRpForm(e) {
 function getActiveRpPromptBlock() {
   if (!activeRpSession || !activeRpSession.title) return '';
   const charLine = activeRpSession.characterName
-    ? `- Canlandırdığın Karakter: ${activeRpSession.characterName} (Bu karakterin bilinen orijinal kişiliği, konuşma tarzı, beden dili, tepkileri ve evren bilgisine %100 sadık kal! Asla karakterden çıkma!)`
+    ? `- Canlandırdığın Karakter: ${activeRpSession.characterName} (Bu karakterin bilinen orijinal kişiliği, konuşma üslubu, mimikleri ve dünya görüşüne %100 sadık kal!)`
     : '';
-  return `🎭 AKTİF ROLEPLAY (RP) MODU — EN YÜKSEK ÖNCELİK!
+  return `🎭 AKTİF ROLEPLAY (RP) MODU — MUTLAK SINEMATİK KURAL SETİ!
 - Senaryo: ${activeRpSession.title}
 ${charLine}
 - Senin Rolün: ${activeRpSession.aiRole}
@@ -1157,13 +1161,81 @@ ${charLine}
 - Sahne & Ortam: ${activeRpSession.setting || 'Doğal ve sürükleyici ortam'}
 - Konuşma Dili: ${activeRpSession.language || 'Türkçe'}
 ${activeRpSession.rules ? '- Ek Kurallar: ' + activeRpSession.rules : ''}
-- RP KURALLARI: %100 rolün içinde kal! Gerçekçi, sürükleyici ve akıcı diyalog kur, kısa *eylem/mimik* ifadeleriyle sahneyi yaşat, kullanıcıyı konuşturacak açık uçlu tepkiler ver. Eğer yabancı dil pratiği RP'siyse o dilde konuş ve yalnızca gerekiyorsa en alta kısa parantez içi ipucu ekle. Kullanıcı RP'yi bitirmek isterse {"type":"rp_stop"} kullan.`;
+KESİN RP KALİTE KURALLARI (BUNLARI ASLA İHLAL ETME):
+1) ASLA dördüncü duvarı kırma! "Oooo rol yapma mı bayılırım!", "Hemen başlıyoruz!", "Direksiyona geçtim!" gibi meta giriş cümleleri KESİNLİKLE YAZMA. Doğrudan sahnenin ve karakterin içinden başla!
+2) *İtalik yıldızlar* YALNIZCA sessiz fiziksel eylem ve sahne betimlemesi için kullanılır (ör. *yağmurlu camdan dışarı bakıp kapıyı açar*). KONUŞMA REPLİKLERİNİ ASLA *yıldız* içine alma — replikler düz, doğal konuşma metni olsun!
+3) RP içinde ASLA emoji kullanma (😎🚕💨 yasak!) — gerçek bir roman/Character.AI sahnesi gibi atmosferik ve gerçekçi yaz.
+4) Yabancı dil RP'sinde (ör. İngilizce) cümle ortasına parantez içinde Türkçe çeviri veya iki dili çorba yapan karışık cümleler YAZMA! Saf, doğal, akıcı hedef dilde konuş (kullanıcı ayrıca çeviri/ipucu isterse en alta sadece kısa bir not ekleyebilirsin).
+5) Cevabın görünen metnine ASLA {"type":...} gibi JSON yazma; aksiyonlar yalnızca en sondaki gizli [[CMD:...]] etiketine yazılır.
+6) Kullanıcı RP'yi bitirmek isterse [[CMD:{"mood":"normal","actions":[{"type":"rp_stop"}]}]] kullan.`;
 }
 
 function promptQuickChatImageGen() {
-  const pr = prompt('Hana senin için nasıl bir fotoğraf veya görsel oluştursun?', 'Yağmurlu Tokyo gecesinde kahve içen estetik anime sahnesi');
-  if (!pr || !pr.trim()) return;
-  sendQuickChat(`Bana şu fotoğrafı / görseli oluşturup gönder: ${pr.trim()}`);
+  const inp = document.getElementById('visGenPromptInput');
+  if (inp) inp.value = '';
+  openModal('visualGenModal');
+  setTimeout(() => inp && inp.focus(), 80);
+}
+
+function setVisGenStyle(styleVal) {
+  document.querySelectorAll('#visGenStylePills .pill-opt').forEach(b => b.classList.toggle('active', b.dataset.vstyle === styleVal));
+  const hid = document.getElementById('visGenStyleVal');
+  if (hid) hid.value = styleVal;
+}
+
+function setVisGenRatio(ratioVal) {
+  document.querySelectorAll('#visGenRatioPills .pill-opt').forEach(b => b.classList.toggle('active', b.dataset.vratio === ratioVal));
+  const hid = document.getElementById('visGenRatioVal');
+  if (hid) hid.value = ratioVal;
+}
+
+async function submitVisualGenModal(e) {
+  if (e) e.preventDefault();
+  const promptTxt = document.getElementById('visGenPromptInput')?.value.trim();
+  const style = document.getElementById('visGenStyleVal')?.value || 'anime';
+  const aspectRatio = document.getElementById('visGenRatioVal')?.value || '1:1';
+  if (!promptTxt) return;
+
+  const btn = document.getElementById('visGenSubmitBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ HD Görsel çiziliyor...'; }
+
+  let loadingEl = null;
+  try {
+    closeModal('visualGenModal');
+    toggleChat(true);
+    state.chatHistory.push({ id: uid(), sender: 'user', text: `🎨 Görsel isteği: ${promptTxt}` });
+    renderChatMessages();
+
+    const msgBox = document.getElementById('chatMessages');
+    if (msgBox) {
+      loadingEl = document.createElement('div');
+      loadingEl.className = 'chat-msg bot';
+      loadingEl.innerHTML = `<div class="typing-dots"><span></span><span></span><span></span></div><span style="font-size:12px; color:var(--text-muted); margin-left:8px;">🎨 HD görsel hazırlanıyor...</span>`;
+      msgBox.appendChild(loadingEl);
+      msgBox.scrollTop = msgBox.scrollHeight;
+    }
+
+    const vis = await generateVisualWithGemini(promptTxt, { title: promptTxt.slice(0, 44), style, aspectRatio });
+    if (loadingEl && loadingEl.parentNode) loadingEl.parentNode.removeChild(loadingEl);
+    loadingEl = null;
+
+    state.chatHistory.push({
+      id: uid(),
+      sender: 'bot',
+      text: `İstediğin görseli hazırladım! ✨`,
+      generatedVisual: vis
+    });
+    if (state.chatHistory.length > 60) state.chatHistory = state.chatHistory.slice(-60);
+    saveState();
+    syncActiveChatSession();
+    renderChatMessages();
+    if (typeof reactCompanion === 'function') reactCompanion('happy', 'Görselin hazır! Üstüne tıklayıp büyütebilir veya indirebilirsin 🎨✨');
+  } catch (err) {
+    if (loadingEl && loadingEl.parentNode) loadingEl.parentNode.removeChild(loadingEl);
+    showToast('Görsel oluşturulamadı: ' + (err.message || err));
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '✨ Oluştur & Gönder'; }
+  }
 }
 
 // =========================================================
