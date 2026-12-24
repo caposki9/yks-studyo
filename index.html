@@ -50,6 +50,9 @@
             <button class="nav-btn" data-tab="curriculum" onclick="switchTab('curriculum')">
                 <span class="nav-ico">📚</span> Müfredat
             </button>
+            <button class="nav-btn" data-tab="notebooks" onclick="switchTab('notebooks')">
+                <span class="nav-ico">📓</span> Not Defteri
+            </button>
 
 
             <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')">
@@ -483,6 +486,41 @@
                 <div class="curr-accordion-list" id="currAccordionList"></div>
             </section>
 
+            <!-- ================= TAB 3.7: NOT DEFTERI, ZIHIN HARITASI & AI GORSEL ================= -->
+            <section id="tab-notebooks" class="tab-panel">
+                <div class="top-bar">
+                    <div>
+                        <h1 class="page-title">Not Defteri & AI Görsel Stüdyosu</h1>
+                        <div class="page-subtitle">Notlarını düzenle, zihin haritası ve AI görsel/şema üret, PDF kitaplarını kalem & AI ile oku.</div>
+                    </div>
+                    <div class="top-actions">
+                        <input type="file" id="nbQuickPdfInput" accept="application/pdf,.pdf" style="display:none;" onchange="openPdfReaderFromLocalFile(event)">
+                        <button type="button" class="btn btn-sm btn-soft" onclick="document.getElementById('nbQuickPdfInput').click()">📖 PDF Aç & AI Çalış</button>
+                        <button type="button" class="btn btn-sm" onclick="openPdfBankModal()">📚 PDF Bankam</button>
+                        <button type="button" class="btn btn-sm btn-primary" onclick="openCreateNotebookModal()">+ Yeni Defter</button>
+                    </div>
+                </div>
+
+                <div class="nb-layout">
+                    <div class="card nb-sidebar-card">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                            <strong style="font-size:14px;">📚 Defterlerim</strong>
+                            <button type="button" class="btn btn-sm btn-danger" onclick="deleteActiveNotebook()" title="Aktif defteri sil">🗑️</button>
+                        </div>
+                        <div id="nbShelfList" class="nb-shelf-list"></div>
+
+                        <div style="margin:12px 0 8px; display:flex; gap:6px;">
+                            <input type="text" id="nbSearchInput" class="input" placeholder="🔍 Not ara..." style="padding:7px 10px; font-size:12.5px;" oninput="renderNotebooks()">
+                            <button type="button" class="btn btn-primary btn-sm" onclick="createNewNoteInActiveNotebook()">+ Not</button>
+                        </div>
+                        <div id="nbActiveTitle" style="font-size:12px; font-weight:800; color:var(--accent); margin-bottom:6px;"></div>
+                        <div id="nbNotesList" class="nb-notes-list"></div>
+                    </div>
+
+                    <div class="card nb-detail-card" id="nbNoteDetail"></div>
+                </div>
+            </section>
+
             <!-- ================= TAB 5: DINAMIK ALAN GORUNUMU (ASAMA 10A) ================= -->
             <section id="tab-workspace" class="tab-panel">
                 <div class="top-bar">
@@ -661,6 +699,9 @@
         </button>
         <button data-tab="curriculum" onclick="switchTab('curriculum')">
             <span class="m-ico">📚</span>Müfredat
+        </button>
+        <button data-tab="notebooks" onclick="switchTab('notebooks')">
+            <span class="m-ico">📓</span>Notlar
         </button>
 
         <button data-tab="settings" onclick="switchTab('settings')">
@@ -2255,6 +2296,203 @@
     </div>
 
 
+    <!-- MODAL: YENI NOT DEFTERI OLUSTUR -->
+    <div class="modal-backdrop" id="nbCreateModal">
+        <div class="modal-box" style="max-width:420px;">
+            <div class="modal-head">
+                <h3 class="modal-title">📓 Yeni Not Defteri</h3>
+                <button type="button" class="btn btn-icon" onclick="closeModal('nbCreateModal')">✕</button>
+            </div>
+            <form onsubmit="saveNewNotebookForm(event)">
+                <div style="display:grid; grid-template-columns:72px 1fr; gap:10px;">
+                    <div class="field-group">
+                        <label class="field-label">İkon</label>
+                        <input type="text" id="nbNewIcon" class="input" value="📓" maxlength="4" style="text-align:center; font-size:18px;">
+                    </div>
+                    <div class="field-group">
+                        <label class="field-label">Defter Adı</label>
+                        <input type="text" id="nbNewTitle" class="input" placeholder="Örn: İngilizce Notları, Biyoloji Özeti" required>
+                    </div>
+                </div>
+                <div class="field-group">
+                    <label class="field-label">Konu / Ders Etiketi</label>
+                    <input type="text" id="nbNewSubject" class="input" placeholder="Örn: İngilizce, Biyoloji, Genel" value="Genel">
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:8px;">
+                    <button type="button" class="btn" onclick="closeModal('nbCreateModal')">İptal</button>
+                    <button type="submit" class="btn btn-primary">Oluştur</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: GORSEL / ZIHIN HARITASI BUYUTME (LIGHTBOX) -->
+    <div class="modal-backdrop" id="visualLightboxModal">
+        <div class="modal-box wide" style="max-width:960px;">
+            <div class="modal-head">
+                <h3 class="modal-title" id="visualLightboxTitle">🎨 Görsel Önizleme</h3>
+                <div style="display:flex; gap:8px;">
+                    <button type="button" class="btn btn-soft btn-sm" id="visualLightboxDlBtn">⬇️ İndir (PNG)</button>
+                    <button type="button" class="btn btn-icon" onclick="closeModal('visualLightboxModal')">✕</button>
+                </div>
+            </div>
+            <div id="visualLightboxBody" style="background:var(--bg-subtle); border-radius:16px; padding:12px; border:1px solid var(--border);"></div>
+        </div>
+    </div>
+
+    <!-- FULLSCREEN OVERLAY: INTERAKTIF PDF OKUYUCU & NOTEBOOKLM AI STUDYO -->
+    <div class="solver-overlay" id="pdfReaderOverlay">
+        <div class="solver-topbar">
+            <div class="solver-top-left">
+                <button type="button" class="btn btn-sm" onclick="closePdfReader()">← Çık</button>
+                <div class="solver-title" id="prBookTitle">PDF Kitap</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm" onclick="goPrPage(prPageNum - 1)" title="Önceki Sayfa (←)">◀</button>
+                <div style="display:inline-flex; align-items:center; gap:4px;">
+                    <input type="number" id="prPageInput" class="input" min="1" value="1"
+                        style="width:58px; padding:4px 6px; text-align:center; font-weight:800; font-size:13px;"
+                        onchange="goPrPage(this.value)">
+                    <span id="prPageTotalLabel" style="font-size:12.5px; font-weight:700; color:var(--text-muted);">/ 1</span>
+                </div>
+                <button type="button" class="btn btn-sm" onclick="goPrPage(prPageNum + 1)" title="Sonraki Sayfa (→)">▶</button>
+                <button type="button" class="btn btn-sm" onclick="stepPrZoom(-0.15)" title="Küçült">−</button>
+                <span id="prZoomLabel" style="font-size:12px; font-weight:800; min-width:38px; text-align:center;">100%</span>
+                <button type="button" class="btn btn-sm" onclick="stepPrZoom(0.15)" title="Büyüt">+</button>
+                <button type="button" class="btn btn-sm" id="prBookmarkBtn" onclick="togglePrBookmark()">☆ Yer İmi</button>
+                <button type="button" class="btn btn-sm btn-primary" onclick="studyCurrentPageWithAssistant()">🤖 Sayfada Asistanla Çalış</button>
+            </div>
+        </div>
+
+        <div class="solver-toolbar">
+            <button type="button" class="tool-btn active" data-prtool="pen" onclick="setPrTool('pen')">✏️ Kalem</button>
+            <button type="button" class="tool-btn" data-prtool="highlighter" onclick="setPrTool('highlighter')">🖍️ Fosforlu</button>
+            <button type="button" class="tool-btn" data-prtool="eraser" onclick="setPrTool('eraser')">🧹 Silgi</button>
+            <button type="button" class="tool-btn" data-prtool="pan" onclick="setPrTool('pan')">🖐️ Kaydır</button>
+
+            <div class="tool-sep"></div>
+
+            <button type="button" class="ink-dot active" data-prcolor="#1e293b" style="background:#1e293b" onclick="setPrColor('#1e293b')"></button>
+            <button type="button" class="ink-dot" data-prcolor="#2563eb" style="background:#2563eb" onclick="setPrColor('#2563eb')"></button>
+            <button type="button" class="ink-dot" data-prcolor="#dc2626" style="background:#dc2626" onclick="setPrColor('#dc2626')"></button>
+            <button type="button" class="ink-dot" data-prcolor="#16a34a" style="background:#16a34a" onclick="setPrColor('#16a34a')"></button>
+            <button type="button" class="ink-dot" data-prcolor="#eab308" style="background:#eab308" onclick="setPrColor('#eab308')"></button>
+            <button type="button" class="ink-dot" data-prcolor="#9333ea" style="background:#9333ea" onclick="setPrColor('#9333ea')"></button>
+
+            <div class="tool-sep"></div>
+
+            <select class="chat-ai-select" style="flex:0 0 auto; width:auto;" onchange="setPrSize(this.value)" title="Kalem Kalınlığı">
+                <option value="2">İnce</option>
+                <option value="3.2" selected>Normal</option>
+                <option value="5.5">Kalın</option>
+                <option value="10">Geniş</option>
+            </select>
+
+            <div class="tool-sep"></div>
+
+            <button type="button" class="tool-btn" onclick="undoPrStroke()">↩️ Geri Al</button>
+            <button type="button" class="tool-btn" onclick="clearPrPageInk()">🗑️ Temizle</button>
+            <button type="button" class="tool-btn" id="prPalmBtn" onclick="togglePrPalmReject()">✍️ Sadece Kalem</button>
+            <button type="button" class="tool-btn" style="margin-left:auto;" onclick="togglePrAiPanel()">✨ AI Paneli Aç/Kapat</button>
+        </div>
+
+        <div class="pr-main-split">
+            <div class="pr-canvas-scroll" id="prCanvasScroll">
+                <div class="pr-page-stage" id="prPageStage">
+                    <canvas id="prPdfCanvas" class="pr-pdf-canvas"></canvas>
+                    <canvas id="prInkCanvas" class="pr-ink-canvas"></canvas>
+                </div>
+            </div>
+
+            <aside class="pr-ai-panel" id="prAiSidePanel">
+                <div class="pr-ai-panel-head">
+                    <div>
+                        <strong style="font-size:14px;">✨ PDF AI Stüdyo & Eğitmen</strong>
+                        <div id="prMemoryBadge" style="font-size:11px; color:var(--accent); font-weight:700; margin-top:2px;">🧠 Hafıza hazır</div>
+                    </div>
+                    <button type="button" class="btn btn-icon" onclick="togglePrAiPanel(false)">✕</button>
+                </div>
+
+                <div class="pr-ai-tabs">
+                    <button type="button" class="pr-ai-tab-btn active" data-prtab="tutor" onclick="switchPrAiTab('tutor')">💬 Sayfada Çalış</button>
+                    <button type="button" class="pr-ai-tab-btn" data-prtab="notebooklm" onclick="switchPrAiTab('notebooklm')">📑 Özet & Harita</button>
+                    <button type="button" class="pr-ai-tab-btn" data-prtab="quiz" onclick="switchPrAiTab('quiz')">📝 AI Test</button>
+                </div>
+
+                <!-- PANE 1: LIVE TUTOR -->
+                <div class="pr-ai-pane" id="prAiPane_tutor">
+                    <div class="pr-quick-chips">
+                        <button type="button" class="chat-chip" onclick="sendPrTutorMessage('Bu sayfayı sade ve anlaşılır şekilde bana anlatır mısın?')">📖 Sayfayı anlat</button>
+                        <button type="button" class="chat-chip" onclick="sendPrTutorMessage('Bu sayfadaki önemli kelimeleri, kalıpları veya kavramları Türkçe anlamlarıyla listeler misin?')">🔤 Kelimeler & Kavramlar</button>
+                        <button type="button" class="chat-chip" onclick="sendPrTutorMessage('Bu sayfadaki alıştırmaları veya soruları adım adım çözüp açıklar mısın?')">✏️ Alıştırmaları çöz</button>
+                        <button type="button" class="chat-chip" onclick="sendPrTutorMessage('Beni bu sayfadan 3 kısa soruyla sözlü sınav yapar mısın? Önce soruları sor, cevapları ben vereyim.')">❓ Beni sözlü yap</button>
+                    </div>
+                    <div class="pr-tutor-msgs" id="prTutorMessages"></div>
+                    <form class="chat-input-bar" style="padding:8px;" onsubmit="handlePrTutorSubmit(event)">
+                        <input type="text" id="prTutorInput" class="input" placeholder="Bu sayfa veya önceki sayfalar hakkında sor..." autocomplete="off">
+                        <button type="submit" class="btn btn-primary btn-sm">Sor</button>
+                    </form>
+                </div>
+
+                <!-- PANE 2: NOTEBOOKLM SUMMARY, MINDMAP, FLASHCARDS -->
+                <div class="pr-ai-pane" id="prAiPane_notebooklm" style="display:none; padding:10px; gap:10px; overflow-y:auto;">
+                    <div class="pr-range-box">
+                        <div style="font-size:12px; font-weight:800; margin-bottom:6px;">📄 Sayfa Aralığı (En fazla 8 sayfa)</div>
+                        <div style="display:flex; align-items:center; gap:6px; margin-bottom:8px;">
+                            <input type="number" id="prNlmStart" class="input" min="1" value="1" style="padding:6px 8px;">
+                            <span>–</span>
+                            <input type="number" id="prNlmEnd" class="input" min="1" value="3" style="padding:6px 8px;">
+                        </div>
+                        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                            <button type="button" class="btn btn-primary btn-sm" onclick="runPrNotebookLmSummary()">✨ Özet Çıkar</button>
+                            <button type="button" class="btn btn-soft btn-sm" onclick="runPrNotebookLmMindMap()">🧠 Zihin Haritası</button>
+                            <button type="button" class="btn btn-sm" onclick="runPrNotebookLmFlashcards()">🃏 Bilgi Kartları</button>
+                        </div>
+                    </div>
+                    <div id="prNlmOutput"></div>
+                </div>
+
+                <!-- PANE 3: AI QUIZ GENERATOR -->
+                <div class="pr-ai-pane" id="prAiPane_quiz" style="display:none; padding:10px; gap:10px; overflow-y:auto;">
+                    <div class="pr-range-box">
+                        <div style="font-size:12px; font-weight:800; margin-bottom:6px;">📝 PDF'ten İnteraktif Test Oluştur</div>
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:6px;">
+                            <div>
+                                <span style="font-size:11px; color:var(--text-muted); font-weight:700;">Başlangıç s.</span>
+                                <input type="number" id="prQuizStart" class="input" min="1" value="1" style="padding:6px 8px;">
+                            </div>
+                            <div>
+                                <span style="font-size:11px; color:var(--text-muted); font-weight:700;">Bitiş s.</span>
+                                <input type="number" id="prQuizEnd" class="input" min="1" value="3" style="padding:6px 8px;">
+                            </div>
+                            <div>
+                                <span style="font-size:11px; color:var(--text-muted); font-weight:700;">Soru Sayısı</span>
+                                <select id="prQuizCount" class="select" style="padding:6px 8px;">
+                                    <option value="5" selected>5 Soru</option>
+                                    <option value="8">8 Soru</option>
+                                    <option value="10">10 Soru</option>
+                                    <option value="15">15 Soru</option>
+                                </select>
+                            </div>
+                            <div>
+                                <span style="font-size:11px; color:var(--text-muted); font-weight:700;">Zorluk</span>
+                                <select id="prQuizDiff" class="select" style="padding:6px 8px;">
+                                    <option value="Karışık">Karışık</option>
+                                    <option value="Kolay">Kolay</option>
+                                    <option value="Orta">Orta</option>
+                                    <option value="Zor">Zor</option>
+                                </select>
+                            </div>
+                        </div>
+                        <button type="button" class="btn btn-primary btn-sm" style="width:100%;" onclick="runPrGenerateQuiz()">✨ Testi Oluştur</button>
+                    </div>
+                    <div id="prQuizOutput" style="display:flex; flex-direction:column; gap:8px;"></div>
+                </div>
+            </aside>
+        </div>
+    </div>
+
+
     <!-- TOAST -->
     <div class="toast" id="toast"></div>
 
@@ -2277,6 +2515,8 @@
     <script src="js/curriculum.js"></script>
     <script src="js/assistant_actions.js"></script>
     <script src="js/workspace.js"></script>
+    <script src="js/notebooks.js"></script>
+    <script src="js/pdfreader.js"></script>
 
     <script src="js/main.js"></script>
 </body>

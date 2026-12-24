@@ -471,12 +471,47 @@ document.addEventListener('paste', e => {
 
 function trimChatThumbnails() {
   let imgCount = 0;
+  let visCount = 0;
   for (let i = state.chatHistory.length - 1; i >= 0; i--) {
     if (state.chatHistory[i].imgThumb) {
       imgCount++;
       if (imgCount > 8) delete state.chatHistory[i].imgThumb;
     }
+    if (state.chatHistory[i].generatedVisual) {
+      visCount++;
+      if (visCount > 4) delete state.chatHistory[i].generatedVisual;
+    }
   }
+}
+
+function openChatVisualLightbox(msgIdx) {
+  const m = state.chatHistory[msgIdx];
+  if (!m || !m.generatedVisual || typeof openVisualLightbox !== 'function') return;
+  const v = m.generatedVisual;
+  openVisualLightbox(v.kind === 'image' ? 'image' : 'svg', v.kind === 'image' ? v.dataUrl : v.svg, v.title || 'AI Görseli');
+}
+
+function openChatMindMapLightbox(msgIdx) {
+  const m = state.chatHistory[msgIdx];
+  if (!m || !m.generatedMindMap || typeof openVisualLightbox !== 'function' || typeof renderMindMapSVG !== 'function') return;
+  openVisualLightbox('svg', renderMindMapSVG(m.generatedMindMap), `Zihin Haritası — ${m.generatedMindMap.root}`);
+}
+
+function saveChatRichToNotebook(msgIdx) {
+  const m = state.chatHistory[msgIdx];
+  if (!m || typeof saveStructuredNoteToNotebook !== 'function') return;
+  const title = (m.generatedMindMap && m.generatedMindMap.root)
+    || (m.generatedVisual && m.generatedVisual.title)
+    || 'Sohbet Notu';
+  saveStructuredNoteToNotebook({
+    notebook: '',
+    title,
+    content: m.text || '',
+    tags: ['Sohbet'],
+    mindMap: m.generatedMindMap || null,
+    visual: m.generatedVisual || null
+  });
+  showToast(`"${title}" Not Defterine kaydedildi! 📓✨`);
 }
 
 function safeChatText(val) {
@@ -523,7 +558,40 @@ function renderChatMessages() {
       ? `<div class="msg-action-log">⚡ Uygulandı: ${esc(m.actionLogs.join(' • '))}</div>`
       : '';
 
-    return `<div class="msg ${m.sender === 'user' ? 'msg-user' : 'msg-bot'}">${imgHtml}${esc(m.text)}${actHtml}${metaHtml}</div>`;
+    let richHtml = '';
+    if (m.sender === 'bot' && m.generatedMindMap && typeof renderMindMapSVG === 'function') {
+      const mmSvg = renderMindMapSVG(m.generatedMindMap);
+      if (mmSvg) {
+        richHtml += `
+          <div class="msg-visual-box">
+            <div style="font-size:11.5px; font-weight:800; color:var(--accent); margin-bottom:4px;">🧠 Zihin Haritası: ${esc(m.generatedMindMap.root)}</div>
+            <div onclick="openChatMindMapLightbox(${idx})">${mmSvg}</div>
+            <div class="msg-visual-actions">
+              <button type="button" class="btn btn-sm" style="min-height:26px; padding:3px 8px; font-size:11px;" onclick="openChatMindMapLightbox(${idx})">🔍 Büyüt</button>
+              <button type="button" class="btn btn-sm btn-soft" style="min-height:26px; padding:3px 8px; font-size:11px;" onclick="saveChatRichToNotebook(${idx})">📓 Deftere Kaydet</button>
+            </div>
+          </div>
+        `;
+      }
+    }
+    if (m.sender === 'bot' && m.generatedVisual) {
+      const v = m.generatedVisual;
+      const body = v.kind === 'image'
+        ? `<img src="${v.dataUrl}" alt="${esc(v.title || 'AI Görseli')}" onclick="openChatVisualLightbox(${idx})">`
+        : `<div onclick="openChatVisualLightbox(${idx})">${v.svg}</div>`;
+      richHtml += `
+        <div class="msg-visual-box">
+          <div style="font-size:11.5px; font-weight:800; color:var(--accent); margin-bottom:4px;">🎨 ${esc(v.title || 'AI Görseli')}</div>
+          ${body}
+          <div class="msg-visual-actions">
+            <button type="button" class="btn btn-sm" style="min-height:26px; padding:3px 8px; font-size:11px;" onclick="openChatVisualLightbox(${idx})">🔍 Büyüt & İndir</button>
+            <button type="button" class="btn btn-sm btn-soft" style="min-height:26px; padding:3px 8px; font-size:11px;" onclick="saveChatRichToNotebook(${idx})">📓 Deftere Kaydet</button>
+          </div>
+        </div>
+      `;
+    }
+
+    return `<div class="msg ${m.sender === 'user' ? 'msg-user' : 'msg-bot'}">${imgHtml}${esc(m.text)}${richHtml}${actHtml}${metaHtml}</div>`;
 
   }).join('');
   box.scrollTop = box.scrollHeight;
@@ -590,6 +658,12 @@ async function sendQuickChat(text, imagePayload = null) {
       const botEntry = { id: uid(), sender: 'bot', text: botText || 'İşlemi tamamladım! ✨' };
       if (typeof aiResult === 'object' && Array.isArray(aiResult.actionLogs) && aiResult.actionLogs.length > 0) {
         botEntry.actionLogs = aiResult.actionLogs;
+      }
+      if (typeof aiResult === 'object' && aiResult.generatedVisual) {
+        botEntry.generatedVisual = aiResult.generatedVisual;
+      }
+      if (typeof aiResult === 'object' && aiResult.generatedMindMap) {
+        botEntry.generatedMindMap = aiResult.generatedMindMap;
       }
 
       if (typeof aiResult === 'object' && aiResult.questionMeta) {

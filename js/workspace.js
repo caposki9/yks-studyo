@@ -337,8 +337,9 @@ function renderSingleWsBlock(sp, blk) {
           <strong>📄 ${esc(f.name)}</strong>
           <div style="font-size:11.5px; color:var(--text-muted);">${esc(f.sizeText || '')}${f.note ? ' • ' + esc(f.note) : ''}</div>
         </div>
-        <div style="display:flex; gap:6px;">
-          <button type="button" class="btn btn-soft btn-sm" onclick="openWsPdfFile('${f.id}')">👁️ Aç</button>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="openPdfReaderFromWorkspace('${f.id}','${esc(f.name).replace(/'/g, '')}')">📖 Oku & AI</button>
+          <button type="button" class="btn btn-soft btn-sm" onclick="openWsPdfFile('${f.id}')" title="Yeni sekmede aç">↗️</button>
           <button type="button" class="btn btn-danger btn-sm" onclick="deleteWsPdfFile('${sp.id}','${blk.id}','${f.id}')">🗑️</button>
         </div>
       </div>

@@ -493,6 +493,7 @@ function buildSystemPrompt(hasImage = false) {
   const currInfo = typeof getCurriculumPromptSummary === 'function' ? getCurriculumPromptSummary() : '';
   const pdfInfo  = typeof getPdfBooksPromptSummary === 'function' ? getPdfBooksPromptSummary() : '';
   const wsInfo   = typeof getWorkspacesPromptSummary === 'function' ? getWorkspacesPromptSummary() : '';
+  const nbInfo   = typeof getNotebooksPromptSummary === 'function' ? getNotebooksPromptSummary() : '';
   const actionsSpec = typeof getAssistantActionsPromptSpec === 'function' ? getAssistantActionsPromptSpec() : '';
 
   const imageExtra = hasImage
@@ -525,6 +526,7 @@ ${weakInfo ? '\nDeneme & Konu Eksik Analizi:\n' + weakInfo : ''}
 ${currInfo ? '\nMüfredat & Kaynak Durumu:\n' + currInfo : ''}
 ${pdfInfo ? '\nYüklü PDF Soru Bankaları:\n' + pdfInfo : ''}
 ${wsInfo ? '\nÖzel Alanlar (Sabitli & Diğer Alanlar / Arka Plan Listeleri):\n' + wsInfo : ''}
+${nbInfo ? '\nNot Defterleri & Kayıtlı Notlar:\n' + nbInfo : ''}
 
 ${actionsSpec}`;
 }
@@ -807,6 +809,8 @@ async function askGeminiAssistant(userText, imagePayload = null) {
 
     let autoSaved = false;
     let actionLogs = [];
+    let generatedVisual = null;
+    let generatedMindMap = null;
     if (cmd && Array.isArray(cmd.actions) && cmd.actions.length > 0) {
       const actRes = await executeGeminiActions(cmd.actions, {
         questionMeta,
@@ -815,6 +819,8 @@ async function askGeminiAssistant(userText, imagePayload = null) {
       });
       autoSaved = !!actRes.autoSaved;
       actionLogs = Array.isArray(actRes.logs) ? actRes.logs : [];
+      generatedVisual = actRes.generatedVisual || null;
+      generatedMindMap = actRes.generatedMindMap || null;
     }
 
     const validMoods = typeof VALID_COMPANION_MOODS !== 'undefined'
@@ -824,7 +830,7 @@ async function askGeminiAssistant(userText, imagePayload = null) {
     setCompanionMood(nextMood, 5200);
     if (typeof triggerCompanionTalking === 'function') triggerCompanionTalking(1600);
 
-    return { text: replyText, questionMeta, autoSaved, actionLogs };
+    return { text: replyText, questionMeta, autoSaved, actionLogs, generatedVisual, generatedMindMap };
   } catch (err) {
     showToast('Bağlantı kurulamadı — çevrimdışı komut modu devrede.');
     setCompanionMood('normal', 2000);

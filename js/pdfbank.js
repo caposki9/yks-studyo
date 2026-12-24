@@ -225,6 +225,7 @@ async function renderPdfBookList() {
           </div>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-soft btn-sm" onclick="closeModal('pdfBankModal'); openPdfReaderFromBank('${b.id}')">📖 Oku & AI</button>
         <button type="button" class="btn btn-primary btn-sm" onclick="closeModal('pdfBankModal'); openExamBuilderWithSource('pdf', '${b.id}')">📝 Deneme Yap</button>  
         <button type="button" class="btn btn-soft btn-sm" onclick="openPdfTocEditor('${b.id}')">🗂️ Konu Haritası</button>
           <button type="button" class="btn btn-danger btn-sm" onclick="deletePdfBook('${b.id}')">🗑️ Sil</button>

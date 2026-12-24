@@ -45,6 +45,43 @@ function saveTargetDateForm(e) {
    ========================================================= */
 
 
+const WEEK_COLLAPSE_KEY = 'yks_studyo_week_collapsed_v1';
+
+function loadWeekCollapsedMap(todayIdx) {
+  try {
+    const raw = localStorage.getItem(WEEK_COLLAPSE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch (e) {}
+  // Mobilde ilk açılışta sadece Bugün açık, diğer günler kapalı gelsin
+  const isMobile = typeof window !== 'undefined' && window.innerWidth <= 720;
+  const map = {};
+  for (let i = 0; i < 7; i++) {
+    map[i] = isMobile ? (i !== todayIdx) : false;
+  }
+  return map;
+}
+
+function saveWeekCollapsedMap(map) {
+  try { localStorage.setItem(WEEK_COLLAPSE_KEY, JSON.stringify(map)); } catch (e) {}
+}
+
+function toggleWeekDayCard(dIdx) {
+  const map = loadWeekCollapsedMap(getTodayIndex());
+  map[dIdx] = !map[dIdx];
+  saveWeekCollapsedMap(map);
+  renderProgram();
+}
+
+function setAllWeekDaysCollapsed(collapsed) {
+  const map = {};
+  for (let i = 0; i < 7; i++) map[i] = !!collapsed;
+  saveWeekCollapsedMap(map);
+  renderProgram();
+}
+
 function setProgramView(view) {
   programView = view;
   document.getElementById('viewDailyBtn').classList.toggle('active', view === 'daily');
@@ -124,29 +161,47 @@ function renderProgram() {
 
   // Render Weekly Grid if active
   if (programView === 'weekly') {
+    const collapsedMap = loadWeekCollapsedMap(todayIdx);
+    const allCollapsed = DAYS.every((_, idx) => !!collapsedMap[idx]);
+    const toolbarHtml = `
+      <div class="week-toolbar-row">
+        <span style="font-size:12.5px; color:var(--text-muted); font-weight:700;">Gün başlıklarına dokunarak açıp kapatabilirsin</span>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm" onclick="setAllWeekDaysCollapsed(false)">📂 Tümünü Aç</button>
+          <button type="button" class="btn btn-sm" onclick="setAllWeekDaysCollapsed(true)">📁 Tümünü Kapat</button>
+        </div>
+      </div>
+    `;
     const gridHtml = DAYS.map((name, dIdx) => {
       const tasks = state.schedule[dIdx];
       const mins = tasks.reduce((s, t) => s + (Number(t.duration) || 0), 0);
+      const doneCnt = tasks.filter(t => t.done).length;
+      const isCol = !!collapsedMap[dIdx];
       return `
-        <div class="week-day-card ${dIdx === todayIdx ? 'is-today' : ''}">
-          <div class="week-day-head">
-            <div>
-              <strong>${name}</strong>${dIdx === todayIdx ? ' <span class="badge" style="color:var(--accent)">Bugün</span>' : ''}
-              <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">${formatMins(mins)}</div>
+        <div class="week-day-card ${dIdx === todayIdx ? 'is-today' : ''} ${isCol ? 'collapsed' : ''}">
+          <div class="week-day-head" onclick="toggleWeekDayCard(${dIdx})" role="button" tabindex="0">
+            <div style="display:flex; align-items:center; gap:9px; min-width:0; flex:1;">
+              <span class="week-day-chev">${isCol ? '▸' : '▾'}</span>
+              <div style="min-width:0;">
+                <div><strong>${name}</strong>${dIdx === todayIdx ? ' <span class="badge" style="color:var(--accent)">Bugün</span>' : ''}</div>
+                <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">${doneCnt}/${tasks.length} görev • ${formatMins(mins)}</div>
+              </div>
             </div>
-            <button class="btn btn-sm" onclick="openTaskModal(${dIdx})">+</button>
+            <button type="button" class="btn btn-sm" onclick="event.stopPropagation(); openTaskModal(${dIdx})" title="Bu güne görev ekle">+</button>
           </div>
-          ${tasks.length ? tasks.map(t => `
-            <div class="week-mini-task ${t.done ? 'done' : ''}" onclick="toggleTaskDone(${dIdx}, '${t.id}')">
-              <span class="mini-dot" style="background:${CAT_COLORS[t.category] || CAT_COLORS['Diğer']}"></span>
-              <span style="flex:1; font-weight:600;">${esc(t.title)}</span>
-              <span style="font-size:11.5px; color:var(--text-muted);">${formatMins(t.duration)}</span>
-            </div>
-          `).join('') : '<div style="font-size:12.5px; color:var(--text-muted); padding:8px 0;">Boş gün</div>'}
+          <div class="week-day-body">
+            ${tasks.length ? tasks.map(t => `
+              <div class="week-mini-task ${t.done ? 'done' : ''}" onclick="toggleTaskDone(${dIdx}, '${t.id}')">
+                <span class="mini-dot" style="background:${CAT_COLORS[t.category] || CAT_COLORS['Diğer']}"></span>
+                <span style="flex:1; font-weight:600;">${esc(t.title)}</span>
+                <span style="font-size:11.5px; color:var(--text-muted);">${formatMins(t.duration)}</span>
+              </div>
+            `).join('') : '<div style="font-size:12.5px; color:var(--text-muted); padding:8px 0;">Boş gün</div>'}
+          </div>
         </div>
       `;
     }).join('');
-    document.getElementById('weekGrid').innerHTML = gridHtml;
+    document.getElementById('weekGrid').innerHTML = toolbarHtml + gridHtml;
   }
 }
 

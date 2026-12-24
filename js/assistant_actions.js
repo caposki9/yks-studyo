@@ -55,7 +55,7 @@ KULLANABİLECEĞİN TÜM AKSİYONLAR:
 - {"type":"filter_mistakes","exam":"ALL|TYT|AYT","subject":"ALL","difficulty":"ALL","status":"ALL|TODO|DONE","search":""}
 
 6) SEKME, ARAÇ, TEMA & KARAKTER:
-- {"type":"switch_tab","tab":"program|focus|history|mistakes|curriculum|settings"}
+- {"type":"switch_tab","tab":"program|focus|history|mistakes|curriculum|notebooks|settings"}
 - {"type":"open_tool","tool":"pdfbank|optic|archive|weak_topics|exam_builder|studio"}
 - {"type":"set_theme","theme":"sakura|kyoto|matcha|lavanta|okyanus|lofi|siber|minimal"}
 - {"type":"set_particles","enabled":true}
@@ -85,7 +85,19 @@ KULLANABİLECEĞİN TÜM AKSİYONLAR:
 ÖZEL ALAN KURALLARI:
 - Kullanıcı gizli bir alanı ("Alışveriş Listesi", "Günlük To-Do" vb.) sorarsa yukarıdaki "Özel Alanlar" özetinden okuyup cevapla.
 - Kullanıcı "alışveriş listeme X ekle", "to-do'dan Y'yi tikle/sil" dediğinde alanı zorla ekranda açmadan doğrudan ilgili ws_ aksiyonunu uygula (sadece kullanıcı açmanı isterse ws_open_space ekle).
-- Kullanıcı ders dışı yeni bir çalışma/takip alanı (İngilizce, Almanca, Spor, Kitap, Alışveriş vb.) kurmanı isterse ws_create_space ile uygun blokları (roadmap/pdf_shelf/checklist/notes/tracker) tek seferde hazırla.`;
+- Kullanıcı ders dışı yeni bir çalışma/takip alanı (İngilizce, Almanca, Spor, Kitap, Alışveriş vb.) kurmanı isterse ws_create_space ile uygun blokları (roadmap/pdf_shelf/checklist/notes/tracker) tek seferde hazırla.
+
+8) NOT DEFTERİ, ZİHİN HARİTASI, AI GÖRSEL & İNTERAKTİF PDF OKUYUCU:
+- Yeni not defteri oluşturma:
+  {"type":"nb_create_notebook","icon":"📓","title":"Biyoloji Notlarım","subject":"Biyoloji"}
+- Not defterine not/özet yazma (notebook boşsa aktif veya genel deftere kaydeder):
+  {"type":"nb_add_note","notebook":"Biyoloji Notlarım","title":"Mitoz Bölünme","content":"Evreler: Profaz, Metafaz, Anafaz, Telofaz...","tags":["TYT","Hücre"]}
+- Zihin haritası (Mind Map) çıkarma — hem sohbette anında çizilir hem saveToNotebook:true ise deftere kaydedilir:
+  {"type":"nb_create_mindmap","notebook":"","title":"Fotosentez","root":"Fotosentez","branches":[{"title":"Işığa Bağımlı","color":"#e15b91","children":["Tilakoit zar","ATP ve NADPH","O2 çıkışı"]},{"title":"Işıktan Bağımsız","color":"#6366f1","children":["Stroma","CO2 tutulumu","Glikoz sentezi"]}],"saveToNotebook":true}
+- Sohbette veya not defterinde AI Görsel / İllüstrasyon / Şema oluşturma (style: "auto|diagram|illustration"; kullanıcı "görsel oluştur / çiz / şema yap" dediğinde HEMEN kullan!):
+  {"type":"ai_generate_visual","prompt":"Görselin detaylı tarifi","title":"Kısa Başlık","style":"auto","saveToNotebook":false,"notebook":""}
+- Yüklü bir PDF kitabını (PDF Bankam veya Özel Alan PDF Rafı) kalemli & AI eğitmenli okuyucuda açma:
+  {"type":"open_pdf_reader","bookTitle":"İngilizce","page":1}`;
 }
 
 function findCurrSubjectsMulti(query) {
@@ -735,13 +747,121 @@ function executeSuperWorkspaceAction(act) {
 }
 
 async function executeAssistantActionsBatch(actions, context = {}) {
-  if (!Array.isArray(actions) || actions.length === 0) return { autoSaved: false, logs: [] };
+  if (!Array.isArray(actions) || actions.length === 0) return { autoSaved: false, logs: [], generatedVisual: null, generatedMindMap: null };
   let scheduleChanged = false;
   let autoSaved = false;
+  let generatedVisual = null;
+  let generatedMindMap = null;
   const logs = [];
 
   for (const act of actions) {
     if (!act || !act.type) continue;
+
+    if (act.type === 'nb_create_notebook') {
+      if (typeof createNotebookObject === 'function' && act.title) {
+        const nb = createNotebookObject({ icon: act.icon || '📓', title: act.title, subject: act.subject || 'Genel' });
+        logs.push(`Yeni defter: ${nb.icon} ${nb.title}`);
+      }
+      continue;
+    }
+
+    if (act.type === 'nb_add_note') {
+      if (typeof saveStructuredNoteToNotebook === 'function' && (act.title || act.content)) {
+        const { nb, note } = saveStructuredNoteToNotebook({
+          notebook: act.notebook || '',
+          title: act.title || 'Yeni Not',
+          content: act.content || act.body || '',
+          tags: Array.isArray(act.tags) ? act.tags : []
+        });
+        logs.push(`Not kaydedildi: ${nb.title} → ${note.title}`);
+      }
+      continue;
+    }
+
+    if (act.type === 'nb_create_mindmap') {
+      if (typeof normalizeMindMapData === 'function') {
+        let mm = normalizeMindMapData({ root: act.root || act.title, branches: act.branches });
+        if (!mm && typeof generateMindMapWithGemini === 'function' && (act.root || act.title)) {
+          try { mm = await generateMindMapWithGemini(act.root || act.title, act.content || ''); } catch (e) {}
+        }
+        if (mm) {
+          generatedMindMap = mm;
+          if (act.saveToNotebook !== false && typeof saveStructuredNoteToNotebook === 'function') {
+            saveStructuredNoteToNotebook({
+              notebook: act.notebook || '',
+              title: act.title || `${mm.root} — Zihin Haritası`,
+              content: act.content || `${mm.root} konusu için zihin haritası.`,
+              tags: ['Zihin Haritası'],
+              mindMap: mm
+            });
+            logs.push(`Zihin haritası oluşturuldu & deftere eklendi: ${mm.root}`);
+          } else {
+            logs.push(`Zihin haritası oluşturuldu: ${mm.root}`);
+          }
+        }
+      }
+      continue;
+    }
+
+    if (act.type === 'ai_generate_visual') {
+      if (typeof generateVisualWithGemini === 'function' && (act.prompt || act.title)) {
+        try {
+          showToast('🎨 Görsel hazırlanıyor...');
+          const vis = await generateVisualWithGemini(act.prompt || act.title, {
+            title: act.title || '',
+            style: act.style || 'auto'
+          });
+          generatedVisual = vis;
+          if (act.saveToNotebook && typeof saveStructuredNoteToNotebook === 'function') {
+            saveStructuredNoteToNotebook({
+              notebook: act.notebook || '',
+              title: vis.title || 'AI Görseli',
+              content: `Görsel istemi: ${vis.prompt}`,
+              tags: ['AI Görsel'],
+              visual: vis
+            });
+            logs.push(`Görsel oluşturuldu & deftere eklendi: ${vis.title}`);
+          } else {
+            logs.push(`Görsel oluşturuldu: ${vis.title}`);
+          }
+        } catch (err) {
+          showToast('Görsel üretilemedi: ' + err.message);
+        }
+      }
+      continue;
+    }
+
+    if (act.type === 'open_pdf_reader') {
+      const q = trNorm(act.bookTitle || act.title || '');
+      const pg = Number(act.page) || null;
+      let opened = false;
+      if (typeof ensurePdfBooksLoaded === 'function' && typeof openPdfReaderFromBank === 'function') {
+        await ensurePdfBooksLoaded();
+        const bankHit = (typeof pdfBooksCache !== 'undefined' ? pdfBooksCache : [])
+          .find(b => !q || trNorm(b.title).includes(q) || q.includes(trNorm(b.title)));
+        if (bankHit) {
+          await openPdfReaderFromBank(bankHit.id, pg);
+          logs.push(`PDF Okuyucu açıldı: ${bankHit.title}`);
+          opened = true;
+        }
+      }
+      if (!opened && typeof wsData !== 'undefined' && typeof openPdfReaderFromWorkspace === 'function') {
+        for (const sp of (wsData.spaces || [])) {
+          for (const blk of (sp.blocks || [])) {
+            if (blk.type !== 'pdf_shelf' || !Array.isArray(blk.files)) continue;
+            const fHit = blk.files.find(f => !q || trNorm(f.name).includes(q) || trNorm(sp.title).includes(q));
+            if (fHit) {
+              await openPdfReaderFromWorkspace(fHit.id, fHit.name, pg);
+              logs.push(`PDF Okuyucu açıldı: ${fHit.name}`);
+              opened = true;
+              break;
+            }
+          }
+          if (opened) break;
+        }
+      }
+      continue;
+    }
 
     if (act.type.startsWith('ws_')) {
       const log = executeSuperWorkspaceAction(act);
@@ -907,7 +1027,7 @@ async function executeAssistantActionsBatch(actions, context = {}) {
       if (typeof renderMistakes === 'function') renderMistakes();
       logs.push('Hata Defteri filtrelendi');
     } else if (act.type === 'switch_tab') {
-      if (['program', 'focus', 'history', 'mistakes', 'curriculum', 'settings'].includes(act.tab)) {
+      if (['program', 'focus', 'history', 'mistakes', 'curriculum', 'notebooks', 'settings'].includes(act.tab)) {
         switchTab(act.tab);
         logs.push(`Sekme → ${act.tab}`);
       }
@@ -959,6 +1079,6 @@ async function executeAssistantActionsBatch(actions, context = {}) {
   if (logs.length > 0) {
     showToast(`⚡ ${logs.length} işlem uygulandı!`);
   }
-  return { autoSaved, logs };
+  return { autoSaved, logs, generatedVisual, generatedMindMap };
 }
 // === [BITIS: SUPER_ASISTAN_AKSIYONLARI] ===
